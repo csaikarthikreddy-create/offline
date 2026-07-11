@@ -1,22 +1,40 @@
 @import "tailwindcss";
 
-/* Design tokens — Bold Typography (Mobile Poster) style pack, ui-ux-pro-max.
-   2–3 inks + grain, lowercase, 0px radius, underline CTAs, humor in words. */
+/* ─────────────────────────────────────────────────────────────
+   offline brand system
+
+   pink + black. warm paper · hard ink · one flash of hot pink.
+   posters use their own ink packs; app chrome stays on-brand.
+   everything lowercase. 0 radius. underline CTAs. film grain.
+   ───────────────────────────────────────────────────────────── */
 @theme {
+  /* surfaces */
   --color-paper: #fafafa;
+  --color-night: #0a0a0a;
   --color-ink: #0a0a0a;
-  --color-vermilion: #ff3d00;
   --color-smoke: #737373;
   --color-hairline: #e5e5e5;
-  /* style-pack inks (riso / gig flyer / 70s program) */
-  --color-riso-a: #e11d48;
-  --color-riso-b: #2563eb;
-  --color-seventies: #ea580c;
-  --color-cream: #fff7ed;
+
+  /* the one accent — logo full stop, CTAs, stamps, "inside" */
+  --color-flash: #ff2d92;
+  --color-vermilion: #ff2d92; /* alias kept for existing classnames */
+
+  /* misprint echo stroke (same family as flash) */
+  --color-echo: #ff2d92;
+
+  /* poster-only inks (do NOT use in app chrome) */
+  --color-riso-a: #ff2d92;
+  --color-riso-b: #0a0a0a;
+  --color-seventies: #ff1493;
+  --color-cream: #fff5fa;
 
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-jbmono), ui-monospace, monospace;
   --font-quote: var(--font-playfair), Georgia, serif;
+  --font-display: var(--font-bricolage), var(--font-inter), sans-serif;
+  --font-marker: var(--font-caveat), cursive;
+  --font-hand: var(--font-caveat), "Caveat", cursive;
+  --font-polaroid: var(--font-reenie), "Reenie Beanie", cursive;
 
   --radius-none: 0px;
 }
@@ -30,6 +48,8 @@ body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   min-height: 100dvh;
+  background: var(--color-paper);
+  color: var(--color-ink);
 }
 
 /* everything lowercase — the design law */
@@ -42,15 +62,35 @@ label {
   text-transform: lowercase;
 }
 
-/* underline CTA pattern from the poster style */
+/* underline CTA — pink underline, pink on hover */
 .cta-underline {
-  border-bottom: 3px solid var(--color-vermilion);
+  border-bottom: 3px solid var(--color-flash);
   padding-bottom: 2px;
   transition: color 150ms ease-out;
   cursor: pointer;
 }
 .cta-underline:hover {
-  color: var(--color-vermilion);
+  color: var(--color-flash);
+}
+
+/* stamped card — the unit of UI chrome (stats, door code, chips) */
+.stamp {
+  border: 2px solid var(--color-ink);
+  background: var(--color-paper);
+  box-shadow: 3px 3px 0 var(--color-flash);
+}
+
+.stamp-ink {
+  border: 2px solid var(--color-ink);
+  background: var(--color-paper);
+  box-shadow: 3px 3px 0 var(--color-ink);
+}
+
+/* misprint echo helper for display type */
+.echo {
+  color: transparent;
+  -webkit-text-stroke: 1.5px var(--color-echo);
+  opacity: 0.9;
 }
 
 /* tabular figures for counters and № cards — no layout shift */
@@ -58,8 +98,127 @@ label {
   font-variant-numeric: tabular-nums;
 }
 
+/* polaroid — instant film frame + script captions only */
+.polaroid-film {
+  font-family: var(--font-polaroid);
+}
+.polaroid-shell {
+  background: linear-gradient(175deg, #faf6ee 0%, #efe9dc 100%);
+  padding: 0.45rem 0.45rem 0.65rem;
+  border: 1px solid rgba(20, 16, 10, 0.14);
+  box-shadow:
+    5px 6px 0 rgba(10, 10, 10, 0.86),
+    inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+.polaroid-photo {
+  background: #0a0c10;
+  box-shadow: inset 0 0 0 2px rgba(240, 244, 248, 0.88);
+}
+.polaroid-photo img {
+  filter: saturate(0.84) contrast(0.9) brightness(1.12) hue-rotate(14deg) sepia(0.14);
+}
+.polaroid-photo::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      ellipse 90% 80% at 0% 0%,
+      rgba(255, 180, 220, 0.28) 0%,
+      rgba(255, 230, 170, 0.1) 35%,
+      rgba(255, 255, 255, 0) 62%
+    ),
+    radial-gradient(
+      ellipse 85% 70% at 50% 28%,
+      rgba(255, 255, 255, 0.22) 0%,
+      rgba(255, 255, 255, 0) 52%
+    ),
+    radial-gradient(
+      ellipse 100% 95% at 50% 50%,
+      rgba(255, 255, 255, 0) 38%,
+      rgba(170, 185, 220, 0.18) 100%
+    );
+}
+.polaroid-photo::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.16;
+  mix-blend-mode: soft-light;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='100' height='100'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='1.05' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)' opacity='0.55'/></svg>");
+}
+.polaroid-digicam-tint {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(
+      155deg,
+      rgba(190, 225, 255, 0.2) 0%,
+      rgba(255, 240, 250, 0.1) 42%,
+      rgba(255, 225, 195, 0.16) 100%
+    ),
+    linear-gradient(
+      0deg,
+      rgba(255, 252, 244, 0.12) 0%,
+      rgba(255, 252, 244, 0) 40%
+    );
+  mix-blend-mode: soft-light;
+}
+.polaroid-digicam-haze {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 248, 238, 0.1);
+  mix-blend-mode: screen;
+}
+.polaroid-digicam-stamp {
+  pointer-events: none;
+  position: absolute;
+  right: 0.28rem;
+  bottom: 0.22rem;
+  font-family: "Courier New", Courier, monospace;
+  font-weight: 700;
+  line-height: 1;
+  color: #ff6b2c;
+  text-shadow:
+    1px 1px 0 rgba(0, 0, 0, 0.75),
+    0 0 4px rgba(0, 0, 0, 0.45);
+}
+.polaroid-film[data-size="xs"] .polaroid-digicam-stamp {
+  font-size: 4px;
+  right: 0.12rem;
+  bottom: 0.1rem;
+}
+.polaroid-film[data-size="sm"] .polaroid-digicam-stamp {
+  font-size: 5px;
+}
+.polaroid-film[data-size="md"] .polaroid-digicam-stamp {
+  font-size: 7px;
+}
+.polaroid-film[data-size="lg"] .polaroid-digicam-stamp {
+  font-size: 11px;
+  right: 0.45rem;
+  bottom: 0.35rem;
+}
+.polaroid-band {
+  border-top: 1px solid rgba(20, 16, 10, 0.06);
+}
+.polaroid-film .polaroid-caption {
+  letter-spacing: 0.015em;
+  transform: rotate(-1.2deg);
+  transform-origin: center center;
+}
+.polaroid-film .polaroid-date {
+  letter-spacing: 0.03em;
+  opacity: 0.78;
+  transform: rotate(0.8deg);
+}
+
 ::selection {
-  background: var(--color-vermilion);
+  background: var(--color-flash);
   color: var(--color-paper);
 }
 

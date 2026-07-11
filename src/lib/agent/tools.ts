@@ -29,7 +29,7 @@ export const TOOLS = [
   tool({
     name: "create_event",
     description:
-      "Create an event and generate its poster page. Call once you know title, start time, address, and rough capacity. Returns the shareable link, the door secret code, and the chosen style pack. The host is automatically guest № 001.",
+      "Create an event and generate its poster page. Call once you know title, start time, address, and rough capacity. Returns the shareable link, the door secret code, and the chosen style pack. The host runs the door and does not take a guest spot.",
     schema: z.object({
       title: z.string().describe("short lowercase event name, e.g. 'rooftop sundowner'"),
       starts_at: z
@@ -80,7 +80,8 @@ export const TOOLS = [
     execute: async (_ctx, { slug }) => {
       const e = await svc.getEventBySlug(slug);
       if (!e) return { error: "no such event" };
-      const inCount = e.rsvps.filter((r) => r.status === "in").length;
+      const guests = e.rsvps.filter((r) => r.userId !== e.hostId);
+      const inCount = guests.filter((r) => r.status === "in").length;
       return {
         title: e.title,
         startsAt: e.startsAt,
@@ -89,7 +90,7 @@ export const TOOLS = [
         spotsTaken: inCount,
         spotsLeft: e.capacity - inCount,
         revealed: !!e.revealedAt,
-        lineup: e.rsvps.map((r) => ({
+        lineup: guests.map((r) => ({
           name: r.user.name,
           guestNumber: r.guestNumber,
           status: r.status,
@@ -113,7 +114,8 @@ export const TOOLS = [
         title: e.title,
         startsAt: e.startsAt,
         hosting: e.hostId === ctx.userId,
-        in: e.rsvps.filter((r) => r.status === "in").length,
+        in: e.rsvps.filter((r) => r.status === "in" && r.userId !== e.hostId)
+          .length,
         capacity: e.capacity,
         revealed: !!e.revealedAt,
       }));

@@ -1,7 +1,8 @@
 import { db } from "./db";
 import { emit } from "./events";
-import { verifyDoorToken } from "./door";
+import { verifyDoorToken, KNOCK_TTL_MS } from "./door";
 import { pickFinePrint, pickPack, STYLE_PACKS } from "./stylepacks";
+import { needsRemint, uniqueFromHint, stemFromLegacy } from "./usernames";
 
 /** Domain services — the single implementation of every feature.
  *  The human UI (server actions) and the agent (tool registry) are two
@@ -69,11 +70,7 @@ export async function createEvent(hostId: string, input: CreateEventInput) {
     },
   });
 
-  // host is guest № 001 by definition
-  await db.rsvp.create({
-    data: { eventId: event.id, userId: hostId, status: "in", guestNumber: 1 },
-  });
-
+  // the host is the house, not a guest — they take no spot on the list
   await emit({
     actorId: hostId,
     verb: "event.created",
@@ -146,6 +143,8 @@ export async function rsvp(eventSlug: string, userId: string, status: RsvpStatus
     include: { rsvps: true },
   });
   if (!event) throw new Error("no such event");
+  if (event.hostId === userId)
+    throw new Error("you're the host. you don't rsvp to your own party");
 
   const existing = event.rsvps.find((r) => r.userId === userId);
   const user = await db.user.findUniqueOrThrow({ where: { id: userId } });
@@ -166,9 +165,11 @@ export async function rsvp(eventSlug: string, userId: string, status: RsvpStatus
     return updated;
   }
 
-  const inCount = event.rsvps.filter((r) => r.status === "in").length;
+  const inCount = event.rsvps.filter(
+    (r) => r.status === "in" && r.userId !== event.hostId,
+  ).length;
   if (status === "in" && inCount >= event.capacity)
-    throw new Error("spots are gone — the counter hit zero");
+    throw new Error("spots are gone. the counter hit zero");
 
   const guestNumber = event.rsvps.length + 1;
   const created = await db.rsvp.create({
@@ -188,6 +189,7 @@ export async function rsvp(eventSlug: string, userId: string, status: RsvpStatus
 export async function scratch(eventSlug: string, userId: string) {
   const event = await db.event.findUnique({ where: { slug: eventSlug } });
   if (!event) throw new Error("no such event");
+  if (event.hostId === userId) return event.address; // the host set it
   const r = await db.rsvp.findUnique({
     where: { eventId_userId: { eventId: event.id, userId } },
   });
@@ -237,22 +239,32 @@ export async function sendDayOfReminder(eventSlug: string) {
   });
 }
 
-// ---------- check-in + one shot ----------
+// ---------- door: knock → host stamp → one shot ----------
 
-export async function checkIn(
+/** Knocks older than this drop off the host queue. Re-knock at the door. */
+export { KNOCK_TTL_MS } from "./door";
+
+const knockFresh = (knockedAt: Date | null | undefined) =>
+  !!knockedAt && Date.now() - +knockedAt < KNOCK_TTL_MS;
+
+/** Guest proves they know the live door (QR or code). Does NOT check in —
+ *  host must stamp them on the door screen. */
+export async function knockAtDoor(
   eventSlug: string,
   userId: string,
   proof: { token?: string; code?: string },
 ) {
   const event = await db.event.findUnique({ where: { slug: eventSlug } });
   if (!event) throw new Error("no such event");
+  if (event.hostId === userId)
+    throw new Error("you're the host. you are the door");
 
-  const tokenOk = proof.token && verifyDoorToken(event.id, proof.token);
+  const tokenOk = !!(proof.token && verifyDoorToken(event.id, proof.token));
   const codeOk =
-    proof.code &&
+    !!proof.code &&
     proof.code.trim().toLowerCase() === event.secretCode.toLowerCase();
   if (!tokenOk && !codeOk)
-    throw new Error("that code didn't open the door — ask the host");
+    throw new Error("that code didn't open the door. ask the host");
 
   // walk-ins welcome: an rsvp is created at the door if none exists
   let r = await db.rsvp.findUnique({
@@ -269,25 +281,96 @@ export async function checkIn(
       },
     });
   }
-  if (r.checkedInAt) return r; // idempotent
+  if (r.checkedInAt) return r; // already stamped
 
-  const user = await db.user.findUniqueOrThrow({ where: { id: userId } });
+  return db.rsvp.update({
+    where: { id: r.id },
+    data: {
+      knockedAt: new Date(),
+      checkinVia: tokenOk ? "qr" : "code",
+    },
+  });
+}
+
+/** Host stamps a knocking guest — that is presence. Unlocks the one shot. */
+export async function stampGuest(
+  eventSlug: string,
+  hostId: string,
+  guestUserId: string,
+) {
+  const event = await db.event.findUnique({ where: { slug: eventSlug } });
+  if (!event) throw new Error("no such event");
+  if (event.hostId !== hostId) throw new Error("host only");
+  if (guestUserId === hostId)
+    throw new Error("you're the host. you are the door");
+
+  const r = await db.rsvp.findUnique({
+    where: { eventId_userId: { eventId: event.id, userId: guestUserId } },
+  });
+  if (!r) throw new Error("they haven't knocked");
+  if (r.checkedInAt) return r;
+  if (!knockFresh(r.knockedAt))
+    throw new Error("knock went cold. have them scan again");
+
+  const user = await db.user.findUniqueOrThrow({ where: { id: guestUserId } });
   const updated = await db.rsvp.update({
     where: { id: r.id },
-    data: { checkedInAt: new Date(), checkinVia: tokenOk ? "qr" : "code" },
+    data: { checkedInAt: new Date() },
   });
   await emit({
-    actorId: userId,
+    actorId: guestUserId,
     verb: "guest.checked_in",
     objectType: "rsvp",
     objectId: r.id,
     eventId: event.id,
-    meta: { name: user.name },
+    meta: { name: user.name, via: r.checkinVia, stampedBy: hostId },
   });
   return updated;
 }
 
-export async function saveShot(eventSlug: string, userId: string, dataUrl: string) {
+/** Pending knocks for the host door screen. */
+export async function listDoorQueue(eventSlug: string, hostId: string) {
+  const event = await db.event.findUnique({ where: { slug: eventSlug } });
+  if (!event) throw new Error("no such event");
+  if (event.hostId !== hostId) throw new Error("host only");
+
+  const since = new Date(Date.now() - KNOCK_TTL_MS);
+  const rows = await db.rsvp.findMany({
+    where: {
+      eventId: event.id,
+      userId: { not: hostId },
+      checkedInAt: null,
+      knockedAt: { gte: since },
+    },
+    include: { user: true },
+    orderBy: { knockedAt: "asc" },
+  });
+
+  return rows.map((r) => ({
+    userId: r.userId,
+    name: r.user.name,
+    guestNumber: r.guestNumber,
+    hasAvatar: !!r.user.avatarRsvpId,
+    knockedAt: r.knockedAt!,
+    via: r.checkinVia,
+  }));
+}
+
+/** @deprecated use knockAtDoor + stampGuest — kept only if anything still imports */
+export async function checkIn(
+  eventSlug: string,
+  userId: string,
+  proof: { token?: string; code?: string },
+) {
+  return knockAtDoor(eventSlug, userId, proof);
+}
+
+export async function saveShot(
+  eventSlug: string,
+  userId: string,
+  dataUrl: string,
+  selfieDataUrl?: string,
+) {
   const event = await db.event.findUnique({ where: { slug: eventSlug } });
   if (!event) throw new Error("no such event");
   const r = await db.rsvp.findUnique({
@@ -298,11 +381,28 @@ export async function saveShot(eventSlug: string, userId: string, dataUrl: strin
   if (!dataUrl.startsWith("data:image/jpeg;base64,"))
     throw new Error("bad capture");
   if (dataUrl.length > 3_000_000) throw new Error("capture too large");
+  if (
+    selfieDataUrl &&
+    (!selfieDataUrl.startsWith("data:image/jpeg;base64,") ||
+      selfieDataUrl.length > 2_000_000)
+  )
+    throw new Error("bad selfie");
 
   const updated = await db.rsvp.update({
     where: { id: r.id },
-    data: { shotData: dataUrl, shotAt: new Date() },
+    data: {
+      shotData: dataUrl,
+      selfieData: selfieDataUrl ?? null,
+      shotAt: new Date(),
+    },
   });
+
+  // latest shot becomes the face by default (selfie preferred, composite ok)
+  await db.user.update({
+    where: { id: userId },
+    data: { avatarRsvpId: r.id },
+  });
+
   await emit({
     actorId: userId,
     verb: "shot.taken",
@@ -327,7 +427,7 @@ export async function publishReveal(eventSlug: string, force = false) {
   if (!event) throw new Error("no such event");
   if (event.revealedAt) return event;
   if (!force && Date.now() < +morningAfter(event.startsAt))
-    throw new Error("the shots are still developing — reveal opens the morning after");
+    throw new Error("the shots are still developing. reveal opens the morning after");
   const updated = await db.event.update({
     where: { id: event.id },
     data: { revealedAt: new Date() },
@@ -373,6 +473,59 @@ export async function tick(now = new Date()) {
 
 export type TapKind = "network" | "crush" | "bff";
 
+const normalizeLinkedin = (raw: string) => {
+  const s = raw.trim().replace(/^@/, "");
+  if (!s) return null;
+  if (/^https?:\/\//i.test(s)) return s;
+  if (/linkedin\.com\//i.test(s)) return `https://${s.replace(/^\/\//, "")}`;
+  // bare handle /in/slug or just slug
+  const slug = s.replace(/^in\//i, "");
+  return `https://www.linkedin.com/in/${slug}`;
+};
+
+export async function updateUserSettings(
+  userId: string,
+  patch: {
+    showPhone?: boolean;
+    networkOpen?: boolean;
+    linkedin?: string | null;
+  },
+) {
+  const linkedin =
+    patch.linkedin !== undefined
+      ? patch.linkedin
+        ? normalizeLinkedin(patch.linkedin)
+        : null
+      : undefined;
+
+  if (patch.networkOpen === true) {
+    const user = await db.user.findUniqueOrThrow({ where: { id: userId } });
+    const li = linkedin !== undefined ? linkedin : user.linkedin;
+    if (!li) throw new Error("add your linkedin before opening network taps");
+  }
+
+  if (linkedin === null && patch.networkOpen !== false) {
+    // clearing linkedin forces network closed
+    return db.user.update({
+      where: { id: userId },
+      data: {
+        ...(patch.showPhone !== undefined ? { showPhone: patch.showPhone } : {}),
+        linkedin: null,
+        networkOpen: false,
+      },
+    });
+  }
+
+  return db.user.update({
+    where: { id: userId },
+    data: {
+      ...(patch.showPhone !== undefined ? { showPhone: patch.showPhone } : {}),
+      ...(patch.networkOpen !== undefined ? { networkOpen: patch.networkOpen } : {}),
+      ...(linkedin !== undefined ? { linkedin } : {}),
+    },
+  });
+}
+
 export async function tap(
   eventSlug: string,
   fromId: string,
@@ -383,8 +536,25 @@ export async function tap(
   if (!event) throw new Error("no such event");
   if (!event.revealedAt) throw new Error("taps open with the reveal");
   if (Date.now() > +event.revealedAt + TAPS_WINDOW_MS)
-    throw new Error("the taps window closed — 3 days, that was the deal");
+    throw new Error("the taps window closed. 3 days, that was the deal");
   if (fromId === toId) throw new Error("you can't tap yourself. therapy maybe.");
+
+  // taps are for people who went — stamped check-in (host always ok)
+  if (fromId !== event.hostId) {
+    const me = await db.rsvp.findUnique({
+      where: { eventId_userId: { eventId: event.id, userId: fromId } },
+    });
+    if (!me?.checkedInAt)
+      throw new Error("you had to be there to tap");
+  }
+
+  if (kind === "network") {
+    const me = await db.user.findUniqueOrThrow({ where: { id: fromId } });
+    if (!me.networkOpen || !me.linkedin)
+      throw new Error(
+        "open network taps in settings first (and drop your linkedin)",
+      );
+  }
 
   await db.tap.upsert({
     where: {
@@ -460,7 +630,8 @@ export async function answerConsent(
 }
 
 /** Everything the reveal page needs for one viewer: shots, my taps,
- *  my matches (with consent state), and connected numbers. */
+ *  my matches (with consent state), and connected numbers.
+ *  Went = stamped — RSVP alone does not unlock the album. */
 export async function revealFor(eventSlug: string, userId: string) {
   const event = await db.event.findUnique({
     where: { slug: eventSlug },
@@ -468,6 +639,11 @@ export async function revealFor(eventSlug: string, userId: string) {
   });
   if (!event) throw new Error("no such event");
   if (!event.revealedAt) throw new Error("not developed yet");
+
+  const isHost = event.hostId === userId;
+  const mine = event.rsvps.find((r) => r.userId === userId);
+  if (!isHost && !mine?.checkedInAt)
+    throw new Error("you had to be there. stamped guests only");
 
   const shots = event.rsvps
     .filter((r) => r.shotData)
@@ -502,14 +678,180 @@ export async function revealFor(eventSlug: string, userId: string) {
         id: m.id,
         kind: m.kind,
         otherName: other?.name ?? "someone",
-        // the whole product promise: the number appears ONLY after both yeses
-        otherPhone: m.connectedAt ? other?.phone ?? null : null,
+        // phone for crush/bff · linkedin for network — only after both yeses
+        otherPhone:
+          m.connectedAt && m.kind !== "network" ? other?.phone ?? null : null,
+        otherLinkedin:
+          m.connectedAt && m.kind === "network"
+            ? other?.linkedin ?? null
+            : null,
         myConsent,
         theirConsent,
-        connectedAt: m.connectedAt,
+        connected: !!m.connectedAt,
       };
     }),
   };
+}
+
+/** Every shot this user ever took. */
+export async function myShots(userId: string) {
+  const rows = await db.rsvp.findMany({
+    where: { userId, shotData: { not: null } },
+    include: { event: true },
+    orderBy: { shotAt: "desc" },
+  });
+  return rows.map((r) => ({
+    rsvpId: r.id,
+    eventId: r.eventId,
+    eventTitle: r.event.title,
+    shotAt: r.shotAt,
+    shotData: r.shotData!,
+    selfieData: r.selfieData,
+  }));
+}
+
+/** Can this viewer see a specific shot? Owner always; others only if they
+ *  also went (stamped check-in) that night. Host of the event always can. */
+export async function canViewShot(viewerId: string | null, rsvpId: string) {
+  const r = await db.rsvp.findUnique({
+    where: { id: rsvpId },
+    include: { event: { select: { hostId: true } } },
+  });
+  if (!r?.shotData) return false;
+  if (!viewerId) return false;
+  if (viewerId === r.userId) return true;
+  if (viewerId === r.event.hostId) return true;
+  const shared = await db.rsvp.findFirst({
+    where: {
+      eventId: r.eventId,
+      userId: viewerId,
+      checkedInAt: { not: null },
+    },
+  });
+  return !!shared;
+}
+
+/** Shots on someone's profile visible to the viewer. */
+export async function visibleShots(
+  profileUserId: string,
+  viewerId: string | null,
+) {
+  const rows = await db.rsvp.findMany({
+    where: { userId: profileUserId, shotData: { not: null } },
+    include: { event: true },
+    orderBy: { shotAt: "desc" },
+  });
+  const visible = [];
+  for (const r of rows) {
+    if (await canViewShot(viewerId, r.id)) {
+      visible.push({
+        rsvpId: r.id,
+        eventTitle: r.event.title,
+        shotAt: r.shotAt,
+        shotData: r.shotData!,
+        selfieData: r.selfieData,
+      });
+    }
+  }
+  return visible;
+}
+
+/** Polaroid face: selfie preferred, else the composite one shot. */
+export async function userFace(userId: string) {
+  await ensureAvatar(userId);
+  const user = await db.user.findUnique({ where: { id: userId } });
+  if (!user?.avatarRsvpId) return null;
+  const r = await db.rsvp.findUnique({
+    where: { id: user.avatarRsvpId },
+    include: { event: true },
+  });
+  if (!r || r.userId !== userId) return null;
+  const image = r.selfieData ?? r.shotData;
+  if (!image) return null;
+  return {
+    imageData: image,
+    selfieData: r.selfieData,
+    eventTitle: r.event.title,
+    shotAt: r.shotAt,
+    rsvpId: r.id,
+  };
+}
+
+/** If no face set (or dead), default to the latest one shot. */
+export async function ensureAvatar(userId: string) {
+  const user = await db.user.findUnique({ where: { id: userId } });
+  if (!user) return null;
+
+  if (user.avatarRsvpId) {
+    const current = await db.rsvp.findUnique({ where: { id: user.avatarRsvpId } });
+    if (
+      current &&
+      current.userId === userId &&
+      (current.selfieData || current.shotData)
+    ) {
+      return current;
+    }
+  }
+
+  const latest = await db.rsvp.findFirst({
+    where: { userId, shotData: { not: null } },
+    orderBy: { shotAt: "desc" },
+  });
+  if (!latest) return null;
+
+  await db.user.update({
+    where: { id: userId },
+    data: { avatarRsvpId: latest.id },
+  });
+  return latest;
+}
+
+/** Wear a specific one shot as your face. */
+export async function setAvatar(userId: string, rsvpId: string | null) {
+  if (rsvpId) {
+    const r = await db.rsvp.findUnique({ where: { id: rsvpId } });
+    if (!r || r.userId !== userId || !(r.selfieData || r.shotData))
+      throw new Error("that shot isn't yours to wear");
+  }
+  return db.user.update({
+    where: { id: userId },
+    data: { avatarRsvpId: rsvpId },
+  });
+}
+
+/** Remint once if the handle is long, dotted, or otherwise illegal. */
+export async function remintUsernameIfNeeded(userId: string) {
+  const user = await db.user.findUnique({ where: { id: userId } });
+  if (!user || !needsRemint(user.name)) return user;
+  const name = await uniqueFromHint(stemFromLegacy(user.name), userId);
+  return db.user.update({ where: { id: userId }, data: { name } });
+}
+
+/** Everyone this user double-yes connected with, newest first. */
+export async function myConnections(userId: string) {
+  const rows = await db.connection.findMany({
+    where: {
+      connectedAt: { not: null },
+      OR: [{ aId: userId }, { bId: userId }],
+    },
+    include: { event: true },
+    orderBy: { connectedAt: "desc" },
+  });
+  const otherIds = rows.map((c) => (c.aId === userId ? c.bId : c.aId));
+  const others = await db.user.findMany({ where: { id: { in: otherIds } } });
+  const byId = new Map(others.map((u) => [u.id, u]));
+  return rows.map((c) => {
+    const other = byId.get(c.aId === userId ? c.bId : c.aId);
+    return {
+      id: c.id,
+      kind: c.kind,
+      name: other?.name ?? "someone",
+      phone: c.kind === "network" ? null : other?.phone ?? null,
+      linkedin: c.kind === "network" ? other?.linkedin ?? null : null,
+      eventTitle: c.event.title,
+      connectedAt: c.connectedAt!,
+    };
+  });
 }
 
 /** Agent context helper: a user's recent activity across events. */

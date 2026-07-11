@@ -1,6 +1,5 @@
-/** The 3 MVP style packs. Ink pairs are grounded in ui-ux-pro-max color-domain
- *  results (Social Media App rose+blue; Local Events orange; Bold Typography
- *  vermilion) — 2–3 inks + grain per the design law. */
+/** The 3 MVP poster style packs. Gen-z pink + black energy —
+ *  not cream/orange riso nostalgia. App chrome stays lib/brand.ts. */
 
 export type StylePackId = "riso" | "gigflyer" | "program70s";
 
@@ -14,29 +13,32 @@ export interface StylePack {
 }
 
 export const STYLE_PACKS: Record<StylePackId, StylePack> = {
+  /* default — black night, hot pink glow. sundowner energy. */
   riso: {
     id: "riso",
-    label: "riso",
-    paper: "#FFF1F2",
-    inkA: "#E11D48",
-    inkB: "#2563EB",
-    text: "#0A0A0A",
+    label: "night flash",
+    paper: "#0A0A0A",
+    inkA: "#FF2D92",
+    inkB: "#FF6BB5",
+    text: "#FAFAFA",
   },
+  /* bubblegum flyer — pink field, black type */
   gigflyer: {
     id: "gigflyer",
-    label: "gig flyer",
-    paper: "#FAFAFA",
+    label: "bubblegum",
+    paper: "#FF2D92",
     inkA: "#0A0A0A",
-    inkB: "#FF3D00",
+    inkB: "#FAFAFA",
     text: "#0A0A0A",
   },
+  /* deep night + pink stamp — on-brand, not plain white */
   program70s: {
     id: "program70s",
-    label: "70s program",
-    paper: "#FFF7ED",
-    inkA: "#EA580C",
-    inkB: "#881337",
-    text: "#881337",
+    label: "clean hit",
+    paper: "#0A0A0A",
+    inkA: "#FF2D92",
+    inkB: "#FF6BB5",
+    text: "#FAFAFA",
   },
 };
 

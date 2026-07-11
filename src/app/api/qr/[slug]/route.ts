@@ -3,9 +3,9 @@ import QRCode from "qrcode";
 import { db } from "@/lib/db";
 import { getUserId } from "@/lib/session";
 import { currentDoorToken } from "@/lib/door";
+import { listDoorQueue } from "@/lib/services";
 
-/** Host-only: the rotating door QR. The client polls this; the QR re-renders
- *  each 30s window. Encodes the check-in URL with the current token. */
+/** Host-only: rotating door QR + who is knocking (for the stamp queue). */
 export async function GET(
   req: Request,
   { params }: { params: Promise<{ slug: string }> },
@@ -14,7 +14,7 @@ export async function GET(
   const viewerId = await getUserId();
   const event = await db.event.findUnique({ where: { slug } });
   if (!event) return NextResponse.json({ error: "not found" }, { status: 404 });
-  if (viewerId !== event.hostId)
+  if (!viewerId || viewerId !== event.hostId)
     return NextResponse.json({ error: "host only" }, { status: 403 });
 
   const { token, secondsLeft } = currentDoorToken(event.id);
@@ -26,10 +26,19 @@ export async function GET(
     color: { dark: "#0a0a0a", light: "#fafafa" },
   });
 
+  const queue = await listDoorQueue(slug, viewerId);
+
   return NextResponse.json({
     svg,
     secondsLeft,
     secretCode: event.secretCode,
     checkinUrl,
+    queue: queue.map((q) => ({
+      userId: q.userId,
+      name: q.name,
+      guestNumber: q.guestNumber,
+      hasAvatar: q.hasAvatar,
+      via: q.via,
+    })),
   });
 }

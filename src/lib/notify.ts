@@ -36,7 +36,7 @@ export async function notify(e: DomainEvent) {
   if (e.verb === "rsvp.created" && e.meta?.status === "in") {
     await deliver({
       eventId: e.eventId,
-      body: `№ ${pad(Number(e.meta?.guestNumber ?? 0))} locked in — ${e.meta?.name} is coming.`,
+      body: `№ ${pad(Number(e.meta?.guestNumber ?? 0))} locked in ✶ ${e.meta?.name} is coming.`,
     });
   }
 

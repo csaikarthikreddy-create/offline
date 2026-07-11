@@ -1,12 +1,35 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, JetBrains_Mono, Playfair_Display } from "next/font/google";
+import {
+  Inter,
+  JetBrains_Mono,
+  Playfair_Display,
+  Bricolage_Grotesque,
+  Caveat,
+  Reenie_Beanie,
+} from "next/font/google";
 import Grain from "@/components/Grain";
+import Nav from "@/components/Nav";
 import "./globals.css";
 
 const inter = Inter({
   subsets: ["latin"],
   weight: ["400", "500", "600", "700", "800"],
   variable: "--font-inter",
+});
+const bricolage = Bricolage_Grotesque({
+  subsets: ["latin"],
+  weight: ["400", "600", "700", "800"],
+  variable: "--font-bricolage",
+});
+const caveat = Caveat({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-caveat",
+});
+const reenie = Reenie_Beanie({
+  subsets: ["latin"],
+  weight: ["400"],
+  variable: "--font-reenie",
 });
 const jbmono = JetBrains_Mono({
   subsets: ["latin"],
@@ -29,7 +52,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#0a0a0a",
+  themeColor: "#ff2d92",
 };
 
 export default function RootLayout({
@@ -38,8 +61,9 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body
-        className={`${inter.variable} ${jbmono.variable} ${playfair.variable} bg-paper text-ink`}
+        className={`${inter.variable} ${jbmono.variable} ${playfair.variable} ${bricolage.variable} ${caveat.variable} ${reenie.variable} bg-paper text-ink`}
       >
+        <Nav />
         {children}
         <Grain />
       </body>

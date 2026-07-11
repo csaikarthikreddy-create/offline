@@ -85,7 +85,52 @@ function parseTime(text: string): { h: number; m: number } | null {
   }
   const t24 = text.match(/\b(\d{1,2}):(\d{2})\b/);
   if (t24) return { h: parseInt(t24[1], 10), m: parseInt(t24[2], 10) };
+  // "time is 8" / "at 8" / "around 8" — bare hour, evening assumed for 1–11.
+  // "at N" only counts when nothing follows (so "at 12 marlow st" stays an address)
+  const bare =
+    text.match(/\btime\s+is\s+(\d{1,2})\b/i) ??
+    text.match(/\b(?:at|around|by)\s+(\d{1,2})(?=\s*(?:$|[,.;!]))/i);
+  if (bare) {
+    const h = parseInt(bare[1], 10);
+    if (h >= 1 && h <= 11) return { h: h + 12, m: 0 };
+    if (h <= 23) return { h, m: 0 };
+  }
   return null;
+}
+
+/** Pull a clean address out of a casual reply like
+ *  "address is bridge on forbes and time is 8pm" or "8pm, 12 marlow st". */
+function parseAddress(text: string): string {
+  let s = ` ${text} `;
+
+  // drop explicit time phrases first, so they never leak into the address
+  s = s.replace(
+    /\b(?:and\s+)?(?:the\s+)?time\s+(?:is|will be|at|:)?\s*\d{1,2}(?::\d{2})?\s*(?:am|pm)?\b/gi,
+    " ",
+  );
+  s = s.replace(/\b(?:at|around|by)\s+\d{1,2}(?::\d{2})?\s*(?:am|pm)\b/gi, " ");
+  s = s.replace(/\b(?:at|around|by)\s+\d{1,2}:\d{2}\b/gi, " ");
+  s = s.replace(/\b(?:at|around|by)\s+\d{1,2}(?=\s*(?:$|[,.;!]))/gi, " ");
+  s = s.replace(/\b\d{1,2}(?::\d{2})?\s*(?:am|pm)\b/gi, " ");
+  s = s.replace(/\b\d{1,2}:\d{2}\b/g, " ");
+  s = s.replace(
+    /\b(tonight|today|tomorrow|sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/gi,
+    " ",
+  );
+
+  // if they used a marker, take what follows it
+  const marked = s.match(/\b(?:the\s+)?address\s*(?:is|will be|:)?\s*(.+)/i);
+  if (marked) s = marked[1];
+  else {
+    const at = s.match(/\b(?:it'?s\s+)?at\s+(.+)/i);
+    if (at) s = at[1];
+  }
+
+  // strip dangling connectors and punctuation left behind
+  s = s.replace(/^\s*(?:is|and|the)\s+/i, "");
+  s = s.replace(/[,\s]+(?:and|at|around|the)\s*$/i, "");
+  s = s.replace(/\s{2,}/g, " ").replace(/^[\s,.;:–-]+|[\s,.;:–-]+$/g, "");
+  return s;
 }
 
 function parseDay(text: string): Date {
@@ -120,7 +165,7 @@ async function runFallback(ctx: ToolCtx, history: ChatTurn[]): Promise<string> {
   const made = agentMsgs.find((m) => m.includes("/e/"));
   if (made) {
     const slug = made.match(/\/e\/([a-z0-9-]+)/)?.[1];
-    return `your page is live → /e/${slug}. share the link — i'll handle rsvps, reminders, and the reveal. (set ANTHROPIC_API_KEY for the fully conversational me.)`;
+    return `your page is live → /e/${slug}. share the link. i'll handle rsvps, reminders, and the reveal. (set ANTHROPIC_API_KEY for the fully conversational me.)`;
   }
 
   const capacity = parseInt(
@@ -140,19 +185,15 @@ async function runFallback(ctx: ToolCtx, history: ChatTurn[]): Promise<string> {
   const asked = agentMsgs.some((m) => m.includes("address"));
 
   if (!asked) {
-    return `${title} — noted. two quick ones: what's the address, and what time?`;
+    return `${title}, noted. two quick ones: what's the address, and what time?`;
   }
 
-  // the reply after our question: pull time, treat the rest as the address
+  // the reply after our question: pull the time out, then a clean address
   const time = parseTime(last);
-  const address = last
-    .replace(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)/gi, "")
-    .replace(/\b(\d{1,2}):(\d{2})\b/g, "")
-    .replace(/^[,\s]+|[,\s]+$/g, "")
-    .replace(/,\s*$/, "");
+  const address = parseAddress(last);
 
   if (!address || address.length < 3) {
-    return `almost — i still need the address. (time i can guess, address i can't.)`;
+    return `almost. i still need the address. (time i can guess, address i can't.)`;
   }
 
   const startsAt = parseDay(userMsgs.join(" "));

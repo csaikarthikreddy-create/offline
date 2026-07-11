@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getUserId } from "@/lib/session";
+import { KNOCK_TTL_MS } from "@/lib/door";
 
 /** Polling endpoint for the live bits of the event page:
- *  spot counter, lineup, group chat, viewer status. */
+ *  spot counter, lineup, group chat, viewer status.
+ *  The host never counts as a guest; the door code ships only to the host. */
 export async function GET(
   _req: Request,
   { params }: { params: Promise<{ slug: string }> },
@@ -20,32 +22,57 @@ export async function GET(
   });
   if (!event) return NextResponse.json({ error: "not found" }, { status: 404 });
 
-  const inCount = event.rsvps.filter((r) => r.status === "in").length;
-  const mine = viewerId ? event.rsvps.find((r) => r.userId === viewerId) : null;
+  const isHost = viewerId === event.hostId;
+  const guests = event.rsvps.filter((r) => r.userId !== event.hostId);
+  const inCount = guests.filter((r) => r.status === "in").length;
+  const checkedInCount = guests.filter((r) => r.checkedInAt).length;
+  const shotCount = guests.filter((r) => r.shotData).length;
+  const mine =
+    viewerId && !isHost ? guests.find((r) => r.userId === viewerId) : null;
+  // the guest list is for guests: sign in (or host it) to see who's coming
+  const canSeeLineup = isHost || !!viewerId;
 
   return NextResponse.json({
     title: event.title,
     startsAt: event.startsAt,
     capacity: event.capacity,
+    stylePack: event.stylePack,
+    vibe: event.vibe,
+    finePrint: event.finePrint,
+    byob: event.byob,
     spotsTaken: inCount,
+    checkedInCount,
+    shotCount,
     revealed: !!event.revealedAt,
-    isHost: viewerId === event.hostId,
+    isHost,
+    doorCode: isHost ? event.secretCode : null,
+    // the address prints on the ticket once you're a yes (host always sees it)
+    address: isHost || mine?.status === "in" ? event.address : null,
     me: mine
       ? {
           status: mine.status,
           guestNumber: mine.guestNumber,
-          scratched: !!mine.scratchedAt,
           checkedIn: !!mine.checkedInAt,
+          knocking:
+            !mine.checkedInAt &&
+            !!mine.knockedAt &&
+            Date.now() - +mine.knockedAt < KNOCK_TTL_MS,
           tookShot: !!mine.shotData,
         }
       : null,
-    lineup: event.rsvps
-      .filter((r) => r.status !== "not_perceived")
-      .map((r) => ({
-        name: r.user.name,
-        guestNumber: r.guestNumber,
-        status: r.status,
-      })),
+    lineupHidden: !canSeeLineup,
+    lineup: canSeeLineup
+      ? guests
+          .filter((r) => r.status !== "not_perceived")
+          .map((r) => ({
+            name: r.user.name,
+            userId: r.userId,
+            hasAvatar: !!r.user.avatarRsvpId,
+            guestNumber: r.guestNumber,
+            status: r.status,
+            checkedIn: !!r.checkedInAt,
+          }))
+      : [],
     messages: event.messages.map((m) => ({
       id: m.id,
       from: m.user?.name ?? "offline (agent)",

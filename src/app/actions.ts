@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { join, requireUser, getUser } from "@/lib/session";
+import { join, resumeSession, requireUser, getUser, clearSession } from "@/lib/session";
 import * as svc from "@/lib/services";
 import { db } from "@/lib/db";
 import { runAgent, type ChatTurn } from "@/lib/agent/run";
@@ -22,10 +22,50 @@ const attempt = async <T>(fn: () => Promise<T>): Promise<Result<T>> => {
   }
 };
 
-export async function joinAction(name: string, phone: string) {
+export async function joinAction(phone: string, hint?: string) {
   return attempt(async () => {
-    const u = await join(name, phone);
+    const u = await join(phone, hint);
+    revalidatePath("/");
+    revalidatePath("/me");
+    revalidatePath("/join");
     return { name: u.name };
+  });
+}
+
+export async function signInAction(phone: string) {
+  return attempt(async () => {
+    const u = await resumeSession(phone);
+    revalidatePath("/");
+    revalidatePath("/me");
+    revalidatePath("/join");
+    return { name: u.name };
+  });
+}
+
+export async function signOutAction() {
+  await clearSession();
+  revalidatePath("/");
+  revalidatePath("/me");
+  revalidatePath("/join");
+}
+
+export async function updateSettingsAction(patch: {
+  showPhone?: boolean;
+  networkOpen?: boolean;
+  linkedin?: string | null;
+}) {
+  return attempt(async () => {
+    const user = await requireUser();
+    await svc.updateUserSettings(user.id, patch);
+    revalidatePath("/me");
+  });
+}
+
+export async function setAvatarAction(rsvpId: string | null) {
+  return attempt(async () => {
+    const user = await requireUser();
+    await svc.setAvatar(user.id, rsvpId);
+    revalidatePath("/me");
   });
 }
 
@@ -40,13 +80,6 @@ export async function rsvpAction(slug: string, status: svc.RsvpStatus) {
     const r = await svc.rsvp(slug, user.id, status);
     revalidatePath(`/e/${slug}`);
     return { guestNumber: r.guestNumber, status: r.status };
-  });
-}
-
-export async function scratchAction(slug: string) {
-  return attempt(async () => {
-    const user = await requireUser();
-    return { address: await svc.scratch(slug, user.id) };
   });
 }
 
@@ -66,21 +99,47 @@ export async function stillInAction(slug: string) {
   });
 }
 
-export async function checkinAction(
+export async function knockAction(
   slug: string,
   proof: { token?: string; code?: string },
 ) {
   return attempt(async () => {
     const user = await requireUser();
-    await svc.checkIn(slug, user.id, proof);
+    const r = await svc.knockAtDoor(slug, user.id, proof);
     revalidatePath(`/e/${slug}`);
+    return {
+      checkedIn: !!r.checkedInAt,
+      knocking: !r.checkedInAt && !!r.knockedAt,
+    };
   });
 }
 
-export async function shotAction(slug: string, dataUrl: string) {
+/** @deprecated — use knockAction; kept for any lingering imports */
+export async function checkinAction(
+  slug: string,
+  proof: { token?: string; code?: string },
+) {
+  return knockAction(slug, proof);
+}
+
+export async function stampAction(slug: string, guestUserId: string) {
   return attempt(async () => {
     const user = await requireUser();
-    await svc.saveShot(slug, user.id, dataUrl);
+    await svc.stampGuest(slug, user.id, guestUserId);
+    revalidatePath(`/e/${slug}`);
+    revalidatePath(`/e/${slug}/door`);
+  });
+}
+
+export async function shotAction(
+  slug: string,
+  dataUrl: string,
+  selfieDataUrl?: string,
+) {
+  return attempt(async () => {
+    const user = await requireUser();
+    await svc.saveShot(slug, user.id, dataUrl, selfieDataUrl);
+    revalidatePath("/me");
   });
 }
 

@@ -14,10 +14,14 @@ datasource db {
 }
 
 model User {
-  id        String   @id @default(cuid())
-  phone     String   @unique
-  name      String
-  createdAt DateTime @default(now())
+  id           String   @id @default(cuid())
+  phone        String   @unique
+  name         String   @unique // the username — one word, one person
+  showPhone    Boolean  @default(false) // show own number on the profile page
+  networkOpen  Boolean  @default(false) // open to network taps at the reveal
+  linkedin     String? // required when networkOpen — shared on a double yes
+  avatarRsvpId String? // the one shot they chose as their face — earned, never uploaded
+  createdAt    DateTime @default(now())
 
   events     Event[]
   rsvps      Rsvp[]
@@ -60,11 +64,13 @@ model Rsvp {
   status      String // in | manifesting | not_perceived
   guestNumber Int
   scratchedAt DateTime?
-  // check-in (unlocks the One Shot)
+  // door: knock (pending) → host stamp → checkedInAt unlocks the One Shot
+  knockedAt   DateTime?
   checkedInAt DateTime?
-  checkinVia  String? // qr | code
+  checkinVia  String? // qr | code — set on knock, kept when stamped
   // the One Shot — exactly one capture, invisible until reveal
-  shotData    String? // jpeg data-url
+  shotData    String? // composite jpeg data-url (room + selfie inset)
+  selfieData  String? // front-camera jpeg data-url (the polaroid face)
   shotAt      DateTime?
   createdAt   DateTime  @default(now())
 

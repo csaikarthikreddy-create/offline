@@ -33,7 +33,26 @@ export default async function RevealPage({
     );
   }
 
-  const data = await revealFor(slug, viewerId);
+  let data: Awaited<ReturnType<typeof revealFor>>;
+  try {
+    data = await revealFor(slug, viewerId);
+  } catch {
+    return (
+      <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col gap-4 px-5 py-10">
+        <h1 className="text-4xl font-extrabold tracking-tight">
+          you had to be there
+        </h1>
+        <p className="font-quote italic text-smoke">
+          the album is for people who got stamped at the door. rsvp wasn&apos;t
+          enough.
+        </p>
+        <Link href={`/e/${slug}`} className="cta-underline w-fit font-mono text-sm">
+          back to the page →
+        </Link>
+      </main>
+    );
+  }
+  const viewer = await db.user.findUnique({ where: { id: viewerId } });
 
   // viewer's existing taps, so buttons render already-pressed
   const taps = await db.tap.findMany({
@@ -49,8 +68,18 @@ export default async function RevealPage({
       <header>
         <h1 className="text-4xl font-extrabold tracking-tight">the reveal</h1>
         <p className="mt-1 font-quote italic text-smoke">
-          {event.title} — as the room remembers it.
+          {event.title} <span className="text-ink">✶</span> as the room remembers
+          it.
         </p>
+        {!viewer?.networkOpen && (
+          <p className="mt-2 font-mono text-xs text-smoke">
+            want to network tap? open it in{" "}
+            <Link href="/me" className="cta-underline">
+              settings
+            </Link>{" "}
+            (+ your linkedin).
+          </p>
+        )}
       </header>
 
       <RevealAlbum
@@ -66,6 +95,7 @@ export default async function RevealPage({
         myTapped={myTapped}
         tapsClose={data.tapsClose.toISOString()}
         tapsOpen={tapsOpen}
+        networkOpen={!!viewer?.networkOpen && !!viewer.linkedin}
       />
 
       <Link href={`/e/${slug}`} className="cta-underline w-fit font-mono text-sm">

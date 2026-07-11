@@ -1,0 +1,26 @@
+import { redirect } from "next/navigation";
+import { getUser } from "@/lib/session";
+import { myConnections } from "@/lib/services";
+import ProfileBack from "@/components/ProfileBack";
+import SectionLabel, { Star } from "@/components/SectionLabel";
+import PeopleList from "@/components/PeopleList";
+
+export const dynamic = "force-dynamic";
+
+export default async function PeoplePage() {
+  const user = await getUser();
+  if (!user) redirect("/");
+
+  const connections = await myConnections(user.id);
+
+  return (
+    <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col px-5 py-10">
+      <ProfileBack />
+      <SectionLabel>your people</SectionLabel>
+      <PeopleList connections={connections} />
+      <p className="mt-8 font-mono text-[10px] tracking-widest text-smoke">
+        numbers appear here only after a double yes <Star className="text-smoke" />
+      </p>
+    </main>
+  );
+}

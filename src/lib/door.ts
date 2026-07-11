@@ -2,8 +2,11 @@ import { createHmac } from "crypto";
 
 /** Rotating door QR: HMAC(eventId : 30s-window). The QR on the host's phone
  *  re-renders every rotation; a scanned token is valid for the current window
- *  ±1 (so a QR scanned at the boundary still admits). Fallback: the host's
- *  typed secret code, checked in services.checkIn. */
+ *  ±1 (so a QR scanned at the boundary still admits a knock). Fallback: the
+ *  host's typed secret code. Host must still stamp the guest in person. */
+
+/** Knocks older than this drop off the host queue. */
+export const KNOCK_TTL_MS = 3 * 60_000;
 
 const WINDOW_MS = 30_000;
 const secret = () => process.env.SESSION_SECRET ?? "dev-secret-change-me";

@@ -1,17 +1,21 @@
+import Logo from "@/components/Logo";
+import PosterMotifLayer from "@/components/PosterMotifs";
+import { posterMotifs, shortVenue } from "@/lib/poster-art";
 import { packFor } from "@/lib/stylepacks";
 
-/** The generative poster — the page IS the poster IS the invite.
- *  Pure SVG composed from the event's words: deterministic, instant,
- *  server-rendered. Three style packs, 2–3 inks + grain, type as hero. */
+/** Host-facing invite poster — square flyer, event info only. */
 
 interface PosterProps {
   title: string;
   startsAt: Date;
   stylePack: string;
   vibe: string;
-  finePrint: string;
+  address?: string;
   spotsLeft: number;
   capacity: number;
+  byob?: boolean;
+  finePrint?: string;
+  url?: string;
 }
 
 const fmtDate = (d: Date) =>
@@ -31,140 +35,328 @@ const fmtTime = (d: Date) =>
 
 export default function Poster(p: PosterProps) {
   const pack = packFor(p.stylePack);
+  const motifs = posterMotifs(p.title, p.vibe, p.address);
+  const venue = shortVenue(p.address);
+  const city = motifs.place?.label;
   const vibeWords = p.vibe
-    ? p.vibe.split(",").map((w) => w.trim()).filter(Boolean)
+    ? p.vibe.split(",").map((w) => w.trim()).filter(Boolean).slice(0, 3)
     : [];
+  const titleSize = p.title.length > 28 ? 48 : p.title.length > 18 ? 58 : 72;
+  const pad = 18;
+  const innerW = 720 - pad * 2;
+  const accent = pack.inkA === pack.text ? pack.inkB : pack.inkA;
+  const dark = pack.paper.toLowerCase() === "#0a0a0a";
+  const pinkField = pack.paper.toLowerCase() === "#ff2d92";
+  const locationLine = [venue, venue && city && venue !== city ? city : !venue ? city : null]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
     <svg
-      viewBox="0 0 720 960"
-      className="h-auto w-full"
+      viewBox="0 0 720 720"
+      className="aspect-square h-auto w-full"
       role="img"
       aria-label={`poster for ${p.title}`}
     >
       <defs>
-        <filter id="posterGrain">
-          <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" />
-          <feColorMatrix type="saturate" values="0" />
+        <filter id="posterGrainFine" x="0%" y="0%" width="100%" height="100%">
+          <feTurbulence
+            type="fractalNoise"
+            baseFrequency="0.82"
+            numOctaves="3"
+            stitchTiles="stitch"
+            result="noise"
+          />
+          <feColorMatrix type="saturate" values="0" in="noise" />
         </filter>
+        <filter id="posterGrainCoarse" x="0%" y="0%" width="100%" height="100%">
+          <feTurbulence
+            type="fractalNoise"
+            baseFrequency="0.38"
+            numOctaves="2"
+            stitchTiles="stitch"
+            result="noise"
+          />
+          <feColorMatrix type="saturate" values="0" in="noise" />
+        </filter>
+        <radialGradient id="pinkGlow" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor={accent} stopOpacity="0.45" />
+          <stop offset="100%" stopColor={accent} stopOpacity="0" />
+        </radialGradient>
+        {pinkField ? (
+          <linearGradient id="posterBase" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#FF2D92" />
+            <stop offset="55%" stopColor="#FF4DA5" />
+            <stop offset="100%" stopColor="#D91578" />
+          </linearGradient>
+        ) : (
+          <linearGradient id="posterBase" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#0A0A0A" />
+            <stop offset="45%" stopColor="#140810" />
+            <stop offset="100%" stopColor="#0A0A0A" />
+          </linearGradient>
+        )}
+        <radialGradient id="posterBloomA" cx="18%" cy="88%" r="58%">
+          <stop offset="0%" stopColor="#FF2D92" stopOpacity={pinkField ? "0.28" : "0.42"} />
+          <stop offset="100%" stopColor="#FF2D92" stopOpacity="0" />
+        </radialGradient>
+        <radialGradient id="posterBloomB" cx="88%" cy="12%" r="48%">
+          <stop offset="0%" stopColor="#FF6BB5" stopOpacity={pinkField ? "0.22" : "0.32"} />
+          <stop offset="100%" stopColor="#FF6BB5" stopOpacity="0" />
+        </radialGradient>
+        {!pinkField && (
+          <radialGradient id="posterBloomC" cx="50%" cy="42%" r="38%">
+            <stop offset="0%" stopColor="#FF2D92" stopOpacity="0.08" />
+            <stop offset="100%" stopColor="#FF2D92" stopOpacity="0" />
+          </radialGradient>
+        )}
       </defs>
 
-      <rect width="720" height="960" fill={pack.paper} />
+      <rect width="720" height="720" fill="url(#posterBase)" />
+      <rect width="720" height="720" fill="url(#posterBloomA)" />
+      <rect width="720" height="720" fill="url(#posterBloomB)" />
+      {!pinkField && <rect width="720" height="720" fill="url(#posterBloomC)" />}
 
-      {/* pack-specific art, behind the type */}
-      {pack.id === "riso" && (
-        <g style={{ mixBlendMode: "multiply" }}>
-          <circle cx="180" cy="700" r="260" fill={pack.inkA} opacity="0.8" />
-          <circle cx="480" cy="780" r="220" fill={pack.inkB} opacity="0.7" />
-          <rect x="40" y="40" width="640" height="880" fill="none" stroke={pack.inkA} strokeWidth="3" />
-        </g>
-      )}
-      {pack.id === "gigflyer" && (
-        <g>
-          <rect x="0" y="620" width="720" height="26" fill={pack.inkA} />
-          <rect x="0" y="670" width="720" height="14" fill={pack.inkB} />
-          <rect x="0" y="708" width="720" height="6" fill={pack.inkA} />
-          <polygon
-            points="600,120 622,180 684,180 634,218 652,280 600,244 548,280 566,218 516,180 578,180"
-            fill={pack.inkB}
-          />
-        </g>
-      )}
-      {pack.id === "program70s" && (
-        <g>
-          {[300, 250, 200, 150, 100].map((r, i) => (
-            <path
-              key={r}
-              d={`M ${360 - r} 960 A ${r} ${r} 0 0 1 ${360 + r} 960`}
-              fill="none"
-              stroke={i % 2 ? pack.inkA : pack.inkB}
-              strokeWidth="28"
-            />
-          ))}
-          <circle cx="560" cy="180" r="70" fill={pack.inkA} />
-        </g>
-      )}
+      <ellipse cx="100" cy="580" rx="200" ry="140" fill="url(#pinkGlow)" opacity="0.85" />
+      <ellipse cx="620" cy="120" rx="160" ry="110" fill="url(#pinkGlow)" opacity="0.55" />
 
-      {/* type as hero — wrapped lowercase title */}
-      <foreignObject x="48" y="80" width="624" height="440">
+      <rect
+        x="10"
+        y="10"
+        width="700"
+        height="700"
+        fill="none"
+        stroke={accent}
+        strokeWidth="2"
+        opacity="0.55"
+        rx="4"
+      />
+
+      <foreignObject x={pad} y={pad} width={innerW} height="40">
         <div
           style={{
-            fontFamily: "var(--font-sans)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 12,
+          }}
+        >
+          {city ? (
+            <span
+              style={{
+                fontFamily: "var(--font-marker)",
+                fontSize: 22,
+                color: pack.text,
+                background: accent,
+                padding: "3px 12px",
+                borderRadius: 999,
+                transform: "rotate(-1deg)",
+                display: "inline-block",
+              }}
+            >
+              ✦ {city}
+            </span>
+          ) : (
+            <span />
+          )}
+          <div style={{ color: pack.text, lineHeight: 1 }}>
+            <Logo size="poster" />
+          </div>
+        </div>
+      </foreignObject>
+
+      <foreignObject x={pad} y="62" width={innerW} height="158">
+        <div
+          style={{
+            fontFamily: "var(--font-display)",
             fontWeight: 800,
-            fontSize: p.title.length > 20 ? 72 : 92,
-            lineHeight: 1.02,
+            fontSize: titleSize,
+            lineHeight: 0.98,
             letterSpacing: "-0.03em",
-            color: pack.text,
             textTransform: "lowercase",
             wordBreak: "break-word",
+            color: pack.text,
+            maxHeight: 158,
+            overflow: "hidden",
           }}
         >
           {p.title}
         </div>
       </foreignObject>
 
-      {/* date + time + live spot counter, mono */}
-      <foreignObject x="48" y="500" width="624" height="120">
+      <PosterMotifLayer
+        themes={motifs.themes}
+        place={motifs.place}
+        accent={accent}
+        ink={pack.text}
+        seed={p.title}
+        cx={360}
+        cy={310}
+        scale={1.22}
+      />
+
+      <foreignObject x={pad} y="388" width={innerW} height="88">
         <div
           style={{
-            fontFamily: "var(--font-mono)",
-            fontSize: 24,
-            color: pack.text,
             display: "flex",
-            flexDirection: "column",
-            gap: 6,
+            flexWrap: "wrap",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 10,
+            width: "100%",
           }}
         >
-          <span>
-            {fmtDate(p.startsAt)} · {fmtTime(p.startsAt)}
+          <span
+            style={{
+              fontFamily: "var(--font-mono)",
+              fontSize: 16,
+              padding: "7px 14px",
+              border: `2px solid ${pack.text}`,
+              color: pack.text,
+              borderRadius: 6,
+              transform: "rotate(-0.8deg)",
+              display: "inline-block",
+            }}
+          >
+            {fmtDate(p.startsAt)}
           </span>
-          <span style={{ color: pack.inkA === pack.text ? pack.inkB : pack.inkA }}>
-            {p.spotsLeft > 0
-              ? `${String(p.spotsLeft).padStart(2, "0")}/${p.capacity} spots left`
-              : "spots gone. manifest harder."}
+          <span
+            style={{
+              fontFamily: "var(--font-mono)",
+              fontSize: 16,
+              padding: "7px 14px",
+              background: pack.text,
+              color: pack.paper,
+              borderRadius: 6,
+              transform: "rotate(0.6deg)",
+              display: "inline-block",
+            }}
+          >
+            {fmtTime(p.startsAt)}
           </span>
+          {p.byob && (
+            <span
+              style={{
+                fontFamily: "var(--font-marker)",
+                fontSize: 20,
+                padding: "4px 12px",
+                border: `2px dashed ${accent}`,
+                color: pack.text,
+                borderRadius: 6,
+                transform: "rotate(1.2deg)",
+                display: "inline-block",
+              }}
+            >
+              byob
+            </span>
+          )}
         </div>
       </foreignObject>
 
       {vibeWords.length > 0 && (
-        <foreignObject x="48" y="840" width="624" height="40">
+        <foreignObject x={pad} y="492" width={innerW} height="48">
           <div
             style={{
-              fontFamily: "var(--font-mono)",
-              fontSize: 15,
-              letterSpacing: "0.14em",
-              color: pack.text,
-              opacity: 0.75,
-              whiteSpace: "nowrap",
+              display: "flex",
+              flexWrap: "wrap",
+              alignItems: "center",
+              justifyContent: "space-between",
+              width: "100%",
+              gap: 8,
               overflow: "hidden",
+              maxHeight: 48,
             }}
           >
-            {vibeWords.join(" · ")} · {vibeWords.join(" · ")}
+            {vibeWords.map((word, i) => (
+              <span
+                key={word}
+                style={{
+                  fontFamily: "var(--font-marker)",
+                  fontSize: 24,
+                  color: pack.text,
+                  opacity: 0.85,
+                  transform: `rotate(${(i % 2 ? 1 : -1) * 1.5}deg)`,
+                  display: "inline-block",
+                }}
+              >
+                {word}
+              </span>
+            ))}
           </div>
         </foreignObject>
       )}
 
-      {/* the one dry joke, italic serif */}
-      <foreignObject x="48" y="884" width="624" height="60">
+      <line
+        x1={pad}
+        y1="556"
+        x2={720 - pad}
+        y2="556"
+        stroke={accent}
+        strokeWidth="1.5"
+        opacity="0.35"
+      />
+
+      <foreignObject x={pad} y="568" width={innerW} height="52">
         <div
           style={{
-            fontFamily: "var(--font-quote)",
-            fontStyle: "italic",
-            fontSize: 17,
-            color: pack.text,
-            opacity: 0.85,
+            display: "flex",
+            alignItems: "baseline",
+            justifyContent: "space-between",
+            gap: 16,
+            width: "100%",
           }}
         >
-          {p.finePrint}
+          <span
+            style={{
+              fontFamily: "var(--font-mono)",
+              fontSize: 14,
+              letterSpacing: "0.12em",
+              color: pack.text,
+              opacity: 0.65,
+              textTransform: "lowercase",
+              flexShrink: 0,
+            }}
+          >
+            {p.spotsLeft > 0 ? `${p.spotsLeft} spots left` : "sold out"}
+          </span>
+          {locationLine ? (
+            <span
+              style={{
+                fontFamily: "var(--font-mono)",
+                fontSize: 15,
+                letterSpacing: "0.08em",
+                color: pack.text,
+                opacity: 0.8,
+                textTransform: "lowercase",
+                whiteSpace: "nowrap",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                textAlign: "right",
+                minWidth: 0,
+                flex: 1,
+              }}
+            >
+              {locationLine}
+            </span>
+          ) : (
+            <span />
+          )}
         </div>
       </foreignObject>
 
       <rect
         width="720"
-        height="960"
-        filter="url(#posterGrain)"
-        opacity="0.12"
-        style={{ mixBlendMode: "multiply" }}
+        height="720"
+        filter="url(#posterGrainCoarse)"
+        opacity={dark ? 0.12 : 0.08}
+        style={{ mixBlendMode: dark ? "soft-light" : "multiply" }}
+      />
+      <rect
+        width="720"
+        height="720"
+        filter="url(#posterGrainFine)"
+        opacity={dark ? 0.18 : 0.12}
+        style={{ mixBlendMode: dark ? "overlay" : "multiply" }}
       />
     </svg>
   );

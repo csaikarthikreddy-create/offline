@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { joinAction } from "@/app/actions";
+import { USERNAME_MAX, cleanStem } from "@/lib/usernames";
 
-/** The zero-wall identity step: name + number, nothing else.
- *  Used inline wherever an anonymous visitor takes their first action. */
+/** Phone + a short name. we compress it into a clean @handle (max 8). */
 export default function JoinForm({
   cta = "that's me",
   onJoined,
@@ -12,16 +12,17 @@ export default function JoinForm({
   cta?: string;
   onJoined: (name: string) => void;
 }) {
-  const [name, setName] = useState("");
+  const [hint, setHint] = useState("");
   const [phone, setPhone] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const preview = cleanStem(hint);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
     setError(null);
-    const res = await joinAction(name, phone);
+    const res = await joinAction(phone, hint);
     setBusy(false);
     if (res.ok) onJoined(res.data!.name);
     else setError(res.error);
@@ -30,14 +31,25 @@ export default function JoinForm({
   return (
     <form onSubmit={submit} className="flex flex-col gap-3">
       <label className="flex flex-col gap-1">
-        <span className="font-mono text-xs tracking-widest text-smoke">name</span>
-        <input
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="sam"
-          autoComplete="name"
-          className="border-2 border-ink bg-paper px-3 py-3 text-base outline-none focus:border-vermilion"
-        />
+        <span className="font-mono text-xs tracking-widest text-smoke">
+          a short name
+        </span>
+        <div className="flex items-center border-2 border-ink bg-paper focus-within:border-vermilion">
+          <span className="pl-3 font-mono text-base text-smoke">@</span>
+          <input
+            value={hint}
+            onChange={(e) =>
+              setHint(e.target.value.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, USERNAME_MAX))
+            }
+            placeholder="tina"
+            maxLength={USERNAME_MAX}
+            autoComplete="username"
+            className="w-full bg-transparent px-1.5 py-3 text-base outline-none"
+          />
+          <span className="pr-3 font-mono text-[10px] text-smoke">
+            {preview.length}/{USERNAME_MAX}
+          </span>
+        </div>
       </label>
       <label className="flex flex-col gap-1">
         <span className="font-mono text-xs tracking-widest text-smoke">
@@ -52,6 +64,10 @@ export default function JoinForm({
           className="border-2 border-ink bg-paper px-3 py-3 text-base outline-none focus:border-vermilion"
         />
       </label>
+      <p className="font-quote text-xs italic text-smoke">
+        we mint your @handle. max 8. letters + numbers.{" "}
+        <span className="text-ink">✶</span> no dots.
+      </p>
       {error && <p className="text-sm text-vermilion">{error}</p>}
       <button
         type="submit"

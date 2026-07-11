@@ -24,9 +24,16 @@ export default async function ShotPage({
   if (!rsvp?.checkedInAt) redirect(`/e/${slug}/checkin`);
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col gap-6 px-5 py-10">
-      <h1 className="text-4xl font-extrabold tracking-tight">one shot</h1>
-      <CameraShot slug={slug} alreadyShot={!!rsvp.shotData} />
+    <main className="min-h-dvh bg-ink text-paper">
+      <div className="mx-auto flex w-full max-w-xl flex-col gap-6 px-5 py-10">
+        <header className="flex items-baseline justify-between">
+          <h1 className="text-4xl font-extrabold tracking-tight">one shot</h1>
+          <p className="tnum font-mono text-xs tracking-[0.25em] text-paper/50">
+            offline film · iso 400
+          </p>
+        </header>
+        <CameraShot slug={slug} alreadyShot={!!rsvp.shotData} />
+      </div>
     </main>
   );
 }

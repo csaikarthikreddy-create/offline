@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { tapAction, consentAction } from "@/app/actions";
-
 /** The morning after: every One Shot develops at once (staggered grain→image),
  *  then taps — network / crush / bff, double-blind, numbers shared only
  *  after the agent gets a yes from both. */
@@ -19,6 +18,7 @@ interface Match {
   kind: string;
   otherName: string;
   otherPhone: string | null;
+  otherLinkedin: string | null;
   myConsent: boolean | null;
   theirConsent: boolean | null;
 }
@@ -34,14 +34,16 @@ export default function RevealAlbum({
   myTapped,
   tapsClose,
   tapsOpen,
+  networkOpen,
 }: {
   slug: string;
   viewerId: string;
   shots: Shot[];
   initialMatches: Match[];
-  myTapped: Record<string, string[]>; // toUserId -> kinds
+  myTapped: Record<string, string[]>;
   tapsClose: string;
   tapsOpen: boolean;
+  networkOpen: boolean;
 }) {
   const reduced = useReducedMotion();
   const [matches, setMatches] = useState(initialMatches);
@@ -70,27 +72,31 @@ export default function RevealAlbum({
   };
 
   const pending = matches.filter((m) => m.myConsent === null);
-  const connected = matches.filter((m) => m.otherPhone);
+  const connected = matches.filter(
+    (m) => m.otherPhone || m.otherLinkedin,
+  );
 
   return (
     <div className="flex flex-col gap-10">
       {/* consent asks — the agent speaking privately to this viewer */}
       {pending.length > 0 && (
-        <section className="border-4 border-vermilion p-4">
-          <p className="mb-3 font-mono text-xs tracking-widest text-vermilion">
+        <section className="border-4 border-flash p-4">
+          <p className="mb-3 font-mono text-xs tracking-widest text-flash">
             offline (agent) · private
           </p>
           {pending.map((m) => (
             <div key={m.id} className="mb-3">
               <p className="text-sm">
-                you and <strong>{m.otherName}</strong> both tapped{" "}
-                <strong>{m.kind}</strong>. comfortable sharing numbers? nothing
-                moves without two yeses.
+                you and <strong>@{m.otherName}</strong> both tapped{" "}
+                <strong>{m.kind}</strong>.{" "}
+                {m.kind === "network"
+                  ? "comfortable swapping linkedins? nothing moves without two yeses."
+                  : "comfortable sharing numbers? nothing moves without two yeses."}
               </p>
               <div className="mt-2 flex gap-2">
                 <button
                   onClick={() => answer(m.id, true)}
-                  className="border-2 border-ink bg-ink px-4 py-1.5 font-mono text-sm text-paper hover:bg-vermilion hover:border-vermilion"
+                  className="border-2 border-ink bg-ink px-4 py-1.5 font-mono text-sm text-paper hover:bg-flash hover:border-flash"
                 >
                   yes, share
                 </button>
@@ -109,14 +115,25 @@ export default function RevealAlbum({
       {connected.length > 0 && (
         <section className="border-2 border-ink p-4">
           <p className="mb-2 font-mono text-xs tracking-widest text-smoke">
-            connected — you both said yes
+            connected <span className="text-ink">✶</span> you both said yes
           </p>
           {connected.map((m) => (
             <p key={m.id} className="text-lg font-bold">
-              {m.otherName}{" "}
-              <span className="font-mono text-base font-normal">
-                {m.otherPhone}
-              </span>{" "}
+              @{m.otherName}{" "}
+              {m.otherLinkedin ? (
+                <a
+                  href={m.otherLinkedin}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="cta-underline font-mono text-base font-normal"
+                >
+                  linkedin →
+                </a>
+              ) : (
+                <span className="font-mono text-base font-normal">
+                  {m.otherPhone}
+                </span>
+              )}{" "}
               <span className="font-mono text-xs text-smoke">({m.kind})</span>
             </p>
           ))}
@@ -152,8 +169,8 @@ export default function RevealAlbum({
                 alt={`${s.name}'s one shot`}
                 className="aspect-[3/4] w-full object-cover"
               />
-              <figcaption className="flex items-center justify-between gap-1 px-2 py-1.5">
-                <span className="truncate font-mono text-xs text-paper">
+              <figcaption className="px-2 py-1.5">
+                <span className="block truncate font-mono text-xs text-paper">
                   № {pad(s.guestNumber)} {s.name}
                 </span>
               </figcaption>
@@ -161,15 +178,23 @@ export default function RevealAlbum({
                 <div className="flex divide-x-2 divide-ink border-t-2 border-ink bg-paper">
                   {KINDS.map((k) => {
                     const done = tapped[s.userId]?.includes(k);
+                    const locked = k === "network" && !networkOpen;
                     return (
                       <button
                         key={k}
-                        disabled={done}
+                        disabled={done || locked}
+                        title={
+                          locked
+                            ? "open network taps in settings (+ linkedin)"
+                            : undefined
+                        }
                         onClick={() => doTap(s.userId, k)}
                         className={`flex-1 py-1.5 font-mono text-[10px] tracking-wide transition-colors ${
                           done
                             ? "bg-ink text-paper"
-                            : "hover:bg-vermilion hover:text-paper"
+                            : locked
+                              ? "cursor-not-allowed text-smoke/50"
+                              : "hover:bg-flash hover:text-paper"
                         }`}
                       >
                         {done ? `${k} ✓` : k}

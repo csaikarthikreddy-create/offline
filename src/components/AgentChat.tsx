@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
-import JoinForm from "./JoinForm";
+import IdentityGate from "./IdentityGate";
 import { agentSendAction } from "@/app/actions";
 
 /** The primary interface: text the agent a sentence, get a party.
@@ -80,7 +80,10 @@ export default function AgentChat({
         <p className="mb-4 font-quote italic text-smoke">
           tell me who you are, then text me your party.
         </p>
-        <JoinForm cta="start texting" onJoined={() => setIsJoined(true)} />
+        <IdentityGate
+          cta="start texting"
+          onIdentified={() => setIsJoined(true)}
+        />
       </div>
     );
   }
@@ -90,7 +93,8 @@ export default function AgentChat({
       <div className="flex max-h-[50dvh] min-h-40 flex-col gap-3 overflow-y-auto border-2 border-ink p-4">
         {turns.length === 0 && (
           <p className="font-quote italic text-smoke">
-            try: &ldquo;rooftop sundowner saturday, 40 people, byob&rdquo;
+            <span className="text-ink">✶</span> try: &ldquo;rooftop sundowner
+            saturday, 40 people, byob&rdquo;
           </p>
         )}
         {turns.map((t) => (
