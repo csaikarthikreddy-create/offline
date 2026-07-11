@@ -21,7 +21,7 @@ export default async function RevealPage({
 
   if (!event.revealedAt) {
     return (
-      <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col gap-4 px-5 py-10">
+      <main className="mx-auto flex flex-1 w-full max-w-xl flex-col gap-4 px-5 py-10">
         <h1 className="text-4xl font-extrabold tracking-tight">still developing</h1>
         <p className="font-quote italic text-smoke">
           the shots surface the morning after. sleep on it.
@@ -38,7 +38,7 @@ export default async function RevealPage({
     data = await revealFor(slug, viewerId);
   } catch {
     return (
-      <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col gap-4 px-5 py-10">
+      <main className="mx-auto flex flex-1 w-full max-w-xl flex-col gap-4 px-5 py-10">
         <h1 className="text-4xl font-extrabold tracking-tight">
           you had to be there
         </h1>
@@ -64,7 +64,7 @@ export default async function RevealPage({
   const tapsOpen = Date.now() < +event.revealedAt + TAPS_WINDOW_MS;
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col gap-6 px-5 py-10">
+    <main className="mx-auto flex flex-1 w-full max-w-xl flex-col gap-6 px-5 py-10">
       <header>
         <h1 className="text-4xl font-extrabold tracking-tight">the reveal</h1>
         <p className="mt-1 font-quote italic text-smoke">

@@ -1,7 +1,10 @@
 import Link from "next/link";
 import { getUser } from "@/lib/session";
-import { myEvents } from "@/lib/services";
+import { discoverEvents, myEvents, splitEventsByDate } from "@/lib/services";
 import AgentChat from "@/components/AgentChat";
+import DiscoverList from "@/components/DiscoverList";
+import EventSections from "@/components/EventSections";
+import NightsList from "@/components/NightsList";
 import Logo from "@/components/Logo";
 import SectionLabel, { Star } from "@/components/SectionLabel";
 import { agentHistory } from "./actions";
@@ -12,10 +15,17 @@ export const dynamic = "force-dynamic";
 export default async function Home() {
   const user = await getUser();
   const history = user ? await agentHistory() : [];
-  const events = user ? await myEvents(user.id) : [];
+  const [mine, upcoming] = await Promise.all([
+    user ? myEvents(user.id) : Promise.resolve([]),
+    discoverEvents(),
+  ]);
+  const preview = upcoming.slice(0, 5);
+  const { upcoming: myUpcoming, past: myPast } = user
+    ? splitEventsByDate(mine)
+    : { upcoming: [], past: [] };
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col gap-10 px-5 py-10">
+    <main className="mx-auto flex flex-1 w-full max-w-xl flex-col gap-10 px-5 py-10">
       <header>
         <h1>
           <Logo size="hero" />
@@ -32,33 +42,38 @@ export default async function Home() {
         initialHistory={history.map((h) => ({ ...h, role: h.role }))}
       />
 
-      {events.length > 0 && (
+      <section>
+        <div className="mb-2 flex items-baseline justify-between gap-3">
+          <SectionLabel className="mb-0">what&apos;s happening</SectionLabel>
+          {upcoming.length > 0 && (
+            <Link
+              href="/discover"
+              className="cta-underline font-mono text-[10px] tracking-widest text-smoke"
+            >
+              all nights →
+            </Link>
+          )}
+        </div>
+        <DiscoverList
+          events={preview}
+          viewerId={user?.id}
+          empty="nothing on the calendar yet. text one sentence — be first."
+        />
+      </section>
+
+      {user && (myUpcoming.length > 0 || myPast.length > 0) && (
         <section>
           <SectionLabel>your nights</SectionLabel>
-          <ul className="flex flex-col gap-2">
-            {events.map((e) => (
-              <li key={e.id}>
-                <Link
-                  href={`/e/${e.slug}`}
-                  className="flex items-baseline justify-between gap-3 border-2 border-ink bg-paper px-4 py-3 text-ink transition-colors hover:border-flash"
-                >
-                  <span className="truncate font-bold">{e.title}</span>
-                  <span className="tnum font-mono text-xs text-smoke">
-                    {e.hostId === user?.id && (
-                      <span className="mr-2 text-flash">hosting</span>
-                    )}
-                    {
-                      e.rsvps.filter(
-                        (r) => r.status === "in" && r.userId !== e.hostId,
-                      ).length
-                    }
-                    /{e.capacity}
-                    {e.revealedAt ? " ✶ developed" : ""}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <EventSections
+            upcomingLabel="coming up"
+            pastLabel="past"
+            upcoming={
+              <NightsList events={myUpcoming} userId={user.id} />
+            }
+            past={
+              <NightsList events={myPast} userId={user.id} past />
+            }
+          />
         </section>
       )}
 

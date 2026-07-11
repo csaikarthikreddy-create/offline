@@ -19,7 +19,7 @@ export default async function CheckinPage({
   const viewerId = await getUserId();
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col gap-6 px-5 py-10">
+    <main className="mx-auto flex flex-1 w-full max-w-xl flex-col gap-6 px-5 py-10">
       <h1 className="text-4xl font-extrabold tracking-tight">{event.title}</h1>
       <p className="font-mono text-xs tracking-widest text-smoke">the door</p>
       <CheckinFlow slug={slug} token={t ?? null} joined={!!viewerId} />

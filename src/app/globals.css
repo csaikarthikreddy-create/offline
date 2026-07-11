@@ -42,12 +42,12 @@
 html {
   background: var(--color-paper);
   color: var(--color-ink);
+  overflow-x: hidden;
 }
 
 body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
-  min-height: 100dvh;
   background: var(--color-paper);
   color: var(--color-ink);
 }

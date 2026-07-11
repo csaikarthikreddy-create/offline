@@ -133,6 +133,44 @@ export async function myEvents(userId: string) {
   });
 }
 
+/** Upcoming nights anyone can browse — link-sharing is the default gate,
+ *  but this is the one place to see what's on the calendar. */
+export async function discoverEvents() {
+  return db.event.findMany({
+    where: { startsAt: { gte: new Date() } },
+    orderBy: { startsAt: "asc" },
+    include: {
+      host: { select: { id: true, name: true } },
+      rsvps: { where: { status: "in" }, select: { userId: true } },
+    },
+  });
+}
+
+/** Past nights — for the archive half of discover. */
+export async function pastEvents(limit = 40) {
+  return db.event.findMany({
+    where: { startsAt: { lt: new Date() } },
+    orderBy: { startsAt: "desc" },
+    take: limit,
+    include: {
+      host: { select: { id: true, name: true } },
+      rsvps: { where: { status: "in" }, select: { userId: true } },
+    },
+  });
+}
+
+/** Split any event list into upcoming (soonest first) vs past (most recent first). */
+export function splitEventsByDate<T extends { startsAt: Date }>(events: T[]) {
+  const now = Date.now();
+  const upcoming = events
+    .filter((e) => +e.startsAt >= now)
+    .sort((a, b) => +a.startsAt - +b.startsAt);
+  const past = events
+    .filter((e) => +e.startsAt < now)
+    .sort((a, b) => +b.startsAt - +a.startsAt);
+  return { upcoming, past };
+}
+
 // ---------- rsvp ----------
 
 export type RsvpStatus = "in" | "manifesting" | "not_perceived";

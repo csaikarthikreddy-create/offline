@@ -8,6 +8,8 @@ const fmtDate = (d: Date) =>
 export default function NightsList({
   events,
   userId,
+  empty,
+  past = false,
 }: {
   events: {
     id: string;
@@ -18,11 +20,16 @@ export default function NightsList({
     revealedAt: Date | null;
   }[];
   userId: string;
+  empty?: string;
+  past?: boolean;
 }) {
   if (events.length === 0)
     return (
       <p className="font-quote italic text-smoke">
-        nothing yet. text one sentence. that&apos;s all it takes.
+        {empty ??
+          (past
+            ? "no past nights yet."
+            : "nothing coming up. text one sentence. that\u2019s all it takes.")}
       </p>
     );
 
@@ -32,7 +39,9 @@ export default function NightsList({
         <li key={e.id}>
           <Link
             href={`/e/${e.slug}`}
-            className="flex items-baseline justify-between gap-3 border-2 border-ink bg-paper px-4 py-3 text-ink transition-colors hover:border-flash"
+            className={`flex items-baseline justify-between gap-3 border-2 border-ink bg-paper px-4 py-3 text-ink transition-colors hover:border-flash ${
+              past ? "opacity-80" : ""
+            }`}
           >
             <span className="flex min-w-0 items-baseline gap-2.5">
               <span className="truncate font-bold">{e.title}</span>

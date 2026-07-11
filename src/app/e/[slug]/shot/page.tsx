@@ -24,7 +24,7 @@ export default async function ShotPage({
   if (!rsvp?.checkedInAt) redirect(`/e/${slug}/checkin`);
 
   return (
-    <main className="min-h-dvh bg-ink text-paper">
+    <main className="flex-1 bg-ink text-paper">
       <div className="mx-auto flex w-full max-w-xl flex-col gap-6 px-5 py-10">
         <header className="flex items-baseline justify-between">
           <h1 className="text-4xl font-extrabold tracking-tight">one shot</h1>

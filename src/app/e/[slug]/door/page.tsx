@@ -20,7 +20,7 @@ export default async function DoorPage({
   if (viewerId !== event.hostId) redirect(`/e/${slug}`);
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col gap-6 px-5 py-10">
+    <main className="mx-auto flex flex-1 w-full max-w-xl flex-col gap-6 px-5 py-10">
       <div>
         <p className="font-mono text-[10px] tracking-[0.3em] text-smoke">
           <span className="text-ink">✶</span> the door

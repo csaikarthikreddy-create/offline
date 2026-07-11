@@ -42,7 +42,7 @@ export default async function MePage() {
   const avatarRsvpId = fresh?.avatarRsvpId ?? user.avatarRsvpId;
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col px-5 py-12 sm:py-16">
+    <main className="mx-auto flex flex-1 w-full max-w-xl flex-col px-5 py-12 sm:py-16">
       <header className="relative flex flex-1 flex-col">
         <div className="absolute right-0 top-0 z-10">
           <ProfileSettings

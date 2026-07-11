@@ -14,7 +14,7 @@ export default async function PeoplePage() {
   const connections = await myConnections(user.id);
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col px-5 py-10">
+    <main className="mx-auto flex flex-1 w-full max-w-xl flex-col px-5 py-10">
       <ProfileBack />
       <SectionLabel>your people</SectionLabel>
       <PeopleList connections={connections} />

@@ -61,10 +61,10 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body
-        className={`${inter.variable} ${jbmono.variable} ${playfair.variable} ${bricolage.variable} ${caveat.variable} ${reenie.variable} bg-paper text-ink`}
+        className={`${inter.variable} ${jbmono.variable} ${playfair.variable} ${bricolage.variable} ${caveat.variable} ${reenie.variable} flex min-h-dvh flex-col bg-paper text-ink`}
       >
         <Nav />
-        {children}
+        <div className="flex min-h-0 flex-1 flex-col">{children}</div>
         <Grain />
       </body>
     </html>

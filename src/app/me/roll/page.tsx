@@ -14,7 +14,7 @@ export default async function FilmRollPage() {
   const shots = await visibleShots(user.id, user.id);
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col px-5 py-10">
+    <main className="mx-auto flex flex-1 w-full max-w-xl flex-col px-5 py-10">
       <ProfileBack />
       <SectionLabel>your film roll</SectionLabel>
       <ShotGallery shots={shots} />

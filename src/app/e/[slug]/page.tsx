@@ -43,7 +43,7 @@ export default async function EventPage({ params }: Props) {
   ).length;
 
   return (
-    <main className="min-h-dvh">
+    <main className="flex-1">
       <div className="mx-auto flex w-full max-w-xl flex-col gap-8 px-5 py-6">
         <SharePoster slug={slug} title={event.title}>
           <div className="mx-auto w-full max-w-sm">
