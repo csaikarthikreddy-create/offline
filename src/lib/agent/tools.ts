@@ -1,0 +1,227 @@
+import { z } from "zod";
+import * as svc from "@/lib/services";
+import { db } from "@/lib/db";
+
+/** The typed tool registry — the agent-facing surface of the product.
+ *  Each tool is {name, description, schema, execute}: the definition doubles
+ *  as documentation, the Zod schema becomes the Anthropic tool JSON schema,
+ *  and execute() calls the same service function the human UI calls.
+ *  Adding a feature for the agent = appending one entry here. */
+
+export interface ToolCtx {
+  userId: string;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export interface AgentTool<S extends z.ZodObject<any> = z.ZodObject<any>> {
+  name: string;
+  description: string;
+  schema: S;
+  execute: (ctx: ToolCtx, input: z.infer<S>) => Promise<unknown>;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const tool = <S extends z.ZodObject<any>>(t: AgentTool<S>) => t;
+
+const eventUrl = (slug: string) => `/e/${slug}`;
+
+export const TOOLS = [
+  tool({
+    name: "create_event",
+    description:
+      "Create an event and generate its poster page. Call once you know title, start time, address, and rough capacity. Returns the shareable link, the door secret code, and the chosen style pack. The host is automatically guest № 001.",
+    schema: z.object({
+      title: z.string().describe("short lowercase event name, e.g. 'rooftop sundowner'"),
+      starts_at: z
+        .string()
+        .describe("ISO 8601 local datetime, e.g. 2026-07-12T18:00:00"),
+      address: z.string().describe("street address or meeting spot"),
+      capacity: z.number().int().describe("max spots, e.g. 40"),
+      byob: z.boolean().optional(),
+      style_pack: z
+        .enum(["riso", "gigflyer", "program70s"])
+        .optional()
+        .describe("poster art style; omit to auto-pick from the title"),
+      vibe_words: z
+        .string()
+        .optional()
+        .describe("2-4 comma-separated vibe words for the poster art"),
+      fine_print: z
+        .string()
+        .optional()
+        .describe("one dry-humor fine-print line; omit for a house joke"),
+    }),
+    execute: async (ctx, input) => {
+      const event = await svc.createEvent(ctx.userId, {
+        title: input.title,
+        startsAt: new Date(input.starts_at),
+        address: input.address,
+        capacity: input.capacity,
+        byob: input.byob,
+        stylePack: input.style_pack,
+        vibe: input.vibe_words,
+        finePrint: input.fine_print,
+      });
+      return {
+        slug: event.slug,
+        url: eventUrl(event.slug),
+        secretCode: event.secretCode,
+        stylePack: event.stylePack,
+        startsAt: event.startsAt,
+      };
+    },
+  }),
+
+  tool({
+    name: "get_event",
+    description:
+      "Fetch one event's full state by slug: details, spot counter, lineup of RSVPs with statuses, check-in and reveal state. Use before answering any question about a specific event.",
+    schema: z.object({ slug: z.string() }),
+    execute: async (_ctx, { slug }) => {
+      const e = await svc.getEventBySlug(slug);
+      if (!e) return { error: "no such event" };
+      const inCount = e.rsvps.filter((r) => r.status === "in").length;
+      return {
+        title: e.title,
+        startsAt: e.startsAt,
+        address: e.address,
+        capacity: e.capacity,
+        spotsTaken: inCount,
+        spotsLeft: e.capacity - inCount,
+        revealed: !!e.revealedAt,
+        lineup: e.rsvps.map((r) => ({
+          name: r.user.name,
+          guestNumber: r.guestNumber,
+          status: r.status,
+          checkedIn: !!r.checkedInAt,
+          tookShot: !!r.shotData,
+        })),
+      };
+    },
+  }),
+
+  tool({
+    name: "list_my_events",
+    description:
+      "List the current user's events (hosting or attending), newest first. Use to answer 'what's coming up' or to find a slug.",
+    schema: z.object({}),
+    execute: async (ctx) => {
+      const events = await svc.myEvents(ctx.userId);
+      return events.map((e) => ({
+        slug: e.slug,
+        url: eventUrl(e.slug),
+        title: e.title,
+        startsAt: e.startsAt,
+        hosting: e.hostId === ctx.userId,
+        in: e.rsvps.filter((r) => r.status === "in").length,
+        capacity: e.capacity,
+        revealed: !!e.revealedAt,
+      }));
+    },
+  }),
+
+  tool({
+    name: "update_event",
+    description:
+      "Update an event you host: title, address, capacity, start time, vibe words, fine print, or style pack. Only the host can do this.",
+    schema: z.object({
+      slug: z.string(),
+      title: z.string().optional(),
+      address: z.string().optional(),
+      capacity: z.number().int().optional(),
+      starts_at: z.string().optional(),
+      vibe_words: z.string().optional(),
+      fine_print: z.string().optional(),
+      style_pack: z.enum(["riso", "gigflyer", "program70s"]).optional(),
+    }),
+    execute: async (ctx, input) => {
+      const e = await svc.updateEvent(ctx.userId, input.slug, {
+        title: input.title,
+        address: input.address,
+        capacity: input.capacity,
+        startsAt: input.starts_at ? new Date(input.starts_at) : undefined,
+        vibe: input.vibe_words,
+        finePrint: input.fine_print,
+        stylePack: input.style_pack,
+      });
+      return { ok: true, slug: e.slug };
+    },
+  }),
+
+  tool({
+    name: "rsvp_to_event",
+    description:
+      "RSVP the current user to an event: 'in' (takes a spot), 'manifesting' (soft yes), or 'not_perceived' (a stylish no).",
+    schema: z.object({
+      slug: z.string(),
+      status: z.enum(["in", "manifesting", "not_perceived"]),
+    }),
+    execute: async (ctx, { slug, status }) => {
+      const r = await svc.rsvp(slug, ctx.userId, status);
+      return { ok: true, guestNumber: r.guestNumber, status: r.status };
+    },
+  }),
+
+  tool({
+    name: "send_group_message",
+    description:
+      "Post a message to an event's group chat as the agent. Use for announcements or when the host asks you to tell the group something.",
+    schema: z.object({ slug: z.string(), body: z.string().max(500) }),
+    execute: async (_ctx, { slug, body }) => {
+      await svc.sendMessage(slug, null, body, "system");
+      return { ok: true };
+    },
+  }),
+
+  tool({
+    name: "send_day_of_reminder",
+    description:
+      "Send the day-of 'still in? tap yes.' reminder to an event's group chat. Normally the scheduler does this automatically; call only when the host asks for it now.",
+    schema: z.object({ slug: z.string() }),
+    execute: async (_ctx, { slug }) => {
+      await svc.sendDayOfReminder(slug);
+      return { ok: true };
+    },
+  }),
+
+  tool({
+    name: "publish_reveal",
+    description:
+      "Develop the One Shots into the album early (before the scheduled morning-after reveal). Host-only escape hatch — normally the scheduler reveals at 8am the day after.",
+    schema: z.object({ slug: z.string() }),
+    execute: async (ctx, { slug }) => {
+      const e = await svc.getEventBySlug(slug);
+      if (!e) return { error: "no such event" };
+      if (e.hostId !== ctx.userId) return { error: "only the host can reveal early" };
+      await svc.publishReveal(slug, true);
+      return { ok: true, url: `${eventUrl(slug)}/reveal` };
+    },
+  }),
+
+  tool({
+    name: "get_my_activity",
+    description:
+      "The current user's recent activity from the domain-event log (rsvps, check-ins, shots, taps across all events). Use for 'based on your last few events…' style context.",
+    schema: z.object({}),
+    execute: async (ctx) => {
+      const rows = await svc.recentActivity(ctx.userId);
+      return rows.map((r) => ({ verb: r.verb, at: r.at, eventId: r.eventId }));
+    },
+  }),
+] as const;
+
+export type AnyTool = (typeof TOOLS)[number];
+
+export async function executeTool(ctx: ToolCtx, name: string, input: unknown) {
+  const t = TOOLS.find((t) => t.name === name);
+  if (!t) throw new Error(`unknown tool ${name}`);
+  const parsed = t.schema.parse(input);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return t.execute(ctx, parsed as any);
+}
+
+/** Sanity check the registry is queryable by the DB (used in dev). */
+export async function toolCount() {
+  await db.$queryRaw`SELECT 1`;
+  return TOOLS.length;
+}

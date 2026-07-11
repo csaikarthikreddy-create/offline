@@ -1,0 +1,73 @@
+@import "tailwindcss";
+
+/* Design tokens — Bold Typography (Mobile Poster) style pack, ui-ux-pro-max.
+   2–3 inks + grain, lowercase, 0px radius, underline CTAs, humor in words. */
+@theme {
+  --color-paper: #fafafa;
+  --color-ink: #0a0a0a;
+  --color-vermilion: #ff3d00;
+  --color-smoke: #737373;
+  --color-hairline: #e5e5e5;
+  /* style-pack inks (riso / gig flyer / 70s program) */
+  --color-riso-a: #e11d48;
+  --color-riso-b: #2563eb;
+  --color-seventies: #ea580c;
+  --color-cream: #fff7ed;
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jbmono), ui-monospace, monospace;
+  --font-quote: var(--font-playfair), Georgia, serif;
+
+  --radius-none: 0px;
+}
+
+html {
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
+
+body {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  min-height: 100dvh;
+}
+
+/* everything lowercase — the design law */
+h1,
+h2,
+h3,
+button,
+a,
+label {
+  text-transform: lowercase;
+}
+
+/* underline CTA pattern from the poster style */
+.cta-underline {
+  border-bottom: 3px solid var(--color-vermilion);
+  padding-bottom: 2px;
+  transition: color 150ms ease-out;
+  cursor: pointer;
+}
+.cta-underline:hover {
+  color: var(--color-vermilion);
+}
+
+/* tabular figures for counters and № cards — no layout shift */
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+::selection {
+  background: var(--color-vermilion);
+  color: var(--color-paper);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

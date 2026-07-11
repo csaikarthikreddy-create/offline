@@ -1,0 +1,191 @@
+import Anthropic from "@anthropic-ai/sdk";
+import { betaZodTool } from "@anthropic-ai/sdk/helpers/beta/zod";
+import * as svc from "@/lib/services";
+import { TOOLS, type ToolCtx } from "./tools";
+
+/** The agent brain. Two paths:
+ *  1. ANTHROPIC_API_KEY set → real tool-use loop (SDK beta tool runner);
+ *     the Zod schemas in the registry become the tool definitions verbatim.
+ *  2. No key → deterministic fallback that handles the core host flow
+ *     (sentence → 1 question → event page), so the demo works keyless. */
+
+export interface ChatTurn {
+  role: "user" | "agent";
+  body: string;
+}
+
+const MODEL = process.env.AGENT_MODEL ?? "claude-opus-4-8";
+
+const systemPrompt = (userName: string) => `you are offline — the party agent.
+a host texts you one sentence; you make them a beautiful event page.
+
+today is ${new Date().toDateString()}. the user's name is ${userName}.
+
+rules:
+- ask at most 1-2 quick questions (usually: address? what time?) before creating. never interrogate.
+- once you have title + time + address + rough capacity, call create_event immediately.
+- after creating, reply with the page link and the door code on separate lines. tell them the link preview is the poster.
+- write in lowercase. dry humor, one joke max. keep replies under 60 words.
+- never invent event details the user didn't give (except vibe words and fine print — those are yours).
+- for questions about existing events, use the tools; don't guess.`;
+
+async function runWithClaude(
+  ctx: ToolCtx,
+  userName: string,
+  history: ChatTurn[],
+): Promise<string> {
+  const client = new Anthropic();
+
+  const tools = TOOLS.map((t) =>
+    betaZodTool({
+      name: t.name,
+      description: t.description,
+      inputSchema: t.schema,
+      run: async (input: unknown) => {
+        try {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const result = await t.execute(ctx, input as any);
+          return JSON.stringify(result);
+        } catch (err) {
+          return JSON.stringify({ error: (err as Error).message });
+        }
+      },
+    }),
+  );
+
+  const finalMessage = await client.beta.messages.toolRunner({
+    model: MODEL,
+    max_tokens: 2000,
+    system: systemPrompt(userName),
+    tools,
+    messages: history.map((t) => ({
+      role: t.role === "agent" ? ("assistant" as const) : ("user" as const),
+      content: t.body,
+    })),
+  });
+
+  const text = finalMessage.content
+    .filter((b) => b.type === "text")
+    .map((b) => (b as { text: string }).text)
+    .join("\n")
+    .trim();
+  return text || "done.";
+}
+
+// ---------- keyless fallback ----------
+
+const DAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+
+function parseTime(text: string): { h: number; m: number } | null {
+  const t = text.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)/i);
+  if (t) {
+    let h = parseInt(t[1], 10) % 12;
+    if (t[3].toLowerCase() === "pm") h += 12;
+    return { h, m: t[2] ? parseInt(t[2], 10) : 0 };
+  }
+  const t24 = text.match(/\b(\d{1,2}):(\d{2})\b/);
+  if (t24) return { h: parseInt(t24[1], 10), m: parseInt(t24[2], 10) };
+  return null;
+}
+
+function parseDay(text: string): Date {
+  const lower = text.toLowerCase();
+  const base = new Date();
+  base.setHours(19, 0, 0, 0);
+  if (/\btonight\b|\btoday\b/.test(lower)) return base;
+  if (/\btomorrow\b/.test(lower)) {
+    base.setDate(base.getDate() + 1);
+    return base;
+  }
+  for (let i = 0; i < 7; i++) {
+    if (lower.includes(DAYS[i])) {
+      const delta = (i - base.getDay() + 7) % 7 || 7;
+      base.setDate(base.getDate() + delta);
+      return base;
+    }
+  }
+  // default: next saturday
+  const delta = (6 - base.getDay() + 7) % 7 || 7;
+  base.setDate(base.getDate() + delta);
+  return base;
+}
+
+async function runFallback(ctx: ToolCtx, history: ChatTurn[]): Promise<string> {
+  const userMsgs = history.filter((t) => t.role === "user").map((t) => t.body);
+  const agentMsgs = history.filter((t) => t.role === "agent").map((t) => t.body);
+  const first = userMsgs[0] ?? "";
+  const last = userMsgs[userMsgs.length - 1] ?? "";
+
+  // already created in this conversation → just point back at the page
+  const made = agentMsgs.find((m) => m.includes("/e/"));
+  if (made) {
+    const slug = made.match(/\/e\/([a-z0-9-]+)/)?.[1];
+    return `your page is live → /e/${slug}. share the link — i'll handle rsvps, reminders, and the reveal. (set ANTHROPIC_API_KEY for the fully conversational me.)`;
+  }
+
+  const capacity = parseInt(
+    first.match(/(\d{1,3})\s*(?:people|ppl|guests|friends|folks|pax)/i)?.[1] ?? "20",
+    10,
+  );
+  const byob = /byob/i.test(userMsgs.join(" "));
+  const title =
+    first
+      .split(",")[0]
+      .replace(/\b(tonight|today|tomorrow|sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/gi, "")
+      .replace(/\d+\s*(people|ppl|guests|friends|folks|pax)/gi, "")
+      .replace(/byob/gi, "")
+      .trim()
+      .toLowerCase() || "a party";
+
+  const asked = agentMsgs.some((m) => m.includes("address"));
+
+  if (!asked) {
+    return `${title} — noted. two quick ones: what's the address, and what time?`;
+  }
+
+  // the reply after our question: pull time, treat the rest as the address
+  const time = parseTime(last);
+  const address = last
+    .replace(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)/gi, "")
+    .replace(/\b(\d{1,2}):(\d{2})\b/g, "")
+    .replace(/^[,\s]+|[,\s]+$/g, "")
+    .replace(/,\s*$/, "");
+
+  if (!address || address.length < 3) {
+    return `almost — i still need the address. (time i can guess, address i can't.)`;
+  }
+
+  const startsAt = parseDay(userMsgs.join(" "));
+  if (time) startsAt.setHours(time.h, time.m, 0, 0);
+
+  const event = await svc.createEvent(ctx.userId, {
+    title,
+    startsAt,
+    address,
+    capacity,
+    byob,
+  });
+
+  return [
+    `done. the poster is the page is the invite:`,
+    `→ /e/${event.slug}`,
+    `door code (keep it): ${event.secretCode}`,
+    `group chat is live on the page. i'll send the day-of reminder and develop the shots the morning after.`,
+  ].join("\n");
+}
+
+export async function runAgent(
+  user: { id: string; name: string },
+  history: ChatTurn[],
+): Promise<string> {
+  const ctx: ToolCtx = { userId: user.id };
+  if (process.env.ANTHROPIC_API_KEY) {
+    try {
+      return await runWithClaude(ctx, user.name, history);
+    } catch (err) {
+      console.error("[agent] claude path failed, using fallback", err);
+      return runFallback(ctx, history);
+    }
+  }
+  return runFallback(ctx, history);
+}

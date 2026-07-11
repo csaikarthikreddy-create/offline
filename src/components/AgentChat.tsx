@@ -1,0 +1,140 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { motion, useReducedMotion } from "motion/react";
+import Link from "next/link";
+import JoinForm from "./JoinForm";
+import { agentSendAction } from "@/app/actions";
+
+/** The primary interface: text the agent a sentence, get a party.
+ *  This same chat surface can call every registered tool via the agent. */
+
+interface Turn {
+  role: string;
+  body: string;
+  id: string;
+}
+
+const spring = { type: "spring" as const, stiffness: 300, damping: 20 };
+
+/** render /e/slug mentions as links */
+function Linkify({ text }: { text: string }) {
+  const parts = text.split(/(\/e\/[a-z0-9-]+)/g);
+  return (
+    <>
+      {parts.map((p, i) =>
+        p.startsWith("/e/") ? (
+          <Link key={i} href={p} className="cta-underline font-semibold">
+            {p}
+          </Link>
+        ) : (
+          <span key={i}>{p}</span>
+        ),
+      )}
+    </>
+  );
+}
+
+export default function AgentChat({
+  joined,
+  initialHistory,
+}: {
+  joined: boolean;
+  initialHistory: Turn[];
+}) {
+  const [isJoined, setIsJoined] = useState(joined);
+  const [turns, setTurns] = useState<Turn[]>(initialHistory);
+  const [input, setInput] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const endRef = useRef<HTMLDivElement>(null);
+  const reduced = useReducedMotion();
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: reduced ? "auto" : "smooth" });
+  }, [turns, reduced]);
+
+  const send = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const body = input.trim();
+    if (!body || busy) return;
+    setInput("");
+    setError(null);
+    setTurns((t) => [...t, { role: "user", body, id: `local-${Date.now()}` }]);
+    setBusy(true);
+    const res = await agentSendAction(body);
+    setBusy(false);
+    if (res.ok) {
+      setTurns((t) => [
+        ...t,
+        { role: "agent", body: res.data!.reply, id: `agent-${Date.now()}` },
+      ]);
+    } else {
+      setError(res.error);
+    }
+  };
+
+  if (!isJoined) {
+    return (
+      <div className="border-2 border-ink p-5">
+        <p className="mb-4 font-quote italic text-smoke">
+          tell me who you are, then text me your party.
+        </p>
+        <JoinForm cta="start texting" onJoined={() => setIsJoined(true)} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex max-h-[50dvh] min-h-40 flex-col gap-3 overflow-y-auto border-2 border-ink p-4">
+        {turns.length === 0 && (
+          <p className="font-quote italic text-smoke">
+            try: &ldquo;rooftop sundowner saturday, 40 people, byob&rdquo;
+          </p>
+        )}
+        {turns.map((t) => (
+          <motion.div
+            key={t.id}
+            initial={reduced ? false : { opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={spring}
+            className={t.role === "user" ? "self-end text-right" : "self-start"}
+          >
+            <p className="font-mono text-[10px] tracking-widest text-smoke">
+              {t.role === "user" ? "you" : "offline"}
+            </p>
+            <p
+              className={`whitespace-pre-wrap text-sm ${
+                t.role === "agent" ? "" : "font-medium"
+              }`}
+            >
+              <Linkify text={t.body} />
+            </p>
+          </motion.div>
+        ))}
+        {busy && (
+          <p className="animate-pulse font-mono text-xs text-smoke">
+            offline is typing…
+          </p>
+        )}
+        <div ref={endRef} />
+      </div>
+      {error && <p className="text-sm text-vermilion">{error}</p>}
+      <form onSubmit={send} className="flex gap-2">
+        <input
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          placeholder="game night friday, my place, 8 people"
+          className="min-w-0 flex-1 border-2 border-ink bg-paper px-3 py-3 text-base outline-none focus:border-vermilion"
+        />
+        <button
+          disabled={busy}
+          className="border-2 border-ink bg-ink px-5 py-3 font-semibold text-paper hover:border-vermilion hover:bg-vermilion disabled:opacity-50"
+        >
+          send
+        </button>
+      </form>
+    </div>
+  );
+}

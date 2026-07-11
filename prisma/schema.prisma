@@ -1,0 +1,136 @@
+// offline — data layer.
+// Rsvp carries check-in + One Shot fields (1:1 with attendance in v1);
+// they split into their own tables the day either needs multiplicity.
+// ActivityLog is the append-only domain-event stream the agent and the
+// notification triggers both read — every feature writes to it via emit().
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  phone     String   @unique
+  name      String
+  createdAt DateTime @default(now())
+
+  events     Event[]
+  rsvps      Rsvp[]
+  messages   ChatMessage[]
+  agentChats AgentChat[]
+  tapsFrom   Tap[]         @relation("tapsFrom")
+  tapsTo     Tap[]         @relation("tapsTo")
+}
+
+model Event {
+  id             String    @id @default(cuid())
+  slug           String    @unique
+  title          String
+  hostId         String
+  host           User      @relation(fields: [hostId], references: [id])
+  startsAt       DateTime
+  address        String
+  capacity       Int
+  stylePack      String // riso | gigflyer | program70s
+  vibe           String // comma-separated vibe words the poster art derives from
+  finePrint      String // the one dry joke
+  secretCode     String // door fallback code
+  byob           Boolean   @default(false)
+  reminderSentAt DateTime?
+  revealedAt     DateTime?
+  createdAt      DateTime  @default(now())
+
+  rsvps       Rsvp[]
+  messages    ChatMessage[]
+  taps        Tap[]
+  connections Connection[]
+}
+
+model Rsvp {
+  id          String    @id @default(cuid())
+  eventId     String
+  event       Event     @relation(fields: [eventId], references: [id])
+  userId      String
+  user        User      @relation(fields: [userId], references: [id])
+  status      String // in | manifesting | not_perceived
+  guestNumber Int
+  scratchedAt DateTime?
+  // check-in (unlocks the One Shot)
+  checkedInAt DateTime?
+  checkinVia  String? // qr | code
+  // the One Shot — exactly one capture, invisible until reveal
+  shotData    String? // jpeg data-url
+  shotAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@unique([eventId, userId])
+}
+
+model ChatMessage {
+  id        String   @id @default(cuid())
+  eventId   String
+  event     Event    @relation(fields: [eventId], references: [id])
+  userId    String? // null = the agent
+  user      User?    @relation(fields: [userId], references: [id])
+  body      String
+  kind      String   @default("chat") // chat | reminder | system
+  createdAt DateTime @default(now())
+}
+
+// pre-event host <-> agent conversation (the "text the agent" surface)
+model AgentChat {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  role      String // user | agent
+  body      String
+  createdAt DateTime @default(now())
+}
+
+model Tap {
+  id        String   @id @default(cuid())
+  eventId   String
+  event     Event    @relation(fields: [eventId], references: [id])
+  fromId    String
+  from      User     @relation("tapsFrom", fields: [fromId], references: [id])
+  toId      String
+  to        User     @relation("tapsTo", fields: [toId], references: [id])
+  kind      String // network | crush | bff
+  createdAt DateTime @default(now())
+
+  @@unique([eventId, fromId, toId, kind])
+}
+
+// a mutual tap; numbers are shared only when both consents are true
+model Connection {
+  id          String    @id @default(cuid())
+  eventId     String
+  event       Event     @relation(fields: [eventId], references: [id])
+  aId         String
+  bId         String
+  kind        String
+  aConsent    Boolean?
+  bConsent    Boolean?
+  connectedAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@unique([eventId, aId, bId, kind])
+}
+
+// append-only domain-event stream: "actor VERB object" rows.
+// Agent queries ("your last 3 events…") and notification triggers read this.
+model ActivityLog {
+  id         String   @id @default(cuid())
+  at         DateTime @default(now())
+  actorId    String?
+  verb       String // event.created | rsvp.created | guest.checked_in | shot.taken | reveal.published | tap.created | connection.made | ...
+  objectType String
+  objectId   String
+  eventId    String?
+  meta       String? // json blob
+}
