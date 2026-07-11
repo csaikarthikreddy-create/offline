@@ -55,7 +55,7 @@ export default function ProfileNavLink({
   return (
     <Link
       href={href}
-      className="group flex items-center justify-between gap-4 border-2 border-ink bg-paper px-4 py-4 text-ink shadow-[4px_4px_0_var(--color-ink)] transition-colors hover:border-flash hover:shadow-[4px_4px_0_var(--color-flash)]"
+      className="group flex flex-1 items-center justify-between gap-4 border-2 border-ink bg-paper px-4 py-5 text-ink shadow-[4px_4px_0_var(--color-ink)] transition-colors hover:border-flash hover:shadow-[4px_4px_0_var(--color-flash)]"
     >
       <span className="min-w-0">
         <span className="font-mono text-[10px] tracking-[0.25em] text-smoke">
@@ -65,6 +65,11 @@ export default function ProfileNavLink({
         {hint && (
           <span className="mt-1 block font-quote text-sm italic text-smoke">
             {hint}
+          </span>
+        )}
+        {sub && (
+          <span className="mt-1 block font-mono text-[9px] tracking-wide text-smoke/80">
+            {sub}
           </span>
         )}
       </span>

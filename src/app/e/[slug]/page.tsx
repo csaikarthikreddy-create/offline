@@ -37,6 +37,7 @@ export default async function EventPage({ params }: Props) {
   if (!event) notFound();
 
   const viewerId = await getUserId();
+  const isHost = viewerId === event.hostId;
   const inCount = event.rsvps.filter(
     (r) => r.status === "in" && r.userId !== event.hostId,
   ).length;
@@ -59,15 +60,17 @@ export default async function EventPage({ params }: Props) {
           </div>
         </SharePoster>
 
-        <p className="font-mono text-xs tracking-widest text-smoke">
-          <span className="text-ink">✶</span> hosted by {event.host.name}
-          {event.byob ? (
-            <>
-              {" "}
-              <span className="text-ink">✶</span> byob
-            </>
-          ) : null}
-        </p>
+        {!isHost && (
+          <p className="font-mono text-xs tracking-widest text-smoke">
+            <span className="text-ink">✶</span> hosted by {event.host.name}
+            {event.byob ? (
+              <>
+                {" "}
+                <span className="text-ink">✶</span> byob
+              </>
+            ) : null}
+          </p>
+        )}
 
         <EventLive slug={slug} joined={!!viewerId} />
       </div>

@@ -370,46 +370,57 @@ function HostConsole({
         </h2>
       </div>
 
-      {/* one door unit: code for typing + qr for scanning */}
-      <Link
-        href={`/e/${slug}/door`}
-        className="group mt-5 flex items-stretch border-2 border-ink transition-colors hover:border-flash"
-      >
-        <div className="flex min-w-0 flex-1 items-center gap-2.5 px-3 py-1.5">
-          <span className="shrink-0 font-mono text-[9px] leading-none tracking-[0.2em] text-smoke">
-            no camera?
-          </span>
-          <span className="truncate font-mono text-lg font-bold leading-none tracking-widest text-flash">
-            {state.doorCode}
-          </span>
-        </div>
-        <div className="flex items-center gap-1 border-l-2 border-ink bg-ink px-3 py-1.5 font-mono text-xs text-paper transition-colors group-hover:bg-flash">
-          open qr
-          <span className="transition-transform group-hover:translate-x-0.5">
-            →
-          </span>
-        </div>
-      </Link>
+      {/* door code + check-in count — code reads full width, stat on the side */}
+      <div className="mt-5 flex items-stretch gap-3">
+        <Link
+          href={`/e/${slug}/door`}
+          className="group flex min-w-0 flex-1 flex-col border-2 border-ink bg-paper transition-colors hover:border-flash"
+        >
+          <div className="flex flex-1 flex-col justify-center px-4 py-3">
+            <span className="font-mono text-[9px] tracking-[0.25em] text-smoke">
+              door code
+            </span>
+            <span className="mt-1 break-all font-mono text-2xl font-bold leading-none tracking-[0.14em] text-flash">
+              {state.doorCode}
+            </span>
+            <span className="mt-2 font-mono text-[9px] tracking-[0.15em] text-smoke">
+              no camera? type this ↑
+            </span>
+          </div>
+          <div className="flex items-center justify-between border-t-2 border-ink bg-ink px-4 py-2.5 font-mono text-xs text-paper transition-colors group-hover:bg-flash">
+            <span>open qr screen</span>
+            <span
+              aria-hidden
+              className="transition-transform group-hover:translate-x-0.5"
+            >
+              →
+            </span>
+          </div>
+        </Link>
 
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="stamp-ink flex flex-col items-center px-4 py-2.5">
+        <div className="stamp-ink flex w-[5.25rem] shrink-0 flex-col items-center justify-center px-2 py-2">
           <span className="tnum font-mono text-2xl font-bold leading-none">
             {state.checkedInCount}
-            <span className="text-base text-smoke">/{state.spotsTaken}</span>
+            <span className="text-sm text-smoke">/{state.spotsTaken}</span>
           </span>
-          <span className="mt-1 font-mono text-[9px] tracking-[0.2em] text-smoke">
-            through the door
+          <span className="mt-1 text-center font-mono text-[8px] leading-tight tracking-[0.14em] text-smoke">
+            through
+            <br />
+            the door
           </span>
         </div>
-        {!state.revealed && started && (
+      </div>
+
+      {!state.revealed && started && (
+        <div className="mt-3 flex justify-end">
           <button
             onClick={onReveal}
             className="border-2 border-vermilion px-4 py-2 font-mono text-sm text-vermilion transition-colors hover:bg-vermilion hover:text-paper"
           >
             develop the shots now
           </button>
-        )}
-      </div>
+        </div>
+      )}
     </section>
   );
 }

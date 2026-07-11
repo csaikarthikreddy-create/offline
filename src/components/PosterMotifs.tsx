@@ -386,23 +386,45 @@ export default function PosterMotifLayer({
   cx,
   cy,
   scale = 1,
+  spread = false,
 }: {
   themes: ThemeId[];
   place: { id: PlaceId; label: string } | null;
   accent: string;
   ink: string;
   seed: string;
-  cx: number;
-  cy: number;
+  cx?: number;
+  cy?: number;
   scale?: number;
+  spread?: boolean;
 }) {
   const primary = themes[0] ?? "default";
   const secondary = themes[1];
   const d0 = motifPhase(seed, 0) * 2;
   const d1 = motifPhase(seed, 1) * 2;
 
+  if (spread) {
+    return (
+      <g aria-hidden>
+        {place && place.id !== "generic" && (
+          <g transform="translate(88 468) scale(1.08)">
+            <PlaceMotif id={place.id} accent={accent} ink={ink} delay={d0} />
+          </g>
+        )}
+        <g transform="translate(628 128) scale(1.18)">
+          <ThemeMotif id={primary} accent={accent} ink={ink} delay={d0} />
+        </g>
+        {secondary && secondary !== primary && (
+          <g transform="translate(72 268) scale(1.02)" opacity="0.62">
+            <ThemeMotif id={secondary} accent={accent} ink={ink} delay={d1} />
+          </g>
+        )}
+      </g>
+    );
+  }
+
   return (
-    <g transform={`translate(${cx} ${cy}) scale(${scale})`}>
+    <g transform={`translate(${cx ?? 360} ${cy ?? 310}) scale(${scale})`}>
       {place && place.id !== "generic" && (
         <g transform="translate(-210 -8)">
           <PlaceMotif id={place.id} accent={accent} ink={ink} delay={d0} />

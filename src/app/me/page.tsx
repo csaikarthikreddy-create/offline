@@ -42,8 +42,8 @@ export default async function MePage() {
   const avatarRsvpId = fresh?.avatarRsvpId ?? user.avatarRsvpId;
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col gap-6 px-5 py-8">
-      <header className="relative">
+    <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col px-5 py-12 sm:py-16">
+      <header className="relative flex flex-1 flex-col">
         <div className="absolute right-0 top-0 z-10">
           <ProfileSettings
             networkOpen={user.networkOpen}
@@ -55,12 +55,12 @@ export default async function MePage() {
           <span className="text-flash">✶</span> member since{" "}
           {fmtMonth(user.createdAt)}
         </p>
-        <div className="mt-3 flex flex-col gap-5">
+        <div className="mt-8 flex flex-1 flex-col justify-center gap-12 sm:gap-16">
           <div className="relative max-w-full pr-11">
             <div className="relative w-fit max-w-full">
               <span
                 aria-hidden
-                className="echo absolute inset-0 select-none text-5xl font-extrabold lowercase leading-[0.92] tracking-tighter sm:text-6xl"
+                className="echo absolute inset-0 select-none text-6xl font-extrabold lowercase leading-[0.92] tracking-tighter sm:text-7xl"
                 style={{
                   fontFamily: "var(--font-display)",
                   fontWeight: 800,
@@ -70,20 +70,20 @@ export default async function MePage() {
                 @{user.name}
               </span>
               <h1
-                className="relative break-words text-5xl font-extrabold lowercase leading-[0.92] tracking-tighter text-ink sm:text-6xl"
+                className="relative break-words text-6xl font-extrabold lowercase leading-[0.92] tracking-tighter text-ink sm:text-7xl"
                 style={{ fontFamily: "var(--font-display)", fontWeight: 800 }}
               >
                 @{user.name}
               </h1>
             </div>
             {!face && (
-              <p className="mt-2 font-quote text-sm italic text-smoke">
+              <p className="mt-3 font-quote text-base italic text-smoke">
                 your doodle until you take a one shot.
               </p>
             )}
           </div>
 
-          <div className="flex items-start gap-4">
+          <div className="flex min-h-[17.5rem] items-stretch gap-8 sm:gap-10">
             {face ? (
               <Polaroid
                 src={`/api/avatar/${user.id}`}
@@ -93,43 +93,42 @@ export default async function MePage() {
                 alt={`@${user.name}`}
               />
             ) : (
-              <div className="stamp flex h-36 w-28 shrink-0 items-center justify-center bg-paper p-3">
+              <div className="stamp flex h-44 w-36 shrink-0 items-center justify-center bg-paper p-3">
                 <FaceStamp
                   guestNumber={faceSeed(user.id)}
                   soft={false}
                   checkedIn={false}
                   label={`@${user.name}`}
-                  size={72}
+                  size={88}
                 />
               </div>
             )}
-            <div className="flex min-w-0 flex-1 flex-col gap-2 pt-1">
+            <div className="flex min-w-0 flex-1 flex-col justify-between gap-4 py-0.5">
               <ProfileNavLink
                 href="/me/roll"
                 label="film roll"
                 count={shots.length}
-                compact
               />
               <ProfileNavLink
                 href="/me/nights"
                 label="nights"
                 count={events.length}
-                compact
                 sub={`${hosted} hosted`}
               />
               <ProfileNavLink
                 href="/me/people"
                 label="people"
                 count={connections.length}
-                compact
               />
             </div>
           </div>
         </div>
-        <FacePicker shots={shots} currentRsvpId={avatarRsvpId} />
+        <div className="mt-10 sm:mt-12">
+          <FacePicker shots={shots} currentRsvpId={avatarRsvpId} />
+        </div>
       </header>
 
-      <footer className="mt-auto pt-4">
+      <footer className="mt-auto pt-12 sm:pt-16">
         <SignOutButton className="w-fit border-2 border-hairline px-4 py-2 font-mono text-xs tracking-wide text-smoke transition-colors hover:border-flash hover:text-ink" />
       </footer>
     </main>

@@ -1,9 +1,12 @@
 import Logo from "@/components/Logo";
 import PosterMotifLayer from "@/components/PosterMotifs";
 import { posterMotifs, shortVenue } from "@/lib/poster-art";
+import { POSTER_FONT_STYLES } from "@/lib/poster-fonts";
 import { packFor } from "@/lib/stylepacks";
 
-/** Host-facing invite poster — square flyer, event info only. */
+/** Host-facing invite poster — square flyer, event info only.
+ *  Always light paper; pack only tints accents. Logistics grouped;
+ *  motifs + vibe words scattered for flyer energy. */
 
 interface PosterProps {
   title: string;
@@ -17,6 +20,16 @@ interface PosterProps {
   finePrint?: string;
   url?: string;
 }
+
+const PAPER = "#FAFAFA";
+const INK = "#0A0A0A";
+const FLASH = "#FF2D92";
+
+/** foreignObject children must live in the xhtml namespace for clean
+ *  PNG export; typed loosely so React/TS accept the attribute on a div. */
+const XHTML = { xmlns: "http://www.w3.org/1999/xhtml" } as unknown as {
+  xmlns?: string;
+};
 
 const fmtDate = (d: Date) =>
   d
@@ -33,6 +46,20 @@ const fmtTime = (d: Date) =>
     .toLowerCase()
     .replace(" ", "");
 
+const VIBE_SPOTS = [
+  { x: 360, y: 330, rot: -5, size: 42, anchor: "start" },
+  { x: 360, y: 398, rot: 4, size: 34, anchor: "end" },
+  { x: 360, y: 462, rot: -3, size: 36, anchor: "start" },
+];
+
+function titleFontSize(title: string) {
+  const n = title.length;
+  if (n > 32) return 66;
+  if (n > 24) return 82;
+  if (n > 16) return 100;
+  return 120;
+}
+
 export default function Poster(p: PosterProps) {
   const pack = packFor(p.stylePack);
   const motifs = posterMotifs(p.title, p.vibe, p.address);
@@ -41,12 +68,15 @@ export default function Poster(p: PosterProps) {
   const vibeWords = p.vibe
     ? p.vibe.split(",").map((w) => w.trim()).filter(Boolean).slice(0, 3)
     : [];
-  const titleSize = p.title.length > 28 ? 48 : p.title.length > 18 ? 58 : 72;
-  const pad = 18;
+  const titleSize = titleFontSize(p.title);
+  const pad = 12;
   const innerW = 720 - pad * 2;
-  const accent = pack.inkA === pack.text ? pack.inkB : pack.inkA;
-  const dark = pack.paper.toLowerCase() === "#0a0a0a";
-  const pinkField = pack.paper.toLowerCase() === "#ff2d92";
+  const accent = pack.inkA === INK || pack.inkA.toLowerCase() === PAPER.toLowerCase()
+    ? FLASH
+    : pack.inkA;
+  const accentB = pack.inkB === INK || pack.inkB.toLowerCase() === PAPER.toLowerCase()
+    ? "#FF6BB5"
+    : pack.inkB;
   const locationLine = [venue, venue && city && venue !== city ? city : !venue ? city : null]
     .filter(Boolean)
     .join(" · ");
@@ -79,79 +109,63 @@ export default function Poster(p: PosterProps) {
           />
           <feColorMatrix type="saturate" values="0" in="noise" />
         </filter>
-        <radialGradient id="pinkGlow" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor={accent} stopOpacity="0.45" />
+        <radialGradient id="posterBloomA" cx="12%" cy="92%" r="52%">
+          <stop offset="0%" stopColor={accent} stopOpacity="0.22" />
           <stop offset="100%" stopColor={accent} stopOpacity="0" />
         </radialGradient>
-        {pinkField ? (
-          <linearGradient id="posterBase" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#FF2D92" />
-            <stop offset="55%" stopColor="#FF4DA5" />
-            <stop offset="100%" stopColor="#D91578" />
-          </linearGradient>
-        ) : (
-          <linearGradient id="posterBase" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#0A0A0A" />
-            <stop offset="45%" stopColor="#140810" />
-            <stop offset="100%" stopColor="#0A0A0A" />
-          </linearGradient>
-        )}
-        <radialGradient id="posterBloomA" cx="18%" cy="88%" r="58%">
-          <stop offset="0%" stopColor="#FF2D92" stopOpacity={pinkField ? "0.28" : "0.42"} />
-          <stop offset="100%" stopColor="#FF2D92" stopOpacity="0" />
+        <radialGradient id="posterBloomB" cx="92%" cy="8%" r="44%">
+          <stop offset="0%" stopColor={accentB} stopOpacity="0.18" />
+          <stop offset="100%" stopColor={accentB} stopOpacity="0" />
         </radialGradient>
-        <radialGradient id="posterBloomB" cx="88%" cy="12%" r="48%">
-          <stop offset="0%" stopColor="#FF6BB5" stopOpacity={pinkField ? "0.22" : "0.32"} />
-          <stop offset="100%" stopColor="#FF6BB5" stopOpacity="0" />
+        <radialGradient id="posterBloomC" cx="78%" cy="72%" r="36%">
+          <stop offset="0%" stopColor={FLASH} stopOpacity="0.1" />
+          <stop offset="100%" stopColor={FLASH} stopOpacity="0" />
         </radialGradient>
-        {!pinkField && (
-          <radialGradient id="posterBloomC" cx="50%" cy="42%" r="38%">
-            <stop offset="0%" stopColor="#FF2D92" stopOpacity="0.08" />
-            <stop offset="100%" stopColor="#FF2D92" stopOpacity="0" />
-          </radialGradient>
-        )}
       </defs>
 
-      <rect width="720" height="720" fill="url(#posterBase)" />
+      <style>{POSTER_FONT_STYLES}</style>
+
+      {/* always light paper — pack only drives accent inks */}
+      <rect width="720" height="720" fill={PAPER} />
       <rect width="720" height="720" fill="url(#posterBloomA)" />
       <rect width="720" height="720" fill="url(#posterBloomB)" />
-      {!pinkField && <rect width="720" height="720" fill="url(#posterBloomC)" />}
-
-      <ellipse cx="100" cy="580" rx="200" ry="140" fill="url(#pinkGlow)" opacity="0.85" />
-      <ellipse cx="620" cy="120" rx="160" ry="110" fill="url(#pinkGlow)" opacity="0.55" />
+      <rect width="720" height="720" fill="url(#posterBloomC)" />
 
       <rect
-        x="10"
-        y="10"
-        width="700"
-        height="700"
+        x="8"
+        y="8"
+        width="704"
+        height="704"
         fill="none"
         stroke={accent}
         strokeWidth="2"
-        opacity="0.55"
+        opacity="0.45"
         rx="4"
       />
 
-      <foreignObject x={pad} y={pad} width={innerW} height="40">
+      {/* header — city chip + logo */}
+      <foreignObject x={pad} y={pad} width={innerW} height="36">
         <div
+          {...XHTML}
           style={{
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
-            gap: 12,
+            gap: 8,
           }}
         >
           {city ? (
             <span
+              className="poster-type-pop"
               style={{
-                fontFamily: "var(--font-marker)",
                 fontSize: 22,
-                color: pack.text,
+                color: INK,
                 background: accent,
                 padding: "3px 12px",
                 borderRadius: 999,
-                transform: "rotate(-1deg)",
+                transform: "rotate(-2deg)",
                 display: "inline-block",
+                boxShadow: `3px 3px 0 ${INK}`,
               }}
             >
               ✦ {city}
@@ -159,24 +173,24 @@ export default function Poster(p: PosterProps) {
           ) : (
             <span />
           )}
-          <div style={{ color: pack.text, lineHeight: 1 }}>
+          <div style={{ color: INK, lineHeight: 1, transform: "scale(1.08)", transformOrigin: "top right" }}>
             <Logo size="poster" />
           </div>
         </div>
       </foreignObject>
 
-      <foreignObject x={pad} y="62" width={innerW} height="158">
+      {/* title — dominant, fills upper canvas */}
+      <foreignObject x={pad} y="52" width={innerW} height="288">
         <div
+          {...XHTML}
+          className="poster-type-title"
           style={{
-            fontFamily: "var(--font-display)",
-            fontWeight: 800,
             fontSize: titleSize,
-            lineHeight: 0.98,
-            letterSpacing: "-0.03em",
-            textTransform: "lowercase",
+            lineHeight: 0.86,
+            letterSpacing: "-0.02em",
             wordBreak: "break-word",
-            color: pack.text,
-            maxHeight: 158,
+            color: INK,
+            maxHeight: 288,
             overflow: "hidden",
           }}
         >
@@ -184,163 +198,166 @@ export default function Poster(p: PosterProps) {
         </div>
       </foreignObject>
 
-      <PosterMotifLayer
-        themes={motifs.themes}
-        place={motifs.place}
-        accent={accent}
-        ink={pack.text}
-        seed={p.title}
-        cx={360}
-        cy={310}
-        scale={1.22}
-      />
+      {/* graphics filling the middle — centered when no vibe words,
+          spread to corners when vibe text takes the center */}
+      {vibeWords.length > 0 ? (
+        <PosterMotifLayer
+          themes={motifs.themes}
+          place={motifs.place}
+          accent={accent}
+          ink={INK}
+          seed={p.title}
+          spread
+        />
+      ) : (
+        <PosterMotifLayer
+          themes={motifs.themes}
+          place={motifs.place}
+          accent={accent}
+          ink={INK}
+          seed={p.title}
+          cx={360}
+          cy={400}
+          scale={1.5}
+        />
+      )}
 
-      <foreignObject x={pad} y="388" width={innerW} height="88">
+      {/* vibe words — big, stacked through the middle */}
+      {vibeWords.map((word, i) => {
+        const spot = VIBE_SPOTS[i] ?? VIBE_SPOTS[0];
+        return (
+          <text
+            key={word}
+            x={spot.x}
+            y={spot.y}
+            fill={accent}
+            fontSize={spot.size}
+            fontFamily="'Monoton', cursive"
+            opacity={0.92}
+            textAnchor="middle"
+            transform={`rotate(${spot.rot} ${spot.x} ${spot.y})`}
+            style={{ textTransform: "lowercase" }}
+          >
+            {word}
+          </text>
+        );
+      })}
+
+      {/* decorative stars scattered wider */}
+      {[
+        [664, 300, 34],
+        [46, 470, 28],
+        [610, 470, 26],
+        [96, 300, 24],
+      ].map(([x, y, s], i) => (
+        <text
+          key={i}
+          x={x}
+          y={y}
+          fill={accent}
+          fontSize={s}
+          fontFamily="'Monoton', cursive"
+          opacity={0.3}
+          transform={`rotate(${(i - 1) * 12} ${x} ${y})`}
+        >
+          ✶
+        </text>
+      ))}
+
+      {/* logistics — grouped, large type */}
+      <foreignObject x={pad} y="512" width={innerW} height="196">
         <div
+          {...XHTML}
+          className="poster-type-meta"
           style={{
+            border: `2px solid ${INK}`,
+            background: "#FFFFFF",
+            borderRadius: 8,
+            padding: "12px 14px",
+            boxShadow: `5px 5px 0 ${accent}`,
             display: "flex",
-            flexWrap: "wrap",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 10,
-            width: "100%",
+            flexDirection: "column",
+            gap: 8,
+            color: INK,
+            height: "100%",
+            boxSizing: "border-box",
           }}
         >
-          <span
+          <div
             style={{
-              fontFamily: "var(--font-mono)",
-              fontSize: 16,
-              padding: "7px 14px",
-              border: `2px solid ${pack.text}`,
-              color: pack.text,
-              borderRadius: 6,
-              transform: "rotate(-0.8deg)",
-              display: "inline-block",
+              display: "flex",
+              flexWrap: "wrap",
+              alignItems: "baseline",
+              gap: 8,
+              fontSize: 19,
+              fontWeight: 700,
+              letterSpacing: "0.05em",
+              textTransform: "lowercase",
+              lineHeight: 1.1,
             }}
           >
-            {fmtDate(p.startsAt)}
-          </span>
-          <span
-            style={{
-              fontFamily: "var(--font-mono)",
-              fontSize: 16,
-              padding: "7px 14px",
-              background: pack.text,
-              color: pack.paper,
-              borderRadius: 6,
-              transform: "rotate(0.6deg)",
-              display: "inline-block",
-            }}
-          >
-            {fmtTime(p.startsAt)}
-          </span>
-          {p.byob && (
-            <span
+            <span>{fmtDate(p.startsAt)}</span>
+            <span style={{ color: accent, fontWeight: 500 }}>·</span>
+            <span style={{ color: accent }}>{fmtTime(p.startsAt)}</span>
+          </div>
+
+          {locationLine ? (
+            <div
               style={{
-                fontFamily: "var(--font-marker)",
-                fontSize: 20,
-                padding: "4px 12px",
-                border: `2px dashed ${accent}`,
-                color: pack.text,
-                borderRadius: 6,
-                transform: "rotate(1.2deg)",
-                display: "inline-block",
+                fontSize: 16,
+                fontWeight: 500,
+                letterSpacing: "0.08em",
+                textTransform: "lowercase",
+                opacity: 0.9,
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+                lineHeight: 1.2,
               }}
             >
-              byob
-            </span>
-          )}
-        </div>
-      </foreignObject>
+              {locationLine}
+            </div>
+          ) : null}
 
-      {vibeWords.length > 0 && (
-        <foreignObject x={pad} y="492" width={innerW} height="48">
           <div
             style={{
               display: "flex",
               flexWrap: "wrap",
               alignItems: "center",
               justifyContent: "space-between",
-              width: "100%",
               gap: 8,
-              overflow: "hidden",
-              maxHeight: 48,
+              borderTop: `1px solid ${INK}22`,
+              paddingTop: 8,
+              marginTop: "auto",
+              fontSize: 15,
+              fontWeight: 700,
+              letterSpacing: "0.12em",
+              textTransform: "lowercase",
             }}
           >
-            {vibeWords.map((word, i) => (
+            <span style={{ color: p.spotsLeft > 0 ? INK : accent }}>
+              {p.spotsLeft > 0 ? `${p.spotsLeft} spots left` : "sold out"}
+            </span>
+            {p.byob ? (
               <span
-                key={word}
+                className="poster-type-vibe"
                 style={{
-                  fontFamily: "var(--font-marker)",
-                  fontSize: 24,
-                  color: pack.text,
-                  opacity: 0.85,
-                  transform: `rotate(${(i % 2 ? 1 : -1) * 1.5}deg)`,
-                  display: "inline-block",
+                  fontSize: 18,
+                  color: accent,
+                  border: `2px dashed ${accent}`,
+                  borderRadius: 6,
+                  padding: "1px 10px",
+                  transform: "rotate(-1deg)",
                 }}
               >
-                {word}
+                byob
               </span>
-            ))}
+            ) : (
+              <span style={{ opacity: 0.5, fontSize: 14 }}>
+                {p.capacity - p.spotsLeft}/{p.capacity} in
+              </span>
+            )}
           </div>
-        </foreignObject>
-      )}
-
-      <line
-        x1={pad}
-        y1="556"
-        x2={720 - pad}
-        y2="556"
-        stroke={accent}
-        strokeWidth="1.5"
-        opacity="0.35"
-      />
-
-      <foreignObject x={pad} y="568" width={innerW} height="52">
-        <div
-          style={{
-            display: "flex",
-            alignItems: "baseline",
-            justifyContent: "space-between",
-            gap: 16,
-            width: "100%",
-          }}
-        >
-          <span
-            style={{
-              fontFamily: "var(--font-mono)",
-              fontSize: 14,
-              letterSpacing: "0.12em",
-              color: pack.text,
-              opacity: 0.65,
-              textTransform: "lowercase",
-              flexShrink: 0,
-            }}
-          >
-            {p.spotsLeft > 0 ? `${p.spotsLeft} spots left` : "sold out"}
-          </span>
-          {locationLine ? (
-            <span
-              style={{
-                fontFamily: "var(--font-mono)",
-                fontSize: 15,
-                letterSpacing: "0.08em",
-                color: pack.text,
-                opacity: 0.8,
-                textTransform: "lowercase",
-                whiteSpace: "nowrap",
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                textAlign: "right",
-                minWidth: 0,
-                flex: 1,
-              }}
-            >
-              {locationLine}
-            </span>
-          ) : (
-            <span />
-          )}
         </div>
       </foreignObject>
 
@@ -348,15 +365,15 @@ export default function Poster(p: PosterProps) {
         width="720"
         height="720"
         filter="url(#posterGrainCoarse)"
-        opacity={dark ? 0.12 : 0.08}
-        style={{ mixBlendMode: dark ? "soft-light" : "multiply" }}
+        opacity={0.06}
+        style={{ mixBlendMode: "multiply" }}
       />
       <rect
         width="720"
         height="720"
         filter="url(#posterGrainFine)"
-        opacity={dark ? 0.18 : 0.12}
-        style={{ mixBlendMode: dark ? "overlay" : "multiply" }}
+        opacity={0.1}
+        style={{ mixBlendMode: "multiply" }}
       />
     </svg>
   );
