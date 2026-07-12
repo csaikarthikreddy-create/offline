@@ -3,9 +3,11 @@ import { db } from "@/lib/db";
 import { runAgent, type ChatTurn } from "@/lib/agent/run";
 import {
   absolutizeLinks,
+  describeWebhookPayload,
   findOrCreateUserByPhone,
   parseInbound,
   sendWhatsApp,
+  type InboundMessage,
 } from "@/lib/whatsapp";
 import { rateLimit } from "@/lib/ratelimit";
 
@@ -24,33 +26,30 @@ import { rateLimit } from "@/lib/ratelimit";
 
 export const dynamic = "force-dynamic";
 
-/** Meta's subscription handshake. */
-export async function GET(req: NextRequest) {
-  const q = req.nextUrl.searchParams;
-  const expected = process.env.WHATSAPP_VERIFY_TOKEN ?? "offline-dev";
-  if (q.get("hub.mode") === "subscribe" && q.get("hub.verify_token") === expected) {
-    return new NextResponse(q.get("hub.challenge") ?? "", { status: 200 });
-  }
-  return new NextResponse("verification failed", { status: 403 });
-}
+/** processed wamids (in-memory — per-instance is fine for dev/demo) */
+const seenMessageIds = new Set<string>();
 
-export async function POST(req: NextRequest) {
-  let payload: unknown;
-  try {
-    payload = await req.json();
-  } catch {
-    return NextResponse.json({ error: "bad json" }, { status: 400 });
-  }
+async function handleInbound(inbound: InboundMessage, origin: string) {
+  const tag = inbound.messageId?.slice(-8) ?? "no-id";
+  console.log(`[whatsapp] handling ${tag} from=${inbound.from}`);
 
-  const inbound = parseInbound(payload);
-  // statuses/read receipts/non-text: acknowledge and move on
-  if (!inbound) return NextResponse.json({ ok: true });
+  if (inbound.messageId) {
+    if (seenMessageIds.has(inbound.messageId)) {
+      console.log(`[whatsapp] deduped ${tag}`);
+      return;
+    }
+    seenMessageIds.add(inbound.messageId);
+    if (seenMessageIds.size > 500)
+      seenMessageIds.delete(seenMessageIds.values().next().value!);
+  }
 
   try {
     rateLimit(`wa:${inbound.from}`, 10, 60 * 1000, "texting");
     const user = await findOrCreateUserByPhone(inbound.from, inbound.profileName);
     const clean = inbound.text.trim().slice(0, 600);
-    if (!clean) return NextResponse.json({ ok: true });
+    if (!clean) return;
+
+    console.log(`[whatsapp] agent in ${tag} @${user.name}: "${clean.slice(0, 80)}"`);
 
     await db.agentChat.create({
       data: { userId: user.id, role: "user", body: clean },
@@ -70,15 +69,50 @@ export async function POST(req: NextRequest) {
       data: { userId: user.id, role: "agent", body: raw },
     });
 
-    const origin = process.env.NEXT_PUBLIC_APP_URL ?? req.nextUrl.origin;
     const reply = absolutizeLinks(raw, origin);
     const sent = await sendWhatsApp(inbound.from, reply).catch(() => false);
-
-    // the reply rides back in the response too — that's the simulator's path
-    return NextResponse.json({ ok: true, sent, reply });
+    console.log(
+      `[whatsapp] agent out ${tag} sent=${sent} reply="${reply.slice(0, 80)}${reply.length > 80 ? "…" : ""}"`,
+    );
+    if (!sent) console.error("[whatsapp] outbound send failed for", inbound.from);
   } catch (err) {
-    console.error("[whatsapp] webhook failed", err);
-    // 200 so Meta doesn't hammer retries; the error is ours to log
-    return NextResponse.json({ ok: false });
+    if (inbound.messageId) seenMessageIds.delete(inbound.messageId);
+    console.error(`[whatsapp] handler failed ${tag}`, err);
+    throw err;
   }
+}
+
+/** Meta's subscription handshake. */
+export async function GET(req: NextRequest) {
+  const q = req.nextUrl.searchParams;
+  const mode = q.get("hub.mode");
+  const expected = process.env.WHATSAPP_VERIFY_TOKEN ?? "offline-dev";
+  const ok = mode === "subscribe" && q.get("hub.verify_token") === expected;
+  console.log(`[whatsapp] GET verify mode=${mode ?? "-"} ok=${ok}`);
+  if (ok) return new NextResponse(q.get("hub.challenge") ?? "", { status: 200 });
+  return new NextResponse("verification failed", { status: 403 });
+}
+
+export async function POST(req: NextRequest) {
+  let payload: unknown;
+  try {
+    payload = await req.json();
+  } catch {
+    console.error("[whatsapp] POST bad json");
+    return NextResponse.json({ error: "bad json" }, { status: 400 });
+  }
+
+  const summary = describeWebhookPayload(payload);
+  const inbound = parseInbound(payload);
+  console.log(`[whatsapp] POST ${summary}${inbound ? " → queued" : " → ack only"}`);
+
+  // statuses/read receipts/non-text: acknowledge and move on
+  if (!inbound) return NextResponse.json({ ok: true });
+
+  // Meta times out webhooks in ~20s — ack immediately, run the agent async.
+  const origin = process.env.NEXT_PUBLIC_APP_URL ?? req.nextUrl.origin;
+  void handleInbound(inbound, origin).catch((err) =>
+    console.error("[whatsapp] async handler failed", err),
+  );
+  return NextResponse.json({ ok: true });
 }

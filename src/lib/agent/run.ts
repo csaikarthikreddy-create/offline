@@ -1,12 +1,14 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodTool } from "@anthropic-ai/sdk/helpers/beta/zod";
 import * as svc from "@/lib/services";
+import { runWithGemini } from "./gemini";
 import { TOOLS, type ToolCtx } from "./tools";
 
-/** The agent brain. Two paths:
- *  1. ANTHROPIC_API_KEY set → real tool-use loop (SDK beta tool runner);
+/** The agent brain. Three paths, best available wins:
+ *  1. ANTHROPIC_API_KEY → Claude tool-use loop (SDK beta tool runner);
  *     the Zod schemas in the registry become the tool definitions verbatim.
- *  2. No key → deterministic fallback that handles the core host flow
+ *  2. GEMINI_API_KEY → the same registry through Gemini function calling.
+ *  3. No key → deterministic fallback that handles the core host flow
  *     (sentence → 1 question → event page), so the demo works keyless. */
 
 export interface ChatTurn {
@@ -26,6 +28,7 @@ rules:
 - once you have title + time + address + rough capacity, call create_event immediately.
 - always pass the host's original description verbatim as source_text when calling create_event — the invite's palette, mood, and layout are extracted from it.
 - after creating, reply with the page link and the door code on separate lines. tell them the link preview is the poster.
+- links come from tool results — quote the url field exactly as returned, never invent or alter a domain.
 - write in lowercase. dry humor, one joke max. keep replies under 60 words.
 - never invent event details the user didn't give (except vibe words and fine print — those are yours).
 - restyle requests ("make it beachier", "new look") → call restyle_event; shuffle:true when they just want different.
@@ -167,7 +170,7 @@ async function runFallback(ctx: ToolCtx, history: ChatTurn[]): Promise<string> {
   const made = agentMsgs.find((m) => m.includes("/e/"));
   if (made) {
     const slug = made.match(/\/e\/([a-z0-9-]+)/)?.[1];
-    return `your page is live → /e/${slug}. share the link. i'll handle rsvps, reminders, and the reveal. (set ANTHROPIC_API_KEY for the fully conversational me.)`;
+    return `your page is live → /e/${slug}. share the link. i'll handle rsvps, reminders, and the reveal. (set ANTHROPIC_API_KEY or GEMINI_API_KEY for the fully conversational me.)`;
   }
 
   const capacity = parseInt(
@@ -229,6 +232,14 @@ export async function runAgent(
       return await runWithClaude(ctx, user.name, history);
     } catch (err) {
       console.error("[agent] claude path failed, using fallback", err);
+      return runFallback(ctx, history);
+    }
+  }
+  if (process.env.GEMINI_API_KEY) {
+    try {
+      return await runWithGemini(ctx, systemPrompt(user.name), history);
+    } catch (err) {
+      console.error("[agent] gemini path failed, using fallback", err);
       return runFallback(ctx, history);
     }
   }

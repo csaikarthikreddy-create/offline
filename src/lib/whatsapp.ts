@@ -12,6 +12,36 @@ export interface InboundMessage {
   from: string; // sender phone, digits only (wa_id)
   text: string;
   profileName?: string;
+  messageId?: string; // wamid — used to dedupe Meta's delivery retries
+}
+
+/** Summarize a webhook body for logs — never log full payloads (PII). */
+export function describeWebhookPayload(payload: unknown): string {
+  try {
+    const value = (payload as {
+      entry?: { changes?: { value?: Record<string, unknown> }[] }[];
+    }).entry?.[0]?.changes?.[0]?.value as
+      | {
+          messages?: { from?: string; type?: string; text?: { body?: string }; id?: string }[];
+          statuses?: { id?: string; status?: string; recipient_id?: string }[];
+        }
+      | undefined;
+
+    const msg = value?.messages?.[0];
+    if (msg?.from) {
+      const preview = msg.text?.body?.slice(0, 80) ?? "";
+      return `message type=${msg.type ?? "?"} from=${msg.from} id=${msg.id ?? "?"} text="${preview}"`;
+    }
+
+    const status = value?.statuses?.[0];
+    if (status) {
+      return `status id=${status.id ?? "?"} state=${status.status ?? "?"} to=${status.recipient_id ?? "?"}`;
+    }
+
+    return "payload (no message or status)";
+  } catch {
+    return "payload (unparseable)";
+  }
 }
 
 /** Meta Cloud API webhook payload → the one message we care about. */
@@ -31,6 +61,7 @@ export function parseInbound(payload: unknown): InboundMessage | null {
       from: msg.from,
       text: msg.text.body,
       profileName: value?.contacts?.[0]?.profile?.name,
+      messageId: (msg as { id?: string }).id,
     };
   } catch {
     return null;
@@ -53,11 +84,14 @@ export function absolutizeLinks(text: string, origin: string) {
   return text.replace(/(^|[\s(])\/e\//g, `$1${origin}/e/`);
 }
 
-/** Send a text via the Cloud API. No-op (returns false) without credentials. */
+/** Send a text via the Cloud API. No-op (returns false) without credentials.
+ *  Meta's inbound wa_id is often 10 digits — outbound needs E.164 (e.g. 1…). */
 export async function sendWhatsApp(to: string, text: string): Promise<boolean> {
   const token = process.env.WHATSAPP_TOKEN;
   const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID;
   if (!token || !phoneNumberId) return false;
+
+  const recipient = canonicalPhone(to);
 
   const res = await fetch(
     `https://graph.facebook.com/v20.0/${phoneNumberId}/messages`,
@@ -69,7 +103,7 @@ export async function sendWhatsApp(to: string, text: string): Promise<boolean> {
       },
       body: JSON.stringify({
         messaging_product: "whatsapp",
-        to,
+        to: recipient,
         type: "text",
         text: { body: text, preview_url: true },
       }),

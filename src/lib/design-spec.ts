@@ -181,7 +181,8 @@ export function parseDesignSpec(json: string | null | undefined): DesignSpec | n
 
 // ---------- path 1: gemini 2.5 flash extraction ----------
 
-const GEMINI_MODEL = process.env.DESIGN_LLM_MODEL ?? "gemini-2.5-flash";
+// extraction is cheap classification — lite is fast and dodges flash's 503 spikes
+const GEMINI_MODEL = process.env.DESIGN_LLM_MODEL ?? "gemini-flash-lite-latest";
 
 const EXTRACTION_PROMPT = (text: string) => `You are the art director for a
 lowercase, ink-on-paper party invite product. Extract design parameters from
@@ -240,7 +241,7 @@ async function extractWithGemini(text: string): Promise<DesignSpec> {
           temperature: 0.4,
         },
       }),
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(15000),
     },
   );
   if (!res.ok) throw new Error(`gemini ${res.status}: ${await res.text()}`);

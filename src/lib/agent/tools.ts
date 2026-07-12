@@ -23,7 +23,10 @@ export interface AgentTool<S extends z.ZodObject<any> = z.ZodObject<any>> {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const tool = <S extends z.ZodObject<any>>(t: AgentTool<S>) => t;
 
-const eventUrl = (slug: string) => `/e/${slug}`;
+/** Absolute when the public origin is known — chat channels (whatsapp) need
+ *  real links, and models must never be left to invent a domain. */
+const eventUrl = (slug: string) =>
+  `${process.env.NEXT_PUBLIC_APP_URL ?? ""}/e/${slug}`;
 
 export const TOOLS = [
   tool({
