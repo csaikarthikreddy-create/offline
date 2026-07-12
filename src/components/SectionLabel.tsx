@@ -12,7 +12,7 @@ export default function SectionLabel({
     <h2
       className={`mb-2 font-mono text-xs tracking-widest text-smoke ${className}`}
     >
-      {mark && <span className="mr-1.5 text-ink">✶</span>}
+      {mark && <span className="mr-1.5 bg-butter px-1 text-ink">✶</span>}
       {children}
     </h2>
   );
@@ -24,5 +24,36 @@ export function Star({ className = "" }: { className?: string }) {
     <span aria-hidden className={`text-ink ${className}`}>
       ✶
     </span>
+  );
+}
+
+/** Page title with the wordmark's misprint echo — THE heading style.
+ *  Every big lowercase h1 in the app goes through this. */
+export function EchoTitle({
+  children,
+  className = "text-4xl",
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className="relative w-fit max-w-full">
+      <span
+        aria-hidden
+        className={`echo absolute inset-0 select-none font-extrabold lowercase leading-none tracking-tight ${className}`}
+        style={{
+          fontFamily: "var(--font-display)",
+          transform: "translate(3px, 2px)",
+        }}
+      >
+        {children}
+      </span>
+      <h1
+        className={`relative break-words font-extrabold lowercase leading-none tracking-tight text-ink ${className}`}
+        style={{ fontFamily: "var(--font-display)" }}
+      >
+        {children}
+      </h1>
+    </div>
   );
 }

@@ -43,18 +43,31 @@ export default async function MePage() {
 
   return (
     <main className="mx-auto flex flex-1 w-full max-w-xl flex-col px-5 py-12 sm:py-16">
-      <header className="relative flex flex-1 flex-col">
-        <div className="absolute right-0 top-0 z-10">
-          <ProfileSettings
-            networkOpen={user.networkOpen}
-            linkedin={user.linkedin}
-          />
+      <header className="flex flex-1 flex-col">
+        <div className="flex items-start justify-between gap-3">
+          {/* the passport line — a record of showing up, not a bio */}
+          <p className="min-w-0 flex-1 font-mono text-[10px] tracking-[0.3em] text-smoke">
+            <span className="text-flash">✶</span> offline{" "}
+            <span className="text-flash">✶</span> member since{" "}
+            {fmtMonth(user.createdAt)}{" "}
+            <span className="text-flash">✶</span>{" "}
+            <span className="bg-butter px-1 text-ink">
+              {events.length} {events.length === 1 ? "night" : "nights"}
+            </span>{" "}
+            <span className="bg-butter px-1 text-ink">
+              {shots.length} {shots.length === 1 ? "shot" : "shots"}
+            </span>{" "}
+            <span className="bg-butter px-1 text-ink">
+              {connections.length} people
+            </span>
+          </p>
+          <div className="shrink-0">
+            <ProfileSettings
+              networkOpen={user.networkOpen}
+              linkedin={user.linkedin}
+            />
+          </div>
         </div>
-        <p className="font-mono text-[10px] tracking-[0.3em] text-smoke">
-          <span className="text-flash">✶</span> offline{" "}
-          <span className="text-flash">✶</span> member since{" "}
-          {fmtMonth(user.createdAt)}
-        </p>
         <div className="mt-8 flex flex-1 flex-col justify-center gap-12 sm:gap-16">
           <div className="relative max-w-full pr-11">
             <div className="relative w-fit max-w-full">
@@ -129,7 +142,7 @@ export default async function MePage() {
       </header>
 
       <footer className="mt-auto pt-12 sm:pt-16">
-        <SignOutButton className="w-fit border-2 border-hairline px-4 py-2 font-mono text-xs tracking-wide text-smoke transition-colors hover:border-flash hover:text-ink" />
+        <SignOutButton className="w-fit border-2 border-ink/40 px-4 py-2 font-mono text-xs tracking-wide text-smoke transition-colors hover:border-flash hover:text-ink" />
       </footer>
     </main>
   );

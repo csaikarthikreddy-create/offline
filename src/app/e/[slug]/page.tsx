@@ -3,9 +3,7 @@ import { notFound } from "next/navigation";
 import { getEventBySlug } from "@/lib/services";
 import { getUserId } from "@/lib/session";
 import { paletteFor, parseDesignSpec } from "@/lib/design-spec";
-import Poster from "@/components/Poster";
-import SharePoster from "@/components/SharePoster";
-import PalettePicker from "@/components/PalettePicker";
+import PosterPanel from "@/components/PosterPanel";
 import EventLive from "@/components/EventLive";
 
 export const dynamic = "force-dynamic";
@@ -49,26 +47,28 @@ export default async function EventPage({ params }: Props) {
   return (
     <main className="flex-1">
       <div className="mx-auto flex w-full max-w-xl flex-col gap-8 px-5 py-6">
-        <SharePoster slug={slug} title={event.title}>
-          <div className="mx-auto w-full max-w-sm">
-            <Poster
-              title={event.title}
-              startsAt={event.startsAt}
-              stylePack={event.stylePack}
-              vibe={event.vibe}
-              address={event.address ?? undefined}
-              byob={event.byob}
-              spotsLeft={Math.max(0, event.capacity - inCount)}
-              capacity={event.capacity}
-              palette={palette ?? undefined}
-              layoutHint={spec?.layout}
-            />
-          </div>
-        </SharePoster>
-
-        {isHost && (
-          <PalettePicker slug={slug} current={spec?.paletteId ?? null} />
-        )}
+        <PosterPanel
+          slug={slug}
+          isHost={isHost}
+          poster={{
+            title: event.title,
+            startsAt: event.startsAt.toISOString(),
+            stylePack: event.stylePack,
+            vibe: event.vibe,
+            address: event.address ?? undefined,
+            byob: event.byob,
+            spotsLeft: Math.max(0, event.capacity - inCount),
+            capacity: event.capacity,
+          }}
+          spec={{
+            palette,
+            layout: spec?.layout,
+            titleFont: spec?.titleFont,
+            textEffect: spec?.textEffect,
+            paperTint: spec?.paperTint,
+            flair: spec?.flair,
+          }}
+        />
 
         {!isHost && (
           <p className="font-mono text-xs tracking-widest text-smoke">

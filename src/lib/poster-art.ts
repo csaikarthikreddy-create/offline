@@ -21,6 +21,12 @@ export type PlaceId =
   | "austin"
   | "philadelphia"
   | "sf"
+  | "miami"
+  | "seattle"
+  | "dc"
+  | "boston"
+  | "denver"
+  | "delhi"
   | "generic";
 
 export interface PosterMotifs {
@@ -81,6 +87,74 @@ const PLACE_RULES: { id: PlaceId; label: string; words: string[] }[] = [
     label: "sf",
     words: ["san francisco", " sf ", "mission", "soma", "bay area"],
   },
+  {
+    id: "miami",
+    label: "miami",
+    words: ["miami", "south beach", "wynwood", "brickell"],
+  },
+  {
+    id: "seattle",
+    label: "seattle",
+    words: ["seattle", "capitol hill", "ballard", "fremont", "puget"],
+  },
+  {
+    id: "dc",
+    label: "dc",
+    words: ["washington dc", " dc ", "georgetown", "adams morgan", "dupont"],
+  },
+  {
+    id: "boston",
+    label: "boston",
+    words: ["boston", "cambridge", "somerville", "allston", "fenway"],
+  },
+  {
+    id: "denver",
+    label: "denver",
+    words: ["denver", "boulder", "rino", "lodo"],
+  },
+  {
+    id: "delhi",
+    label: "delhi",
+    words: [
+      "delhi", "new delhi", "gurgaon", "gurugram", "noida", "hauz khas",
+      "connaught", "saket", "vasant kunj", "india gate", "south delhi",
+    ],
+  },
+  /* more india — arch monument reads for mumbai's gateway; goa gets the
+     palm+beach; the rest get the label chip + default motif */
+  {
+    id: "delhi",
+    label: "mumbai",
+    words: ["mumbai", "bombay", "bandra", "andheri", "juhu", "colaba", "powai", "worli"],
+  },
+  {
+    id: "miami",
+    label: "goa",
+    words: ["goa", "panjim", "anjuna", "baga", "vagator", "candolim"],
+  },
+  {
+    id: "generic",
+    label: "bangalore",
+    words: ["bangalore", "bengaluru", "koramangala", "indiranagar", "hsr layout", "whitefield"],
+  },
+  { id: "generic", label: "hyderabad", words: ["hyderabad", "gachibowli", "jubilee hills", "banjara"] },
+  { id: "generic", label: "chennai", words: ["chennai", "madras", "besant nagar", "adyar"] },
+  { id: "generic", label: "kolkata", words: ["kolkata", "calcutta", "park street", "salt lake city kolkata"] },
+  { id: "generic", label: "pune", words: ["pune", "koregaon park", "viman nagar"] },
+  { id: "generic", label: "jaipur", words: ["jaipur", "pink city"] },
+  /* more us — texas + nashville share the lone-star guitar, coasts share
+     the palm/rain, the rest get the label chip */
+  { id: "austin", label: "nashville", words: ["nashville", "east nashville", "broadway nashville"] },
+  { id: "austin", label: "dallas", words: ["dallas", "deep ellum", "uptown dallas"] },
+  { id: "austin", label: "houston", words: ["houston", "montrose", "heights houston"] },
+  { id: "miami", label: "san diego", words: ["san diego", "pacific beach", "gaslamp", "la jolla"] },
+  { id: "seattle", label: "portland", words: ["portland", "pdx", "alberta arts"] },
+  { id: "austin", label: "new orleans", words: ["new orleans", "nola", "french quarter", "bywater"] },
+  { id: "generic", label: "atlanta", words: ["atlanta", " atl ", "midtown atlanta", "east atlanta"] },
+  { id: "generic", label: "phoenix", words: ["phoenix", "scottsdale", "tempe"] },
+  { id: "generic", label: "minneapolis", words: ["minneapolis", "st paul", "uptown minneapolis"] },
+  { id: "generic", label: "detroit", words: ["detroit", "corktown", "midtown detroit"] },
+  { id: "generic", label: "vegas", words: ["las vegas", "vegas", "the strip"] },
 ];
 
 function haystack(title: string, vibe: string, address?: string) {

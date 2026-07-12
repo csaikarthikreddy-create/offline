@@ -196,7 +196,7 @@ export const TOOLS = [
   tool({
     name: "publish_reveal",
     description:
-      "Develop the One Shots into the album early (before the scheduled morning-after reveal). Host-only escape hatch — normally the scheduler reveals at 8am the day after.",
+      "Develop the One Shots into the album early (before the scheduled 12-hour reveal). Host-only escape hatch — normally the scheduler reveals 12 hours after the event starts.",
     schema: z.object({ slug: z.string() }),
     execute: async (ctx, { slug }) => {
       const e = await svc.getEventBySlug(slug);

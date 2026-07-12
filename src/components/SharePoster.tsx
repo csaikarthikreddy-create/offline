@@ -2,6 +2,34 @@
 
 import { useRef, useState } from "react";
 import { toPng } from "html-to-image";
+import { POSTER_FONT_URL } from "@/lib/poster-fonts";
+
+/* the ripped SVG can't fetch the web anymore, so the poster fonts have to
+ * travel inside it — pull google's css once and swap every woff2 url for a
+ * data uri. cached across rips. */
+let fontCssPromise: Promise<string> | null = null;
+
+const embeddedFontCss = () =>
+  (fontCssPromise ??= (async () => {
+    let css = await (await fetch(POSTER_FONT_URL)).text();
+    const urls = [...css.matchAll(/url\((https:[^)]+)\)/g)].map((m) => m[1]);
+    await Promise.all(
+      urls.map(async (u) => {
+        const blob = await (await fetch(u)).blob();
+        const dataUrl = await new Promise<string>((res, rej) => {
+          const r = new FileReader();
+          r.onload = () => res(r.result as string);
+          r.onerror = rej;
+          r.readAsDataURL(blob);
+        });
+        css = css.replace(u, dataUrl);
+      }),
+    );
+    return css;
+  })().catch((err) => {
+    fontCssPromise = null; // retry on the next rip
+    throw err;
+  }));
 
 /** The invite IS the poster: rip it as a PNG for stories and group chats,
  *  beam it with the native share sheet, or just copy the link.
@@ -41,8 +69,15 @@ export default function SharePoster({
 
   const makePng = async () => {
     const node = posterRef.current!;
-    // 2x for crisp stories; cacheBust so fonts/images re-fetch cleanly
-    return toPng(node, { pixelRatio: 2, cacheBust: true });
+    // fonts ride along as data uris; without them the rip falls back to system type
+    let fontEmbedCSS: string | undefined;
+    try {
+      fontEmbedCSS = await embeddedFontCss();
+    } catch {
+      /* offline or blocked — rip anyway with fallback type */
+    }
+    // 2x for crisp stories; cacheBust so images re-fetch cleanly
+    return toPng(node, { pixelRatio: 2, cacheBust: true, fontEmbedCSS });
   };
 
   const rip = async () => {
@@ -102,7 +137,7 @@ export default function SharePoster({
         </button>
         <button
           onClick={copy}
-          className="border-2 border-hairline px-4 py-2 font-mono text-xs tracking-wide text-smoke transition-colors hover:border-ink hover:text-ink"
+          className="border-2 border-ink bg-butter px-4 py-2 font-mono text-xs tracking-wide transition-colors hover:bg-paper"
         >
           {copied ? "copied ✶" : "copy link"}
         </button>

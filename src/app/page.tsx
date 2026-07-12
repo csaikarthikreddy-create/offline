@@ -1,11 +1,9 @@
-import Link from "next/link";
 import { getUser } from "@/lib/session";
-import { discoverEvents, myEvents, splitEventsByDate } from "@/lib/services";
+import { myEvents, splitEventsByDate } from "@/lib/services";
 import AgentChat from "@/components/AgentChat";
 import DiscoverList from "@/components/DiscoverList";
 import Landing from "@/components/Landing";
 import EventSections from "@/components/EventSections";
-import NightsList from "@/components/NightsList";
 import Logo from "@/components/Logo";
 import SectionLabel, { Star } from "@/components/SectionLabel";
 import { agentHistory } from "./actions";
@@ -18,11 +16,7 @@ export default async function Home() {
   // cold visitors get the pitch; members get the agent
   if (!user) return <Landing />;
   const history = user ? await agentHistory() : [];
-  const [mine, upcoming] = await Promise.all([
-    user ? myEvents(user.id) : Promise.resolve([]),
-    discoverEvents(),
-  ]);
-  const preview = upcoming.slice(0, 5);
+  const mine = await myEvents(user.id);
   const { upcoming: myUpcoming, past: myPast } = user
     ? splitEventsByDate(mine)
     : { upcoming: [], past: [] };
@@ -36,7 +30,7 @@ export default async function Home() {
         <p className="mt-3 font-quote text-lg italic text-smoke">
           text one sentence. get a party. phones down at the door.
           <br />
-          <Star /> the night develops in the morning <Star />
+          <Star /> the night develops in 12 hours <Star />
         </p>
       </header>
 
@@ -45,25 +39,6 @@ export default async function Home() {
         initialHistory={history.map((h) => ({ ...h, role: h.role }))}
       />
 
-      <section>
-        <div className="mb-2 flex items-baseline justify-between gap-3">
-          <SectionLabel className="mb-0">what&apos;s happening</SectionLabel>
-          {upcoming.length > 0 && (
-            <Link
-              href="/discover"
-              className="cta-underline font-mono text-[10px] tracking-widest text-smoke"
-            >
-              all nights →
-            </Link>
-          )}
-        </div>
-        <DiscoverList
-          events={preview}
-          viewerId={user?.id}
-          empty="nothing on the calendar yet. text one sentence — be first."
-        />
-      </section>
-
       {user && (myUpcoming.length > 0 || myPast.length > 0) && (
         <section>
           <SectionLabel>your nights</SectionLabel>
@@ -71,10 +46,19 @@ export default async function Home() {
             upcomingLabel="coming up"
             pastLabel="past"
             upcoming={
-              <NightsList events={myUpcoming} userId={user.id} />
+              <DiscoverList
+                events={myUpcoming}
+                viewerId={user.id}
+                empty="nothing coming up. text one sentence. that's all it takes."
+              />
             }
             past={
-              <NightsList events={myPast} userId={user.id} past />
+              <DiscoverList
+                events={myPast}
+                viewerId={user.id}
+                past
+                empty="no past nights yet."
+              />
             }
           />
         </section>

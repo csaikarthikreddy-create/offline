@@ -62,24 +62,24 @@ export default function ProfileSettings({
         aria-label="settings"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-        className={`flex h-9 w-9 items-center justify-center border-2 border-ink transition-colors ${
+        className={`flex h-9 w-9 shrink-0 items-center justify-center border-2 border-ink p-0 transition-colors ${
           open ? "bg-ink text-paper" : "bg-paper text-ink hover:border-flash"
         }`}
       >
-        {/* gear cog */}
         <svg
-          width="16"
-          height="16"
+          width="18"
+          height="18"
           viewBox="0 0 24 24"
           fill="currentColor"
           aria-hidden
+          className="block shrink-0"
         >
           <path d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7.2 7.2 0 0 0-1.62-.94l-.36-2.54A.48.48 0 0 0 14 2h-4a.48.48 0 0 0-.48.41l-.36 2.54c-.59.24-1.13.55-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.65 8.87a.49.49 0 0 0 .12.61l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94L2.77 14.5a.49.49 0 0 0-.12.61l1.92 3.32c.13.22.4.3.59.22l2.39-.96c.49.39 1.03.71 1.62.94l.36 2.54c.05.24.25.41.48.41h4c.24 0 .44-.17.48-.41l.36-2.54c.59-.24 1.13-.55 1.62-.94l2.39.96c.22.08.46 0 .59-.22l1.92-3.32a.49.49 0 0 0-.12-.61l-2.03-1.58ZM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2Z" />
         </svg>
       </button>
 
       {open && (
-        <div className="absolute right-0 top-11 z-30 w-80 border-2 border-ink bg-paper p-4 shadow-[5px_5px_0_var(--color-flash)]">
+        <div className="absolute right-0 top-11 z-30 w-80 border-2 border-ink bg-paper p-4 shadow-[5px_5px_0_var(--color-butter)]">
           <p className="mb-3 font-mono text-[10px] tracking-[0.25em] text-smoke">
             <span className="text-ink">✶</span> settings
           </p>
@@ -137,7 +137,7 @@ export default function ProfileSettings({
           )}
 
           <div className="mt-4 border-t border-hairline pt-3">
-            <SignOutButton className="w-full border-2 border-hairline px-3 py-2 font-mono text-xs tracking-wide text-smoke transition-colors hover:border-ink hover:text-ink" />
+            <SignOutButton className="w-full border-2 border-ink/40 px-3 py-2 font-mono text-xs tracking-wide text-smoke transition-colors hover:border-ink hover:text-ink" />
           </div>
         </div>
       )}

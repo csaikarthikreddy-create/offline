@@ -1,14 +1,27 @@
 import { db } from "./db";
 import { emit } from "./events";
-import { verifyDoorToken, KNOCK_TTL_MS } from "./door";
+import { verifyDoorToken } from "./door";
 import { pickFinePrint, pickPack, STYLE_PACKS } from "./stylepacks";
 import { needsRemint, uniqueFromHint, stemFromLegacy } from "./usernames";
 import {
   extractDesignSpec,
   parseDesignSpec,
+  readableInk,
+  rollLook,
+  FLAIR_IDS,
   PALETTES,
+  PAPER_TINTS,
+  type DesignSpec,
+  type FlairId,
   type PaletteId,
+  type PaperTintId,
 } from "./design-spec";
+import {
+  TEXT_EFFECT_IDS,
+  TITLE_FONTS,
+  type TextEffectId,
+  type TitleFontId,
+} from "./poster-fonts";
 
 /** Domain services — the single implementation of every feature.
  *  The human UI (server actions) and the agent (tool registry) are two
@@ -34,6 +47,19 @@ const rand = (n: number) => Math.random().toString(36).slice(2, 2 + n);
 
 export const TAPS_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
 
+/** Stable taps-close copy — format once on the server to avoid hydration drift. */
+export function formatTapsClose(d: Date) {
+  const weekday = d.toLocaleDateString("en-US", { weekday: "long" });
+  const time = d
+    .toLocaleTimeString("en-US", {
+      hour: "numeric",
+      minute: d.getMinutes() ? "2-digit" : undefined,
+      hour12: true,
+    })
+    .toLowerCase();
+  return `${weekday.toLowerCase()} ${time}`.replace(/,/g, "");
+}
+
 // ---------- events ----------
 
 export interface CreateEventInput {
@@ -49,8 +75,32 @@ export interface CreateEventInput {
   sourceText?: string;
 }
 
+/** Titles are vibes; the logistics box owns when + where. Strip times and
+ *  any address tail the host's sentence dragged in ("taco night 7pm at
+ *  5127 forbes ave" → "taco night"). Never empties the title. */
+export function tidyTitle(raw: string, address?: string): string {
+  let t = ` ${raw.trim().toLowerCase()} `;
+  // clock times + bare day words
+  t = t.replace(/\b\d{1,2}(:\d{2})?\s*(am|pm)\b/gi, " ");
+  t = t.replace(/\b(tonight|tomorrow|this (fri|sat|sun)(day|urday)?)\b/gi, " ");
+  // "at/on/@ <rest>" tails that overlap the address
+  const addrWords = new Set(
+    (address ?? "").toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2),
+  );
+  const m = t.match(/\s(at|on|@)\s(.+)$/);
+  if (m) {
+    const tailWords = m[2].split(/[^a-z0-9]+/).filter((w) => w.length > 2);
+    const overlap = tailWords.filter((w) => addrWords.has(w)).length;
+    if (tailWords.length > 0 && overlap / tailWords.length >= 0.5) {
+      t = t.slice(0, m.index);
+    }
+  }
+  const clean = t.replace(/\s{2,}/g, " ").replace(/[\s,·-]+$/g, "").trim();
+  return clean || raw.trim().toLowerCase();
+}
+
 export async function createEvent(hostId: string, input: CreateEventInput) {
-  const title = input.title.trim().toLowerCase();
+  const title = tidyTitle(input.title, input.address);
   if (!title) throw new Error("an event needs a name");
   if (!input.address.trim()) throw new Error("an event needs an address");
   if (!(input.startsAt instanceof Date) || isNaN(+input.startsAt))
@@ -111,28 +161,59 @@ export async function getEventBySlug(slug: string) {
   });
 }
 
-/** Host picks one of the 10 palette variants for their invite. */
-export async function setEventPalette(
-  hostId: string,
-  slug: string,
-  paletteId: string,
-) {
+export interface RestylePatch {
+  paletteId?: string;
+  paperTint?: string;
+  titleFont?: string;
+  textEffect?: string;
+  flair?: string;
+  /** free ink hexes — validated through the readability gate */
+  accent?: string;
+  accentB?: string;
+}
+
+/** Host restyles any knob of their invite — palette, paper, type, effect, flair. */
+export async function restyleEvent(hostId: string, slug: string, patch: RestylePatch) {
   const event = await db.event.findUnique({ where: { slug } });
   if (!event) throw new Error("no such event");
   if (event.hostId !== hostId) throw new Error("only the host restyles the invite");
-  if (!(paletteId in PALETTES)) throw new Error("unknown palette");
+  if (patch.paletteId !== undefined && !(patch.paletteId in PALETTES))
+    throw new Error("unknown palette");
+  if (patch.paperTint !== undefined && !(patch.paperTint in PAPER_TINTS))
+    throw new Error("unknown paper tint");
+  if (patch.titleFont !== undefined && !(patch.titleFont in TITLE_FONTS))
+    throw new Error("unknown title font");
+  if (
+    patch.textEffect !== undefined &&
+    !TEXT_EFFECT_IDS.includes(patch.textEffect as TextEffectId)
+  )
+    throw new Error("unknown text effect");
+  if (patch.flair !== undefined && !FLAIR_IDS.includes(patch.flair as FlairId))
+    throw new Error("unknown flair");
+  if (patch.accent !== undefined && !readableInk(patch.accent))
+    throw new Error("that ink won't read on paper");
+  if (patch.accentB !== undefined && !readableInk(patch.accentB))
+    throw new Error("that ink won't read on paper");
 
-  const spec = parseDesignSpec(event.designSpec) ?? {
+  const spec: DesignSpec = parseDesignSpec(event.designSpec) ?? {
     eventType: "party",
     mood: "warm",
-    formality: "casual" as const,
+    formality: "casual",
     colorDirection: "",
-    paletteId: "riso" as PaletteId,
-    layout: "auto" as const,
+    paletteId: "riso",
+    layout: "auto",
     vibeWords: [],
   };
-  spec.paletteId = paletteId as PaletteId;
-  spec.colorDirection = PALETTES[spec.paletteId].label;
+  if (patch.paletteId !== undefined) {
+    spec.paletteId = patch.paletteId as PaletteId;
+    spec.colorDirection = PALETTES[spec.paletteId].label;
+  }
+  if (patch.paperTint !== undefined) spec.paperTint = patch.paperTint as PaperTintId;
+  if (patch.titleFont !== undefined) spec.titleFont = patch.titleFont as TitleFontId;
+  if (patch.textEffect !== undefined) spec.textEffect = patch.textEffect as TextEffectId;
+  if (patch.flair !== undefined) spec.flair = patch.flair as FlairId;
+  if (patch.accent !== undefined) spec.accent = patch.accent.toUpperCase();
+  if (patch.accentB !== undefined) spec.accentB = patch.accentB.toUpperCase();
 
   const updated = await db.event.update({
     where: { id: event.id },
@@ -144,9 +225,20 @@ export async function setEventPalette(
     objectType: "event",
     objectId: event.id,
     eventId: event.id,
-    meta: { paletteId },
+    meta: { ...patch },
   });
   return updated;
+}
+
+/** Host picks one of the palette variants for their invite. */
+export async function setEventPalette(hostId: string, slug: string, paletteId: string) {
+  return restyleEvent(hostId, slug, { paletteId });
+}
+
+/** One tap, whole new look: two fresh inks + sheet + type + effect + flair,
+ *  all rolled at once. The host never picks colors — they just re-roll. */
+export async function shuffleEventLook(hostId: string, slug: string) {
+  return restyleEvent(hostId, slug, rollLook());
 }
 
 export async function updateEvent(
@@ -185,7 +277,12 @@ export async function myEvents(userId: string) {
   return db.event.findMany({
     where: { OR: [{ hostId: userId }, { rsvps: { some: { userId } } }] },
     orderBy: { startsAt: "desc" },
-    include: { rsvps: true },
+    include: {
+      host: { select: { id: true, name: true } },
+      rsvps: {
+        select: { userId: true, status: true, checkedInAt: true },
+      },
+    },
   });
 }
 
@@ -197,7 +294,9 @@ export async function discoverEvents() {
     orderBy: { startsAt: "asc" },
     include: {
       host: { select: { id: true, name: true } },
-      rsvps: { where: { status: "in" }, select: { userId: true } },
+      rsvps: {
+        select: { userId: true, status: true, checkedInAt: true },
+      },
     },
   });
 }
@@ -210,7 +309,9 @@ export async function pastEvents(limit = 40) {
     take: limit,
     include: {
       host: { select: { id: true, name: true } },
-      rsvps: { where: { status: "in" }, select: { userId: true } },
+      rsvps: {
+        select: { userId: true, status: true, checkedInAt: true },
+      },
     },
   });
 }
@@ -330,20 +431,14 @@ export async function sendDayOfReminder(eventSlug: string) {
     objectType: "event",
     objectId: event.id,
     eventId: event.id,
+    meta: { slug: event.slug, title: event.title },
   });
 }
 
-// ---------- door: knock → host stamp → one shot ----------
+// ---------- door: QR or code → check in → one shot ----------
 
-/** Knocks older than this drop off the host queue. Re-knock at the door. */
-export { KNOCK_TTL_MS } from "./door";
-
-const knockFresh = (knockedAt: Date | null | undefined) =>
-  !!knockedAt && Date.now() - +knockedAt < KNOCK_TTL_MS;
-
-/** Guest proves they know the live door (QR or code). Does NOT check in —
- *  host must stamp them on the door screen. */
-export async function knockAtDoor(
+/** Guest proves they know the live door (QR or code). Checks them in immediately. */
+export async function checkInAtDoor(
   eventSlug: string,
   userId: string,
   proof: { token?: string; code?: string },
@@ -375,88 +470,40 @@ export async function knockAtDoor(
       },
     });
   }
-  if (r.checkedInAt) return r; // already stamped
-
-  return db.rsvp.update({
-    where: { id: r.id },
-    data: {
-      knockedAt: new Date(),
-      checkinVia: tokenOk ? "qr" : "code",
-    },
-  });
-}
-
-/** Host stamps a knocking guest — that is presence. Unlocks the one shot. */
-export async function stampGuest(
-  eventSlug: string,
-  hostId: string,
-  guestUserId: string,
-) {
-  const event = await db.event.findUnique({ where: { slug: eventSlug } });
-  if (!event) throw new Error("no such event");
-  if (event.hostId !== hostId) throw new Error("host only");
-  if (guestUserId === hostId)
-    throw new Error("you're the host. you are the door");
-
-  const r = await db.rsvp.findUnique({
-    where: { eventId_userId: { eventId: event.id, userId: guestUserId } },
-  });
-  if (!r) throw new Error("they haven't knocked");
   if (r.checkedInAt) return r;
-  if (!knockFresh(r.knockedAt))
-    throw new Error("knock went cold. have them scan again");
 
-  const user = await db.user.findUniqueOrThrow({ where: { id: guestUserId } });
+  const via = tokenOk ? "qr" : "code";
+  const user = await db.user.findUniqueOrThrow({ where: { id: userId } });
   const updated = await db.rsvp.update({
     where: { id: r.id },
-    data: { checkedInAt: new Date() },
+    data: { checkedInAt: new Date(), checkinVia: via },
   });
   await emit({
-    actorId: guestUserId,
+    actorId: userId,
     verb: "guest.checked_in",
     objectType: "rsvp",
     objectId: r.id,
     eventId: event.id,
-    meta: { name: user.name, via: r.checkinVia, stampedBy: hostId },
+    meta: { name: user.name, via },
   });
   return updated;
 }
 
-/** Pending knocks for the host door screen. */
-export async function listDoorQueue(eventSlug: string, hostId: string) {
-  const event = await db.event.findUnique({ where: { slug: eventSlug } });
-  if (!event) throw new Error("no such event");
-  if (event.hostId !== hostId) throw new Error("host only");
-
-  const since = new Date(Date.now() - KNOCK_TTL_MS);
-  const rows = await db.rsvp.findMany({
-    where: {
-      eventId: event.id,
-      userId: { not: hostId },
-      checkedInAt: null,
-      knockedAt: { gte: since },
-    },
-    include: { user: true },
-    orderBy: { knockedAt: "asc" },
-  });
-
-  return rows.map((r) => ({
-    userId: r.userId,
-    name: r.user.name,
-    guestNumber: r.guestNumber,
-    hasAvatar: !!r.user.avatarRsvpId,
-    knockedAt: r.knockedAt!,
-    via: r.checkinVia,
-  }));
+/** @deprecated use checkInAtDoor */
+export async function knockAtDoor(
+  eventSlug: string,
+  userId: string,
+  proof: { token?: string; code?: string },
+) {
+  return checkInAtDoor(eventSlug, userId, proof);
 }
 
-/** @deprecated use knockAtDoor + stampGuest — kept only if anything still imports */
 export async function checkIn(
   eventSlug: string,
   userId: string,
   proof: { token?: string; code?: string },
 ) {
-  return knockAtDoor(eventSlug, userId, proof);
+  return checkInAtDoor(eventSlug, userId, proof);
 }
 
 export async function saveShot(
@@ -491,12 +538,6 @@ export async function saveShot(
     },
   });
 
-  // latest shot becomes the face by default (selfie preferred, composite ok)
-  await db.user.update({
-    where: { id: userId },
-    data: { avatarRsvpId: r.id },
-  });
-
   await emit({
     actorId: userId,
     verb: "shot.taken",
@@ -509,28 +550,43 @@ export async function saveShot(
 
 // ---------- the reveal ----------
 
-const morningAfter = (startsAt: Date) => {
-  const m = new Date(startsAt);
-  m.setDate(m.getDate() + 1);
-  m.setHours(8, 0, 0, 0);
-  return m;
-};
+const DEVELOP_AFTER_MS = 12 * 60 * 60 * 1000;
+
+/** Shots develop 12 hours after the event starts — same for every night. */
+export const developAt = (startsAt: Date) =>
+  new Date(+startsAt + DEVELOP_AFTER_MS);
 
 export async function publishReveal(eventSlug: string, force = false) {
   const event = await db.event.findUnique({ where: { slug: eventSlug } });
   if (!event) throw new Error("no such event");
   if (event.revealedAt) return event;
-  if (!force && Date.now() < +morningAfter(event.startsAt))
-    throw new Error("the shots are still developing. reveal opens the morning after");
+  if (!force && Date.now() < +developAt(event.startsAt))
+    throw new Error(
+      "the shots are still developing. reveal opens 12 hours after the night starts",
+    );
   const updated = await db.event.update({
     where: { id: event.id },
     data: { revealedAt: new Date() },
   });
+
+  // faces develop with the album — not when the shutter fires
+  const shots = await db.rsvp.findMany({
+    where: { eventId: event.id, shotData: { not: null } },
+    select: { id: true, userId: true },
+  });
+  for (const r of shots) {
+    await db.user.update({
+      where: { id: r.userId },
+      data: { avatarRsvpId: r.id },
+    });
+  }
+
   await emit({
     verb: "reveal.published",
     objectType: "event",
     objectId: event.id,
     eventId: event.id,
+    meta: { slug: event.slug },
   });
   return updated;
 }
@@ -555,12 +611,73 @@ export async function tick(now = new Date()) {
   });
   let revealed = 0;
   for (const e of unrevealed) {
-    if (now >= morningAfter(e.startsAt)) {
+    if (now >= developAt(e.startsAt)) {
       await publishReveal(e.slug);
       revealed++;
     }
   }
-  return { reminders: dueReminders.length, reveals: revealed };
+
+  // taps close 3 days after the reveal — nudge with ~1 day left
+  const tapsClosing = await db.event.findMany({
+    where: {
+      tapsNudgedAt: null,
+      revealedAt: {
+        not: null,
+        lt: new Date(+now - (TAPS_WINDOW_MS - 24 * 3600 * 1000)),
+        gt: new Date(+now - TAPS_WINDOW_MS),
+      },
+    },
+  });
+  for (const e of tapsClosing) {
+    await db.event.update({
+      where: { id: e.id },
+      data: { tapsNudgedAt: now },
+    });
+    await emit({
+      verb: "taps.closing",
+      objectType: "event",
+      objectId: e.id,
+      eventId: e.id,
+      meta: { slug: e.slug },
+    });
+  }
+
+  // a week later, the agent asks the host to run it back
+  const rematchDue = await db.event.findMany({
+    where: {
+      rematchNudgedAt: null,
+      startsAt: { lt: new Date(+now - 7 * 24 * 3600 * 1000) },
+    },
+    include: { host: true, rsvps: true },
+  });
+  for (const e of rematchDue) {
+    await db.event.update({
+      where: { id: e.id },
+      data: { rematchNudgedAt: now },
+    });
+    const through = e.rsvps.filter((r) => r.checkedInAt).length;
+    const body = `that was ${through} through the door at "${e.title}". same time next month? one sentence and i'll print a fresh poster.`;
+    // the nudge lands in the host's agent thread — replying re-creates the night
+    await db.agentChat.create({
+      data: { userId: e.hostId, role: "agent", body },
+    });
+    await sendHostWhatsApp(e.hostId, body);
+  }
+
+  return {
+    reminders: dueReminders.length,
+    reveals: revealed,
+    tapsNudges: tapsClosing.length,
+    rematchNudges: rematchDue.length,
+  };
+}
+
+/** Outbound to one host — no creds, no-op. */
+async function sendHostWhatsApp(hostId: string, body: string) {
+  const host = await db.user.findUnique({ where: { id: hostId } });
+  if (!host) return;
+  const { sendWhatsApp } = await import("./whatsapp");
+  await sendWhatsApp(host.phone, body).catch(() => {});
 }
 
 // ---------- taps + double-consent connect ----------
@@ -809,9 +926,9 @@ export async function myShots(userId: string) {
 export async function canViewShot(viewerId: string | null, rsvpId: string) {
   const r = await db.rsvp.findUnique({
     where: { id: rsvpId },
-    include: { event: { select: { hostId: true } } },
+    include: { event: { select: { hostId: true, revealedAt: true } } },
   });
-  if (!r?.shotData) return false;
+  if (!r?.shotData || !r.event.revealedAt) return false;
   if (!viewerId) return false;
   if (viewerId === r.userId) return true;
   if (viewerId === r.event.hostId) return true;
@@ -831,7 +948,11 @@ export async function visibleShots(
   viewerId: string | null,
 ) {
   const rows = await db.rsvp.findMany({
-    where: { userId: profileUserId, shotData: { not: null } },
+    where: {
+      userId: profileUserId,
+      shotData: { not: null },
+      event: { revealedAt: { not: null } },
+    },
     include: { event: true },
     orderBy: { shotAt: "desc" },
   });
@@ -859,7 +980,7 @@ export async function userFace(userId: string) {
     where: { id: user.avatarRsvpId },
     include: { event: true },
   });
-  if (!r || r.userId !== userId) return null;
+  if (!r || r.userId !== userId || !r.event.revealedAt) return null;
   const image = r.selfieData ?? r.shotData;
   if (!image) return null;
   return {
@@ -877,10 +998,14 @@ export async function ensureAvatar(userId: string) {
   if (!user) return null;
 
   if (user.avatarRsvpId) {
-    const current = await db.rsvp.findUnique({ where: { id: user.avatarRsvpId } });
+    const current = await db.rsvp.findUnique({
+      where: { id: user.avatarRsvpId },
+      include: { event: { select: { revealedAt: true } } },
+    });
     if (
       current &&
       current.userId === userId &&
+      current.event.revealedAt &&
       (current.selfieData || current.shotData)
     ) {
       return current;
@@ -888,7 +1013,11 @@ export async function ensureAvatar(userId: string) {
   }
 
   const latest = await db.rsvp.findFirst({
-    where: { userId, shotData: { not: null } },
+    where: {
+      userId,
+      shotData: { not: null },
+      event: { revealedAt: { not: null } },
+    },
     orderBy: { shotAt: "desc" },
   });
   if (!latest) return null;
@@ -903,8 +1032,16 @@ export async function ensureAvatar(userId: string) {
 /** Wear a specific one shot as your face. */
 export async function setAvatar(userId: string, rsvpId: string | null) {
   if (rsvpId) {
-    const r = await db.rsvp.findUnique({ where: { id: rsvpId } });
-    if (!r || r.userId !== userId || !(r.selfieData || r.shotData))
+    const r = await db.rsvp.findUnique({
+      where: { id: rsvpId },
+      include: { event: { select: { revealedAt: true } } },
+    });
+    if (
+      !r ||
+      r.userId !== userId ||
+      !r.event.revealedAt ||
+      !(r.selfieData || r.shotData)
+    )
       throw new Error("that shot isn't yours to wear");
   }
   return db.user.update({
@@ -919,6 +1056,150 @@ export async function remintUsernameIfNeeded(userId: string) {
   if (!user || !needsRemint(user.name)) return user;
   const name = await uniqueFromHint(stemFromLegacy(user.name), userId);
   return db.user.update({ where: { id: userId }, data: { name } });
+}
+
+/** Everyone in someone's cast — names only, for public profiles. */
+export async function publicCast(userId: string) {
+  const rows = await db.connection.findMany({
+    where: {
+      connectedAt: { not: null },
+      OR: [{ aId: userId }, { bId: userId }],
+    },
+    include: { event: true },
+    orderBy: { connectedAt: "desc" },
+  });
+  const otherIds = rows.map((c) => (c.aId === userId ? c.bId : c.aId));
+  const others = await db.user.findMany({ where: { id: { in: otherIds } } });
+  const byId = new Map(others.map((u) => [u.id, u]));
+  return rows.map((c) => {
+    const other = byId.get(c.aId === userId ? c.bId : c.aId);
+    return {
+      name: other?.name ?? "someone",
+      kind: c.kind,
+      eventTitle: c.event.title,
+      connectedAt: c.connectedAt!,
+    };
+  });
+}
+
+export type PublicNight = {
+  slug: string;
+  title: string;
+  startsAt: Date;
+  guestNumber: number | null;
+  status: string;
+  checkedIn: boolean;
+  hosting: boolean;
+  revealed: boolean;
+  shared: boolean;
+};
+
+/** A guest-visible profile — nights, cast, stats. Viewer must be signed in. */
+export async function publicProfile(username: string, viewerId: string) {
+  const user = await db.user.findUnique({ where: { name: username } });
+  if (!user) return null;
+  if (user.id === viewerId) return { self: true as const };
+
+  const [guestRsvps, hostedEvents, connections, shots, face, viewerRsvps, link] =
+    await Promise.all([
+      db.rsvp.findMany({
+        where: { userId: user.id, status: { not: "not_perceived" } },
+        include: {
+          event: {
+            select: {
+              id: true,
+              slug: true,
+              title: true,
+              startsAt: true,
+              revealedAt: true,
+              hostId: true,
+            },
+          },
+        },
+        orderBy: { event: { startsAt: "desc" } },
+      }),
+      db.event.findMany({
+        where: { hostId: user.id },
+        orderBy: { startsAt: "desc" },
+      }),
+      publicCast(user.id),
+      visibleShots(user.id, viewerId),
+      userFace(user.id),
+      db.rsvp.findMany({
+        where: { userId: viewerId, status: { not: "not_perceived" } },
+        select: { eventId: true },
+      }),
+      db.connection.findFirst({
+        where: {
+          connectedAt: { not: null },
+          OR: [
+            { aId: user.id, bId: viewerId },
+            { aId: viewerId, bId: user.id },
+          ],
+        },
+      }),
+    ]);
+
+  const viewerEventIds = new Set(viewerRsvps.map((r) => r.eventId));
+  const nights = new Map<string, PublicNight>();
+
+  for (const e of hostedEvents) {
+    nights.set(e.id, {
+      slug: e.slug,
+      title: e.title,
+      startsAt: e.startsAt,
+      guestNumber: null,
+      status: "hosting",
+      checkedIn: false,
+      hosting: true,
+      revealed: !!e.revealedAt,
+      shared: viewerEventIds.has(e.id),
+    });
+  }
+
+  for (const r of guestRsvps) {
+    if (r.event.hostId === user.id) continue;
+    nights.set(r.event.id, {
+      slug: r.event.slug,
+      title: r.event.title,
+      startsAt: r.event.startsAt,
+      guestNumber: r.guestNumber,
+      status: r.status,
+      checkedIn: !!r.checkedInAt,
+      hosting: false,
+      revealed: !!r.event.revealedAt,
+      shared: viewerEventIds.has(r.event.id),
+    });
+  }
+
+  const nightList = [...nights.values()].sort(
+    (a, b) => +b.startsAt - +a.startsAt,
+  );
+
+  return {
+    self: false as const,
+    user: {
+      id: user.id,
+      name: user.name,
+      createdAt: user.createdAt,
+      showPhone: user.showPhone,
+      phone: user.phone,
+      linkedin: user.linkedin,
+      networkOpen: user.networkOpen,
+    },
+    nights: nightList,
+    connections,
+    shotCount: shots.length,
+    face,
+    isConnected: !!link,
+    connectionKind: link?.kind ?? null,
+    stats: {
+      nights: nightList.length,
+      hosted: hostedEvents.length,
+      shots: shots.length,
+      people: connections.length,
+    },
+  };
 }
 
 /** Everyone this user double-yes connected with, newest first. */

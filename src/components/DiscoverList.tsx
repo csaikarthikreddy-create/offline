@@ -15,7 +15,7 @@ const fmtTime = (d: Date) =>
     .toLowerCase()
     .replace(" ", "");
 
-type DiscoverEvent = {
+export type EventCardData = {
   id: string;
   slug: string;
   title: string;
@@ -24,20 +24,21 @@ type DiscoverEvent = {
   vibe: string;
   revealedAt: Date | null;
   host: { id: string; name: string };
-  rsvps: { userId: string }[];
+  rsvps: { userId: string; status: string; checkedInAt: Date | null }[];
 };
 
-function guestCount(e: DiscoverEvent, hostId: string) {
-  return e.rsvps.filter((r) => r.userId !== hostId).length;
+function guestCount(e: EventCardData, hostId: string) {
+  return e.rsvps.filter((r) => r.userId !== hostId && r.status === "in").length;
 }
 
+/** Shared event row — discover, home, your nights. */
 export default function DiscoverList({
   events,
   viewerId,
   empty,
   past = false,
 }: {
-  events: DiscoverEvent[];
+  events: EventCardData[];
   viewerId?: string | null;
   empty?: string;
   past?: boolean;
@@ -56,15 +57,18 @@ export default function DiscoverList({
         const inCount = guestCount(e, e.host.id);
         const spotsLeft = Math.max(0, e.capacity - inCount);
         const hosting = viewerId === e.host.id;
-        const going = viewerId
-          ? e.rsvps.some((r) => r.userId === viewerId)
-          : false;
+        const mine = viewerId
+          ? e.rsvps.find((r) => r.userId === viewerId)
+          : undefined;
+        const inside = !!mine?.checkedInAt;
+        const going = mine?.status === "in";
+        const maybe = mine?.status === "manifesting";
 
         return (
           <li key={e.id}>
             <Link
               href={`/e/${e.slug}`}
-              className={`flex flex-col gap-1 border-2 border-ink bg-paper px-4 py-3 text-ink transition-colors hover:border-flash ${
+              className={`stamp group flex flex-col gap-0.5 px-3 py-2.5 text-ink transition-transform hover:-translate-y-0.5 active:scale-[0.99] ${
                 past ? "opacity-80" : ""
               }`}
             >
@@ -86,11 +90,15 @@ export default function DiscoverList({
                 </span>
                 <span className="text-ink/30">·</span>
                 <span>@{e.host.name}</span>
-                {hosting && (
-                  <span className="text-flash">hosting</span>
+                {hosting && <span className="text-flash">hosting</span>}
+                {inside && !hosting && (
+                  <span className="text-flash">inside</span>
                 )}
-                {going && !hosting && (
+                {going && !hosting && !inside && (
                   <span className="text-flash">you&apos;re in</span>
+                )}
+                {maybe && !hosting && (
+                  <span className="text-smoke">maybe</span>
                 )}
                 {e.revealedAt && (
                   <span className="text-smoke">✶ developed</span>

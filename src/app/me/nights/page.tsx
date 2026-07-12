@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { getUser } from "@/lib/session";
 import { myEvents, splitEventsByDate } from "@/lib/services";
 import EventSections from "@/components/EventSections";
-import NightsList from "@/components/NightsList";
+import DiscoverList from "@/components/DiscoverList";
 import ProfileBack from "@/components/ProfileBack";
 import SectionLabel from "@/components/SectionLabel";
 
@@ -22,10 +22,19 @@ export default async function NightsPage() {
         upcomingLabel="coming up"
         pastLabel="past"
         upcoming={
-          <NightsList events={upcoming} userId={user.id} />
+          <DiscoverList
+            events={upcoming}
+            viewerId={user.id}
+            empty="nothing coming up. text one sentence. that's all it takes."
+          />
         }
         past={
-          <NightsList events={past} userId={user.id} past />
+          <DiscoverList
+            events={past}
+            viewerId={user.id}
+            past
+            empty="no past nights yet."
+          />
         }
       />
     </main>

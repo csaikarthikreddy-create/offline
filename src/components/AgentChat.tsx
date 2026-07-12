@@ -110,7 +110,9 @@ export default function AgentChat({
             </p>
             <p
               className={`whitespace-pre-wrap text-sm ${
-                t.role === "agent" ? "" : "font-medium"
+                t.role === "agent"
+                  ? "w-fit bg-butter/60 px-2 py-1.5"
+                  : "font-medium"
               }`}
             >
               <Linkify text={t.body} />

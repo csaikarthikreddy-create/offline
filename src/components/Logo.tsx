@@ -1,14 +1,29 @@
 /** The wordmark: display type with a misprint echo, a hot pink
  *  full stop, and a struck-through signal glyph — offline, literally.
  *  On hover the echo snaps into register (the print aligns). */
-export default function Logo({ size = "nav" }: { size?: "nav" | "hero" | "poster" }) {
+export default function Logo({
+  size = "nav",
+}: {
+  size?: "nav" | "ticket" | "hero" | "poster";
+}) {
   const hero = size === "hero";
   const poster = size === "poster";
-  const wordSize = hero ? "3.75rem" : poster ? "1.5rem" : "1.25rem";
-  const iconSize = hero ? 30 : poster ? 16 : 13;
-  const iconOffset = hero ? 6 : poster ? 3 : 2;
+  const ticket = size === "ticket";
+  const wordSize = hero
+    ? "3.75rem"
+    : poster
+      ? "1.5rem"
+      : ticket
+        ? "0.95rem"
+        : "1.25rem";
+  const iconSize = hero ? 30 : poster ? 16 : ticket ? 10 : 13;
+  const iconOffset = hero ? 6 : poster ? 3 : ticket ? 1 : 2;
   return (
-    <span className={`group inline-flex items-baseline ${hero ? "gap-3" : poster ? "gap-1.5" : "gap-2"}`}>
+    <span
+      className={`group inline-flex items-baseline ${
+        hero ? "gap-3" : poster ? "gap-1.5" : ticket ? "gap-1" : "gap-2"
+      }`}
+    >
       <span className="relative inline-block">
         {/* the misprint echo only reads at poster size */}
         {hero && (

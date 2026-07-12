@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getUserId } from "@/lib/session";
-import { KNOCK_TTL_MS } from "@/lib/door";
 
 /** Polling endpoint for the live bits of the event page:
  *  spot counter, lineup, group chat, viewer status.
@@ -53,10 +52,6 @@ export async function GET(
           status: mine.status,
           guestNumber: mine.guestNumber,
           checkedIn: !!mine.checkedInAt,
-          knocking:
-            !mine.checkedInAt &&
-            !!mine.knockedAt &&
-            Date.now() - +mine.knockedAt < KNOCK_TTL_MS,
           tookShot: !!mine.shotData,
         }
       : null,
@@ -67,7 +62,7 @@ export async function GET(
           .map((r) => ({
             name: r.user.name,
             userId: r.userId,
-            hasAvatar: !!r.user.avatarRsvpId,
+            hasAvatar: !!event.revealedAt && !!r.shotData,
             guestNumber: r.guestNumber,
             status: r.status,
             checkedIn: !!r.checkedInAt,

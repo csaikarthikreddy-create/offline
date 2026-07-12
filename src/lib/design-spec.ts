@@ -1,5 +1,11 @@
 import { z } from "zod";
 import { posterMotifs, type ThemeId } from "./poster-art";
+import {
+  TEXT_EFFECT_IDS,
+  TITLE_FONT_IDS,
+  type TextEffectId,
+  type TitleFontId,
+} from "./poster-fonts";
 
 /** Dynamic invite generation, the non-diffusion way:
  *  free text → LLM EXTRACTION (structured json, not pixels) → template system.
@@ -25,7 +31,96 @@ export const PALETTES = {
   noir: { accent: "#0A0A0A", accentB: "#FF2D92", label: "noir" },
   mustard: { accent: "#D97706", accentB: "#4338CA", label: "mustard+indigo" },
   grape: { accent: "#7C3AED", accentB: "#65A30D", label: "grape+lime" },
+  /* fresh drops — posters get to leave the brand palette */
+  butter: { accent: "#E8B90B", accentB: "#FF2D92", label: "butter+flash" },
+  blueRazz: { accent: "#0EA5E9", accentB: "#F43F5E", label: "blue razz" },
+  acid: { accent: "#7CB518", accentB: "#7C3AED", label: "acid grape" },
 } as const;
+
+/** Curated fresh-ink pool — y2k/gen-z territory only. Used by the shuffle
+ *  and as the fallback extractor's paint box; gemini may pick ANY hex, the
+ *  pool just defines the taste it's prompted toward. */
+export const FRESH_INKS = [
+  "#FF2D92", // hot pink
+  "#FF6B35", // tangerine
+  "#E8B90B", // butter
+  "#7CB518", // acid green
+  "#00C2A8", // aqua
+  "#0EA5E9", // sky blue
+  "#2563EB", // cobalt
+  "#7C3AED", // grape
+  "#F43F5E", // cherry
+  "#FF8FAB", // bubblegum
+  "#B57BFF", // lilac pop
+  "#F97316", // orange soda
+] as const;
+
+/** Inks must read on light paper — reject anything too pale. */
+export function readableInk(hex: string | undefined): string | null {
+  if (!hex || !/^#[0-9a-fA-F]{6}$/.test(hex)) return null;
+  const n = parseInt(hex.slice(1), 16);
+  const r = (n >> 16) & 255;
+  const g = (n >> 8) & 255;
+  const b = n & 255;
+  const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  return lum > 0.78 ? null : hex.toUpperCase();
+}
+
+/** One roll of the dice: a full fresh look. Pure — runs on either side,
+ *  so the client can preview a roll before committing it. */
+export interface LookRoll {
+  accent: string;
+  accentB: string;
+  paperTint: PaperTintId;
+  titleFont: TitleFontId;
+  textEffect: TextEffectId;
+  flair: FlairId;
+}
+
+export function rollLook(): LookRoll {
+  const pick = <T,>(arr: readonly T[]): T =>
+    arr[Math.floor(Math.random() * arr.length)];
+  const i = Math.floor(Math.random() * FRESH_INKS.length);
+  // second ink: a different slot, at least a third of the wheel away
+  const j =
+    (i + 4 + Math.floor(Math.random() * (FRESH_INKS.length - 8))) %
+    FRESH_INKS.length;
+  return {
+    accent: FRESH_INKS[i],
+    accentB: FRESH_INKS[j],
+    paperTint: pick(PAPER_TINT_IDS),
+    titleFont: pick(TITLE_FONT_IDS),
+    textEffect: pick(TEXT_EFFECT_IDS),
+    flair: pick(["rays", "checker", "halftone", "scallop", "grid", "none"] as const),
+  };
+}
+
+/** Poster paper tints — the sheet itself gets a color now, not just the inks. */
+export const PAPER_TINTS = {
+  paper: { hex: "#FAFAFA", label: "plain" },
+  butter: { hex: "#FBF0C0", label: "butter" },
+  blush: { hex: "#FFE9F2", label: "blush" },
+  mint: { hex: "#E7F7EC", label: "mint" },
+  lilac: { hex: "#F0EAFF", label: "lilac" },
+  sky: { hex: "#E8F3FF", label: "sky" },
+  peach: { hex: "#FFE8D6", label: "peach" },
+  pistachio: { hex: "#EAF7DC", label: "pistachio" },
+} as const;
+
+export type PaperTintId = keyof typeof PAPER_TINTS;
+export const PAPER_TINT_IDS = Object.keys(PAPER_TINTS) as PaperTintId[];
+
+/** Big background flourish behind everything — the "extra" layer. */
+export const FLAIR_IDS = [
+  "auto",
+  "rays",
+  "checker",
+  "halftone",
+  "scallop",
+  "grid",
+  "none",
+] as const;
+export type FlairId = (typeof FLAIR_IDS)[number];
 
 export type PaletteId = keyof typeof PALETTES;
 export const PALETTE_IDS = Object.keys(PALETTES) as PaletteId[];
@@ -38,12 +133,34 @@ export const DesignSpecSchema = z.object({
   paletteId: z.enum(PALETTE_IDS as [PaletteId, ...PaletteId[]]),
   layout: z.enum(["auto", "centered", "spread"]),
   vibeWords: z.array(z.string().max(16)).max(3),
+  /* optional so specs saved before these existed still parse */
+  titleFont: z
+    .enum(TITLE_FONT_IDS as [TitleFontId, ...TitleFontId[]])
+    .optional(),
+  textEffect: z
+    .enum(TEXT_EFFECT_IDS as [TextEffectId, ...TextEffectId[]])
+    .optional(),
+  paperTint: z
+    .enum(PAPER_TINT_IDS as [PaperTintId, ...PaperTintId[]])
+    .optional(),
+  flair: z.enum(FLAIR_IDS).optional(),
+  /* free inks — any fresh hex the vibe calls for; paletteId is the fallback */
+  accent: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+  accentB: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
 });
 
 export type DesignSpec = z.infer<typeof DesignSpecSchema>;
 
-export const paletteFor = (spec: DesignSpec | null | undefined) =>
-  spec ? PALETTES[spec.paletteId] ?? null : null;
+/** The two inks a poster paints with: free hexes when the spec has them
+ *  (and they pass the readability gate), else the named palette pair. */
+export const paletteFor = (spec: DesignSpec | null | undefined) => {
+  if (!spec) return null;
+  const named = PALETTES[spec.paletteId] ?? PALETTES.riso;
+  return {
+    accent: readableInk(spec.accent) ?? named.accent,
+    accentB: readableInk(spec.accentB) ?? named.accentB,
+  };
+};
 
 export function parseDesignSpec(json: string | null | undefined): DesignSpec | null {
   if (!json) return null;
@@ -62,8 +179,16 @@ const EXTRACTION_PROMPT = (text: string) => `You are the art director for a
 lowercase, ink-on-paper party invite product. Extract design parameters from
 the host's event description. Do not invent details; infer tastefully.
 
-palettes: ${PALETTE_IDS.join(", ")}
+palettes: ${PALETTE_IDS.join(", ")} (the fallback family — pick the closest one)
+accent + accentB: the REAL ink choice — any two hex colors that match the vibe.
+stay fresh: gen-z / y2k territory (hot pink, tangerine, butter yellow, acid green,
+aqua, cobalt, grape, cherry, bubblegum, lilac). saturated and juicy, never muddy,
+corporate, navy, brown, or pale pastel — both must read as ink on light paper.
 layouts: auto (let the template decide), centered (one big motif), spread (motifs at corners)
+title fonts: dela (chunky default), bungeeShade (3d gig flyer), rubikMono (blocky y2k), unbounded (round futurist), shrikhand (juicy retro, desi weddings + disco), titan (bubble cartoon), bungee (block letters), glitch (corrupted y2k)
+text effects: pop (hard offset shadow, zine), glow (neon halo, night), outline (hollow sticker letters, playful), riso3d (stacked misprint layers), marker (highlighter swipe under the words)
+paper tints: ${PAPER_TINT_IDS.join(", ")} (the sheet color — butter/peach for warm, blush/lilac for cute, mint/sky/pistachio for fresh, paper for stark)
+flair: rays (sunburst corner), checker (checkerboard rails), halftone (dot fade), scallop (scalloped border, bakery-cute), grid (notebook grid, diy zine), none (quiet), auto (let the template pick)
 
 host's description:
 """${text.slice(0, 500)}"""
@@ -80,8 +205,14 @@ const RESPONSE_SCHEMA = {
     paletteId: { type: "STRING", enum: PALETTE_IDS },
     layout: { type: "STRING", enum: ["auto", "centered", "spread"] },
     vibeWords: { type: "ARRAY", items: { type: "STRING" }, maxItems: 3 },
+    titleFont: { type: "STRING", enum: TITLE_FONT_IDS },
+    textEffect: { type: "STRING", enum: TEXT_EFFECT_IDS },
+    paperTint: { type: "STRING", enum: PAPER_TINT_IDS },
+    flair: { type: "STRING", enum: FLAIR_IDS },
+    accent: { type: "STRING" },
+    accentB: { type: "STRING" },
   },
-  required: ["eventType", "mood", "formality", "colorDirection", "paletteId", "layout", "vibeWords"],
+  required: ["eventType", "mood", "formality", "colorDirection", "paletteId", "layout", "vibeWords", "titleFont", "textEffect", "paperTint", "flair", "accent", "accentB"],
 } as const;
 
 async function extractWithGemini(text: string): Promise<DesignSpec> {
@@ -111,7 +242,12 @@ async function extractWithGemini(text: string): Promise<DesignSpec> {
   };
   const raw = body.candidates?.[0]?.content?.parts?.[0]?.text;
   if (!raw) throw new Error("gemini returned no text");
-  return DesignSpecSchema.parse(JSON.parse(raw));
+  const obj = JSON.parse(raw) as Record<string, unknown>;
+  // a malformed or unreadable ink shouldn't sink the whole spec — drop it
+  // and let paletteFor fall back to the named palette
+  if (!readableInk(obj.accent as string | undefined)) delete obj.accent;
+  if (!readableInk(obj.accentB as string | undefined)) delete obj.accentB;
+  return DesignSpecSchema.parse(obj);
 }
 
 // ---------- path 2: deterministic keyword fallback ----------

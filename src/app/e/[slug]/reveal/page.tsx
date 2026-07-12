@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { db } from "@/lib/db";
-import { getEventBySlug, revealFor, TAPS_WINDOW_MS } from "@/lib/services";
+import { getEventBySlug, revealFor, TAPS_WINDOW_MS, formatTapsClose } from "@/lib/services";
 import { getUserId } from "@/lib/session";
 import RevealAlbum from "@/components/RevealAlbum";
+import { EchoTitle } from "@/components/SectionLabel";
 
 export const dynamic = "force-dynamic";
 
@@ -22,9 +23,9 @@ export default async function RevealPage({
   if (!event.revealedAt) {
     return (
       <main className="mx-auto flex flex-1 w-full max-w-xl flex-col gap-4 px-5 py-10">
-        <h1 className="text-4xl font-extrabold tracking-tight">still developing</h1>
+        <EchoTitle>still developing</EchoTitle>
         <p className="font-quote italic text-smoke">
-          the shots surface the morning after. sleep on it.
+          the shots surface 12 hours after the night starts. sleep on it.
         </p>
         <Link href={`/e/${slug}`} className="cta-underline w-fit font-mono text-sm">
           back to the page →
@@ -39,11 +40,9 @@ export default async function RevealPage({
   } catch {
     return (
       <main className="mx-auto flex flex-1 w-full max-w-xl flex-col gap-4 px-5 py-10">
-        <h1 className="text-4xl font-extrabold tracking-tight">
-          you had to be there
-        </h1>
+        <EchoTitle>you had to be there</EchoTitle>
         <p className="font-quote italic text-smoke">
-          the album is for people who got stamped at the door. rsvp wasn&apos;t
+          the album is for people who checked in at the door. rsvp wasn&apos;t
           enough.
         </p>
         <Link href={`/e/${slug}`} className="cta-underline w-fit font-mono text-sm">
@@ -66,7 +65,7 @@ export default async function RevealPage({
   return (
     <main className="mx-auto flex flex-1 w-full max-w-xl flex-col gap-6 px-5 py-10">
       <header>
-        <h1 className="text-4xl font-extrabold tracking-tight">the reveal</h1>
+        <EchoTitle>the reveal</EchoTitle>
         <p className="mt-1 font-quote italic text-smoke">
           {event.title} <span className="text-ink">✶</span> as the room remembers
           it.
@@ -94,6 +93,7 @@ export default async function RevealPage({
         initialMatches={data.matches}
         myTapped={myTapped}
         tapsClose={data.tapsClose.toISOString()}
+        tapsCloseLabel={formatTapsClose(data.tapsClose)}
         tapsOpen={tapsOpen}
         networkOpen={!!viewer?.networkOpen && !!viewer.linkedin}
       />

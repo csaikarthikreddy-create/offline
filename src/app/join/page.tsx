@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getUser } from "@/lib/session";
 import JoinRedirect from "./join-redirect";
 import JoinSignOut from "./join-sign-out";
+import { EchoTitle } from "@/components/SectionLabel";
 
 export const dynamic = "force-dynamic";
 
@@ -27,9 +28,7 @@ export default async function JoinPage({
           <p className="font-mono text-[10px] tracking-[0.3em] text-smoke">
             <span className="text-ink">✶</span> already in
           </p>
-          <h1 className="mt-2 text-4xl font-extrabold tracking-tight">
-            @{user.name}
-          </h1>
+          <div className="mt-2"><EchoTitle>@{user.name}</EchoTitle></div>
           <p className="mt-2 font-quote italic text-smoke">
             you&apos;re signed in on this device. not you? sign out and mint
             fresh.
@@ -57,9 +56,7 @@ export default async function JoinPage({
         <p className="font-mono text-[10px] tracking-[0.3em] text-smoke">
           <span className="text-ink">✶</span> who are you
         </p>
-        <h1 className="mt-2 text-4xl font-extrabold tracking-tight">
-          {forceNew ? "mint a new @" : "join offline"}
-        </h1>
+        <div className="mt-2"><EchoTitle>{forceNew ? "mint a new @" : "join offline"}</EchoTitle></div>
         <p className="mt-2 font-quote italic text-smoke">
           back again? just your number. new? pick a short @ once — we keep you
           signed in.

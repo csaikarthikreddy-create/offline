@@ -3,9 +3,8 @@ import QRCode from "qrcode";
 import { db } from "@/lib/db";
 import { getUserId } from "@/lib/session";
 import { currentDoorToken } from "@/lib/door";
-import { listDoorQueue } from "@/lib/services";
 
-/** Host-only: rotating door QR + who is knocking (for the stamp queue). */
+/** Host-only: rotating door QR + fallback code. */
 export async function GET(
   req: Request,
   { params }: { params: Promise<{ slug: string }> },
@@ -26,19 +25,10 @@ export async function GET(
     color: { dark: "#0a0a0a", light: "#fafafa" },
   });
 
-  const queue = await listDoorQueue(slug, viewerId);
-
   return NextResponse.json({
     svg,
     secondsLeft,
     secretCode: event.secretCode,
     checkinUrl,
-    queue: queue.map((q) => ({
-      userId: q.userId,
-      name: q.name,
-      guestNumber: q.guestNumber,
-      hasAvatar: q.hasAvatar,
-      via: q.via,
-    })),
   });
 }

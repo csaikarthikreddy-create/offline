@@ -1,15 +1,23 @@
 import { db } from "./db";
 import type { DomainEvent } from "./events";
+import { sendWhatsApp } from "./whatsapp";
 
 /** Notifications module — isolated on purpose.
  *  Triggers map domain events → notification intents; adapters deliver them.
- *  v1 ships one adapter (inAppChat: the agent speaks in the event group chat).
- *  Push/SMS later = one more adapter here, zero changes anywhere else. */
+ *  Adapters: inAppChat (the agent speaks in the event group chat) and
+ *  whatsapp (outbound blast via the Business API — silently skipped without
+ *  credentials). Push later = one more adapter here, zero changes anywhere. */
+
+type Audience = "checked-in" | "going" | "host";
 
 interface Intent {
   eventId: string;
   body: string;
   kind?: string;
+  /** who gets it OUTSIDE the group chat; omit = in-app only */
+  blast?: Audience;
+  /** appended to the whatsapp text as an absolute link, e.g. "/e/slug/reveal" */
+  path?: string;
 }
 
 type Adapter = (intent: Intent) => Promise<void>;
@@ -20,11 +28,34 @@ const inAppChat: Adapter = async ({ eventId, body, kind }) => {
   });
 };
 
-// future: const sms: Adapter = ...; const push: Adapter = ...
-const adapters: Adapter[] = [inAppChat];
+const appUrl = () => process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
 
-const deliver = async (intent: Intent) => {
-  for (const a of adapters) await a(intent);
+/** Outbound WhatsApp to the intent's audience. No creds → no-op per send. */
+const whatsapp: Adapter = async ({ eventId, body, blast, path }) => {
+  if (!blast) return;
+  const event = await db.event.findUnique({
+    where: { id: eventId },
+    include: { host: true, rsvps: { include: { user: true } } },
+  });
+  if (!event) return;
+
+  const phones =
+    blast === "host"
+      ? [event.host.phone]
+      : event.rsvps
+          .filter((r) =>
+            blast === "checked-in" ? !!r.checkedInAt : r.status === "in",
+          )
+          .map((r) => r.user.phone);
+
+  const text = path ? `${body}\n→ ${appUrl()}${path}` : body;
+  await Promise.allSettled(phones.map((p) => sendWhatsApp(p, text)));
+};
+
+const adapters: Adapter[] = [inAppChat, whatsapp];
+
+const deliver = async (intent: Intent, via: Adapter[] = adapters) => {
+  for (const a of via) await a(intent);
 };
 
 const pad = (n: number) => String(n).padStart(3, "0");
@@ -51,6 +82,31 @@ export async function notify(e: DomainEvent) {
     await deliver({
       eventId: e.eventId,
       body: `the night has developed. taps are open for 3 days → see the reveal.`,
+      blast: "checked-in",
+      path: `/e/${e.meta?.slug ?? ""}/reveal`,
     });
+  }
+
+  if (e.verb === "taps.closing") {
+    await deliver({
+      eventId: e.eventId,
+      body: `taps close tomorrow. last chance to shoot your shot.`,
+      blast: "checked-in",
+      path: `/e/${e.meta?.slug ?? ""}/reveal`,
+    });
+  }
+
+  // the reminder already speaks in the group chat (sendDayOfReminder) —
+  // this rule only carries it outward
+  if (e.verb === "reminder.sent") {
+    await deliver(
+      {
+        eventId: e.eventId,
+        body: `tonight's the night ✶ ${e.meta?.title ?? "see you there"}. still in? tap yes on the page.`,
+        blast: "going",
+        path: `/e/${e.meta?.slug ?? ""}`,
+      },
+      [whatsapp],
+    );
   }
 }

@@ -1,7 +1,16 @@
 import Logo from "@/components/Logo";
-import PosterMotifLayer from "@/components/PosterMotifs";
-import { posterMotifs, shortVenue } from "@/lib/poster-art";
-import { POSTER_FONT_STYLES } from "@/lib/poster-fonts";
+import PosterMotifLayer, { FlairLayer, StickerScatter } from "@/components/PosterMotifs";
+import { PAPER_TINTS, type FlairId, type PaperTintId } from "@/lib/design-spec";
+import { motifPhase, posterMotifs, shortVenue } from "@/lib/poster-art";
+import {
+  POSTER_FONT_STYLES,
+  TEXT_EFFECT_IDS,
+  TITLE_FONTS,
+  TITLE_FONT_IDS,
+  titleEffectStyle,
+  type TextEffectId,
+  type TitleFontId,
+} from "@/lib/poster-fonts";
 import { packFor } from "@/lib/stylepacks";
 
 /** Host-facing invite poster — square flyer, event info only.
@@ -23,6 +32,14 @@ interface PosterProps {
   palette?: { accent: string; accentB: string };
   /** design-spec layout variant; "auto" keeps the template's own choice */
   layoutHint?: "auto" | "centered" | "spread";
+  /** design-spec title face; falls back to a seeded pick */
+  titleFont?: TitleFontId;
+  /** design-spec title treatment; falls back to a seeded pick */
+  textEffect?: TextEffectId;
+  /** design-spec sheet color; defaults to plain paper */
+  paperTint?: PaperTintId;
+  /** design-spec background flourish; "auto"/absent = seeded pick */
+  flair?: FlairId;
 }
 
 const PAPER = "#FAFAFA";
@@ -88,6 +105,22 @@ export default function Poster(p: PosterProps) {
   const locationLine = [venue, venue && city && venue !== city ? city : !venue ? city : null]
     .filter(Boolean)
     .join(" · ");
+  const fontId =
+    p.titleFont ??
+    TITLE_FONT_IDS[Math.floor(motifPhase(p.title, 7) * TITLE_FONT_IDS.length)];
+  const font = TITLE_FONTS[fontId];
+  let effectId =
+    p.textEffect ??
+    TEXT_EFFECT_IDS[Math.floor(motifPhase(p.title, 8) * TEXT_EFFECT_IDS.length)];
+  // engraved/distressed faces turn to mush when hollowed out
+  if ((fontId === "bungeeShade" || fontId === "glitch") && effectId === "outline")
+    effectId = "pop";
+  const sheet = PAPER_TINTS[p.paperTint ?? "paper"].hex;
+  const FLAIR_POOL = ["rays", "checker", "halftone", "scallop", "grid", "none"] as const;
+  const flair =
+    !p.flair || p.flair === "auto"
+      ? FLAIR_POOL[Math.floor(motifPhase(p.title, 9) * FLAIR_POOL.length)]
+      : p.flair;
 
   return (
     <svg
@@ -133,11 +166,15 @@ export default function Poster(p: PosterProps) {
 
       <style>{POSTER_FONT_STYLES}</style>
 
-      {/* always light paper — pack only drives accent inks */}
-      <rect width="720" height="720" fill={PAPER} />
+      {/* light sheet — tint from the spec, pack only drives accent inks */}
+      <rect width="720" height="720" fill={sheet} />
       <rect width="720" height="720" fill="url(#posterBloomA)" />
       <rect width="720" height="720" fill="url(#posterBloomB)" />
       <rect width="720" height="720" fill="url(#posterBloomC)" />
+
+      {flair !== "none" && (
+        <FlairLayer kind={flair} accent={accent} accentB={accentB} ink={INK} />
+      )}
 
       <rect
         x="8"
@@ -187,19 +224,23 @@ export default function Poster(p: PosterProps) {
         </div>
       </foreignObject>
 
+      {/* sticker layer — behind everything but the paper + blooms */}
+      <StickerScatter seed={p.title} accent={accent} accentB={accentB} ink={INK} />
+
       {/* title — dominant, fills upper canvas */}
       <foreignObject x={pad} y="52" width={innerW} height="288">
         <div
           {...XHTML}
-          className="poster-type-title"
+          className="poster-type-title poster-title-live"
           style={{
-            fontSize: titleSize,
-            lineHeight: 0.86,
+            fontSize: Math.round(titleSize * font.sizeFactor),
+            fontFamily: font.family,
+            lineHeight: 0.92,
             letterSpacing: "-0.02em",
             wordBreak: "break-word",
-            color: INK,
             maxHeight: 288,
             overflow: "hidden",
+            ...titleEffectStyle(effectId, INK, accent, accentB),
           }}
         >
           {p.title}
@@ -252,27 +293,6 @@ export default function Poster(p: PosterProps) {
           </text>
         );
       })}
-
-      {/* decorative stars scattered wider */}
-      {[
-        [664, 300, 34],
-        [46, 470, 28],
-        [610, 470, 26],
-        [96, 300, 24],
-      ].map(([x, y, s], i) => (
-        <text
-          key={i}
-          x={x}
-          y={y}
-          fill={accent}
-          fontSize={s}
-          fontFamily="'Monoton', cursive"
-          opacity={0.3}
-          transform={`rotate(${(i - 1) * 12} ${x} ${y})`}
-        >
-          ✶
-        </text>
-      ))}
 
       {/* logistics — grouped, large type */}
       <foreignObject x={pad} y="512" width={innerW} height="196">

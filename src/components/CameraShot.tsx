@@ -18,11 +18,14 @@ function Sprockets() {
   return (
     <div aria-hidden className="flex justify-between px-1 py-1.5">
       {Array.from({ length: 9 }, (_, i) => (
-        <div key={i} className="h-3 w-4 rounded-[2px] bg-paper/20" />
+        <div key={i} className="h-3 w-4 rounded-[2px] bg-flash/40" />
       ))}
     </div>
   );
 }
+
+const filmGate =
+  "w-full border-2 border-flash bg-ink shadow-[4px_4px_0_var(--color-flash)]";
 
 export default function CameraShot({
   slug,
@@ -126,16 +129,16 @@ export default function CameraShot({
           initial={reduced ? false : { opacity: 0, scale: 0.96 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ type: "spring", stiffness: 300, damping: 20 }}
-          className="border-2 border-paper/30 bg-ink"
+          className={filmGate}
         >
           <Sprockets />
-          <div className="mx-1 flex aspect-[3/4] flex-col items-center justify-center gap-3 border-2 border-paper/20 bg-[#141414] p-6 text-center">
+          <div className="mx-1 flex aspect-[3/4] flex-col items-center justify-center gap-3 border-2 border-flash/30 bg-[#141414] p-6 text-center">
             <p className="tnum font-mono text-[10px] tracking-[0.3em] text-vermilion">
               frame 01/01 · exposed
             </p>
             <p className="text-3xl font-extrabold">in the can.</p>
             <p className="max-w-[26ch] font-quote italic text-paper/60">
-              it&apos;s developing in the dark. see it tomorrow morning.
+              it&apos;s developing in the dark. see it in 12 hours.
               phone down, night on.
             </p>
             <motion.p
@@ -159,9 +162,9 @@ export default function CameraShot({
 
   return (
     <div className="flex flex-col items-center gap-5">
-      <div className="w-full border-2 border-paper/30 bg-ink">
+      <div className={filmGate}>
         <Sprockets />
-        <div className="relative mx-1 aspect-[3/4] overflow-hidden bg-[#141414]">
+        <div className="relative mx-1 aspect-[3/4] overflow-hidden border-2 border-flash/30 bg-[#141414]">
           <video
             ref={videoRef}
             playsInline
@@ -172,16 +175,16 @@ export default function CameraShot({
 
           {/* viewfinder furniture */}
           <div aria-hidden className="pointer-events-none absolute inset-0">
-            <div className="absolute left-3 top-3 h-7 w-7 border-l-2 border-t-2 border-paper/70" />
-            <div className="absolute right-3 top-3 h-7 w-7 border-r-2 border-t-2 border-paper/70" />
-            <div className="absolute bottom-3 left-3 h-7 w-7 border-b-2 border-l-2 border-paper/70" />
-            <div className="absolute bottom-3 right-3 h-7 w-7 border-b-2 border-r-2 border-paper/70" />
-            <div className="absolute left-1/2 top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border border-paper/50" />
+            <div className="absolute left-3 top-3 h-7 w-7 border-l-2 border-t-2 border-flash/70" />
+            <div className="absolute right-3 top-3 h-7 w-7 border-r-2 border-t-2 border-flash/70" />
+            <div className="absolute bottom-3 left-3 h-7 w-7 border-b-2 border-l-2 border-flash/70" />
+            <div className="absolute bottom-3 right-3 h-7 w-7 border-b-2 border-r-2 border-flash/70" />
+            <div className="absolute left-1/2 top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border border-flash/50" />
             <p className="tnum absolute left-3 top-1/2 -translate-y-1/2 font-mono text-[10px] tracking-[0.3em] text-vermilion [writing-mode:vertical-rl]">
               {side === "room" ? "the room · 1/2" : "now you · 2/2"}
             </p>
             <p className="absolute bottom-3 left-1/2 -translate-x-1/2 font-mono text-[9px] tracking-[0.3em] text-paper/60">
-              no retakes · no gallery · dev 8am
+              no retakes · no gallery · develops in 12h
             </p>
           </div>
 
@@ -195,18 +198,25 @@ export default function CameraShot({
           )}
 
           {phase === "idle" && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-ink/80 p-6 text-center">
-              <p className="text-2xl font-extrabold">one capture. all night.</p>
-              <p className="font-quote italic text-paper/60">
-                the room, then you. both sides print on one frame.
-                no retakes. can&apos;t see it till morning.
-              </p>
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-5 bg-ink/90 p-6 text-center">
               <button
                 onClick={start}
-                className="mt-2 border-2 border-paper px-6 py-3 font-semibold transition-colors hover:bg-paper hover:text-ink"
+                className="group w-full max-w-[17rem] border-2 border-paper bg-paper px-4 py-3 text-ink shadow-[3px_3px_0_var(--color-flash)] transition-transform hover:-translate-y-0.5 active:scale-[0.99]"
               >
-                wind the film →
+                <span className="block font-mono text-[10px] tracking-[0.3em] text-smoke">
+                  <span className="text-ink">✶</span> one exposure ·{" "}
+                  <span className="tnum">01/01</span>
+                </span>
+                <span className="mt-1.5 flex items-center justify-between gap-2">
+                  <span className="text-lg font-bold">load the film</span>
+                  <span className="font-mono text-vermilion transition-transform group-hover:translate-x-0.5">
+                    →
+                  </span>
+                </span>
               </button>
+              <p className="font-mono text-[10px] tracking-[0.3em] text-paper/50">
+                the room, then you · no retakes
+              </p>
             </div>
           )}
         </div>
@@ -217,14 +227,16 @@ export default function CameraShot({
         <button
           onClick={capture}
           aria-label="take your one shot"
-          className="group flex h-24 w-24 items-center justify-center rounded-full border-4 border-paper/60 transition-transform active:scale-90"
+          className="group flex h-24 w-24 items-center justify-center rounded-full border-4 border-flash transition-transform active:scale-90"
         >
           <span className="block h-16 w-16 rounded-full bg-vermilion transition-colors group-hover:bg-[#ff5eb8]" />
         </button>
       )}
       {phase === "live" && (
         <p className="font-mono text-[10px] tracking-[0.3em] text-paper/50">
-          {side === "room" ? "the room first. mean it." : "your turn. smile."}
+          {side === "room"
+            ? "the room first. you only get one."
+            : "now you. one frame, no retakes."}
         </p>
       )}
       {error && <p className="text-sm text-vermilion">{error}</p>}

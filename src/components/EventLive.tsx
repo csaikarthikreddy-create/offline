@@ -1,9 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion, AnimatePresence } from "motion/react";
-import Link from "next/link";
 import IdentityGate from "./IdentityGate";
+import OneShotCTA from "./OneShotCTA";
 import Poster from "./Poster";
 import CrowdChip from "./CrowdChip";
 import SectionLabel from "./SectionLabel";
@@ -40,7 +41,7 @@ interface LiveState {
     status: string;
     guestNumber: number;
     checkedIn: boolean;
-    knocking?: boolean;
+    knocking?: boolean; // deprecated — always false after instant check-in
     tookShot: boolean;
   } | null;
   lineup: {
@@ -76,17 +77,19 @@ function Barcode({ seed }: { seed: number }) {
   );
 }
 
-/* passport stamp — ink on the ticket, not floating outside it */
+/* passport stamp — translucent ink on the ticket */
 function PassportStamp({
   kind,
   label,
   sub,
   rotate,
+  faded = false,
 }: {
   kind: "entry" | "shot";
   label: string;
   sub?: string;
   rotate: number;
+  faded?: boolean;
 }) {
   const ink = kind === "entry" ? "var(--color-vermilion)" : "var(--color-ink)";
   return (
@@ -96,26 +99,26 @@ function PassportStamp({
       style={{ transform: `rotate(${rotate}deg)` }}
     >
       <div
-        className="flex flex-col items-center justify-center rounded-full border-[3px] border-dashed px-3 py-2 text-center"
+        className="flex flex-col items-center justify-center rounded-full border-2 border-dashed px-2 py-1 text-center"
         style={{
           borderColor: ink,
           color: ink,
-          background: "rgba(250,250,250,0.72)",
-          minWidth: 76,
-          minHeight: 76,
+          opacity: faded ? 0.38 : 0.62,
+          minWidth: 54,
+          minHeight: 54,
         }}
       >
-        <span className="font-mono text-[8px] font-bold tracking-[0.35em]">
+        <span className="font-mono text-[7px] font-bold tracking-[0.32em]">
           ✶ offline
         </span>
         <span
-          className="mt-0.5 text-sm font-extrabold uppercase leading-none tracking-tight"
+          className="mt-0.5 text-xs font-extrabold uppercase leading-none tracking-tight"
           style={{ fontFamily: "var(--font-display)" }}
         >
           {label}
         </span>
         {sub && (
-          <span className="mt-1 font-mono text-[7px] tracking-widest opacity-80">
+          <span className="mt-0.5 font-mono text-[6px] tracking-widest opacity-90">
             {sub}
           </span>
         )}
@@ -171,67 +174,73 @@ function Ticket({
       className="relative w-full"
     >
       <div className="flex overflow-hidden border-2 border-ink bg-paper shadow-[5px_5px_0_var(--color-ink)]">
-        <div className="relative min-w-0 flex-1 p-4">
-          <Logo />
-          <p className="mt-2 break-words text-2xl font-extrabold leading-tight tracking-tight">
-            {title}
-          </p>
-          <p className="tnum mt-2 font-mono text-xs tracking-wide">
-            {date} · {time}
-          </p>
-          {status === "in" ? (
-            <p className="mt-1 font-mono text-xs tracking-wide text-vermilion">
-              {address ?? "…"}
+        <div className="relative min-w-0 flex-1 px-3 py-2.5">
+          <div className="relative z-10">
+            <Logo size="ticket" />
+            <p className="mt-1 break-words text-xl font-extrabold leading-tight tracking-tight">
+              {title}
             </p>
-          ) : (
-            <p className="mt-1 font-mono text-xs tracking-wide text-smoke">
-              address unlocks on a yes
+            <p className="tnum mt-1 font-mono text-[11px] tracking-wide">
+              {date} · {time}
             </p>
-          )}
-          {status === "in" && !checkedIn && (
-            <p className="mt-3 w-fit border border-ink px-2 py-0.5 font-mono text-[10px] tracking-[0.2em]">
-              admit one
-            </p>
-          )}
+            {status === "in" ? (
+              <p className="mt-0.5 font-mono text-[11px] tracking-wide text-vermilion">
+                {address ?? "…"}
+              </p>
+            ) : (
+              <p className="mt-0.5 font-mono text-[11px] tracking-wide text-smoke">
+                address unlocks on a yes
+              </p>
+            )}
+            {status === "in" && !checkedIn && (
+              <p className="mt-2 w-fit border border-ink bg-butter px-2 py-0.5 font-mono text-[9px] tracking-[0.2em]">
+                admit one
+              </p>
+            )}
+          </div>
 
           {checkedIn && (
-            <motion.div
-              initial={reduced ? false : { scale: 2.2, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              transition={{ ...spring, delay: 0.1 }}
-              className="absolute bottom-2 right-2"
-            >
-              <PassportStamp
-                kind="entry"
-                label="entry"
-                sub={stampDate}
-                rotate={-14}
-              />
-            </motion.div>
-          )}
-          {checkedIn && tookShot && (
-            <motion.div
-              initial={reduced ? false : { scale: 2.2, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              transition={{ ...spring, delay: 0.25 }}
-              className="absolute bottom-6 right-14"
-            >
-              <PassportStamp
-                kind="shot"
-                label="shot"
-                sub="in the can"
-                rotate={11}
-              />
-            </motion.div>
+            <div className="pointer-events-none absolute right-3 top-1/2 z-20 flex -translate-y-1/2 items-center">
+              {tookShot && (
+                <motion.div
+                  initial={reduced ? false : { scale: 2.2, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  transition={{ ...spring, delay: 0.25 }}
+                  className="relative z-10"
+                >
+                  <PassportStamp
+                    kind="shot"
+                    label="shot"
+                    sub="in the can"
+                    rotate={11}
+                    faded
+                  />
+                </motion.div>
+              )}
+              <motion.div
+                initial={reduced ? false : { scale: 2.2, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                transition={{ ...spring, delay: 0.1 }}
+                className={tookShot ? "-ml-7" : ""}
+              >
+                <PassportStamp
+                  kind="entry"
+                  label="entry"
+                  sub={stampDate}
+                  rotate={-14}
+                  faded
+                />
+              </motion.div>
+            </div>
           )}
         </div>
-        <div className="my-2 border-l-2 border-dashed border-ink" aria-hidden />
-        <div className="flex w-24 shrink-0 flex-col items-center justify-center gap-1.5 p-3">
-          <span className="tnum font-mono text-xs text-smoke">
+        <div className="my-1.5 border-l-2 border-dashed border-ink" aria-hidden />
+        <div className="flex w-[4.5rem] shrink-0 flex-col items-center justify-center gap-1 bg-butter px-2 py-2">
+          <span className="tnum font-mono text-[10px] text-smoke">
             № {pad(guestNumber)}
             <span className="opacity-60">/{capacity}</span>
           </span>
-          <div aria-hidden className="w-16 border border-ink">
+          <div aria-hidden className="w-14 border border-ink">
             {poster}
           </div>
           {!checkedIn && <Barcode seed={guestNumber} />}
@@ -241,93 +250,151 @@ function Ticket({
   );
 }
 
-/* the crowd — mini polaroids, not names. reads at 8 or 80. */
-const CROWD_CAP = 120;
+/* the crowd — real polaroids with names, not a wall of tiny faces.
+   preview a clean grid, rest in a modal. */
+const CROWD_PREVIEW = 6;
 
-function CrowdWall({
+const crowdLabel = (started: boolean) =>
+  started ? "who was there" : "who's coming";
+
+type LineupGuest = LiveState["lineup"][number];
+
+function CrowdModal({
   lineup,
-  hidden,
+  started,
+  linkable,
+  onClose,
 }: {
-  lineup: LiveState["lineup"];
-  hidden: boolean;
+  lineup: LineupGuest[];
+  started: boolean;
+  linkable: boolean;
+  onClose: () => void;
 }) {
-  if (hidden)
-    return (
-      <p className="font-quote italic text-smoke">
-        the guest list is for guests. sign in to see who&apos;s coming.
-      </p>
-    );
-  if (lineup.length === 0)
-    return (
-      <p className="font-quote italic text-smoke">nobody yet. be first.</p>
-    );
-  const shown = lineup.slice(0, CROWD_CAP);
-  const extra = lineup.length - shown.length;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", onKey);
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = "";
+    };
+  }, [onClose]);
+
   return (
-    <div className="flex flex-wrap items-end gap-x-1 gap-y-2.5">
-      {shown.map((g) => (
-        <CrowdChip
-          key={g.userId}
-          userId={g.userId}
-          name={g.name}
-          guestNumber={g.guestNumber}
-          hasAvatar={g.hasAvatar}
-          soft={g.status === "manifesting"}
-          checkedIn={g.checkedIn}
-        />
-      ))}
-      {extra > 0 && (
-        <span className="tnum mb-1 ml-0.5 font-mono text-[10px] text-smoke">
-          +{extra}
-        </span>
-      )}
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 p-4 sm:items-center"
+      onClick={onClose}
+      role="dialog"
+      aria-modal
+      aria-label={crowdLabel(started)}
+    >
+      <div
+        className="flex max-h-[85dvh] w-full max-w-xl flex-col border-2 border-ink bg-paper shadow-[6px_6px_0_var(--color-butter)]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-baseline justify-between gap-3 border-b-2 border-ink px-4 py-3">
+          <h3
+            className="text-xl font-extrabold lowercase tracking-tight"
+            style={{ fontFamily: "var(--font-display)" }}
+          >
+            {crowdLabel(started)}
+            <span className="tnum ml-2 text-flash">{pad(lineup.length)}</span>
+          </h3>
+          <button
+            type="button"
+            onClick={onClose}
+            className="font-mono text-xs text-smoke transition-colors hover:text-ink"
+          >
+            close ✕
+          </button>
+        </div>
+        <div className="overflow-y-auto px-4 py-4">
+          <div className="grid grid-cols-3 gap-x-3 gap-y-4 sm:grid-cols-4">
+            {lineup.map((g) => (
+              <CrowdChip
+                key={g.userId}
+                userId={g.userId}
+                name={g.name}
+                guestNumber={g.guestNumber}
+                hasAvatar={g.hasAvatar}
+                soft={g.status === "manifesting"}
+                checkedIn={g.checkedIn}
+                profileHref={linkable ? `/u/${g.name}` : undefined}
+              />
+            ))}
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
 
-/* post-check-in: no dashboard, no bar graph. one thing to do, said loud —
-   echo type + the logo's vermilion full stop. */
-function OneShotCTA({ slug }: { slug: string }) {
+function CrowdWall({
+  lineup,
+  hidden,
+  started,
+  linkable,
+}: {
+  lineup: LineupGuest[];
+  hidden: boolean;
+  started: boolean;
+  linkable: boolean;
+}) {
+  const [showAll, setShowAll] = useState(false);
+  const label = crowdLabel(started);
+
+  if (hidden)
+    return (
+      <p className="font-quote italic text-smoke">
+        the guest list is for guests. sign in to see {label}.
+      </p>
+    );
+  if (lineup.length === 0)
+    return (
+      <p className="font-quote italic text-smoke">
+        {started ? "quiet night. nobody on the list." : "nobody yet. be first."}
+      </p>
+    );
+
+  const shown = lineup.slice(0, CROWD_PREVIEW);
+  const hasMore = lineup.length > CROWD_PREVIEW;
+
   return (
-    <Link
-      href={`/e/${slug}/shot`}
-      className="group relative block border-2 border-ink bg-paper p-5 shadow-[5px_5px_0_var(--color-flash)] transition-transform hover:-translate-y-0.5 active:scale-[0.98]"
-    >
-      <span className="font-mono text-[10px] tracking-[0.3em] text-smoke">
-        <span className="text-ink">✶</span> film loaded{" "}
-        <span className="text-ink">✶</span> 1 exposure
-      </span>
-      <span className="relative mt-2 block w-fit">
-        <span
-          aria-hidden
-          className="absolute inset-0 select-none text-4xl font-extrabold lowercase leading-none tracking-tight"
-          style={{
-            fontFamily: "var(--font-display)",
-            color: "transparent",
-            WebkitTextStroke: "1.5px var(--color-echo)",
-            opacity: 0.9,
-            transform: "translate(4px, 3px)",
-          }}
+    <>
+      <div className="grid grid-cols-3 gap-x-3 gap-y-4 sm:grid-cols-4">
+        {shown.map((g) => (
+          <CrowdChip
+            key={g.userId}
+            userId={g.userId}
+            name={g.name}
+            guestNumber={g.guestNumber}
+            hasAvatar={g.hasAvatar}
+            soft={g.status === "manifesting"}
+            checkedIn={g.checkedIn}
+            profileHref={linkable ? `/u/${g.name}` : undefined}
+          />
+        ))}
+      </div>
+      {hasMore && (
+        <button
+          type="button"
+          onClick={() => setShowAll(true)}
+          className="mt-4 w-full border-2 border-ink px-4 py-2.5 font-mono text-xs tracking-wide transition-colors hover:border-flash hover:text-flash"
         >
-          take your one shot
-        </span>
-        <span
-          className="relative text-4xl font-extrabold lowercase leading-none tracking-tight"
-          style={{ fontFamily: "var(--font-display)" }}
-        >
-          take your one shot<span className="text-vermilion">.</span>
-        </span>
-      </span>
-      <span className="mt-3 flex items-baseline justify-between gap-3">
-        <span className="font-quote italic text-smoke">
-          the room, then you. no retakes <span className="text-ink">✶</span> no
-          filters
-        </span>
-        <span className="font-mono text-xl text-vermilion transition-transform group-hover:translate-x-1">
-          →
-        </span>
-      </span>
-    </Link>
+          view all {lineup.length} →
+        </button>
+      )}
+      {showAll && (
+        <CrowdModal
+          lineup={lineup}
+          started={started}
+          linkable={linkable}
+          onClose={() => setShowAll(false)}
+        />
+      )}
+    </>
   );
 }
 
@@ -376,7 +443,7 @@ function HostConsole({
           href={`/e/${slug}/door`}
           className="group flex min-w-0 flex-1 flex-col border-2 border-ink bg-paper transition-colors hover:border-flash"
         >
-          <div className="flex flex-1 flex-col justify-center px-4 py-3">
+          <div className="flex flex-1 flex-col justify-center px-3.5 py-2.5">
             <span className="font-mono text-[9px] tracking-[0.25em] text-smoke">
               door code
             </span>
@@ -387,7 +454,7 @@ function HostConsole({
               no camera? type this ↑
             </span>
           </div>
-          <div className="flex items-center justify-between border-t-2 border-ink bg-ink px-4 py-2.5 font-mono text-xs text-paper transition-colors group-hover:bg-flash">
+          <div className="flex items-center justify-between border-t-2 border-ink bg-ink px-3.5 py-2 font-mono text-xs text-paper transition-colors group-hover:bg-flash">
             <span>open qr screen</span>
             <span
               aria-hidden
@@ -495,6 +562,7 @@ export default function EventLive({
 
   const me = state.me;
   const declined = me?.status === "not_perceived";
+  const started = new Date(state.startsAt) < new Date();
 
   return (
     <div className="flex flex-col gap-10">
@@ -530,14 +598,14 @@ export default function EventLive({
               <button
                 onClick={() => doRsvp("manifesting")}
                 title="a soft yes"
-                className="border-2 border-ink px-5 py-2.5 text-sm font-semibold transition-colors hover:text-vermilion"
+                className="border-2 border-ink bg-butter px-5 py-2.5 text-sm font-semibold transition-colors hover:bg-paper"
               >
                 maybe
               </button>
               <button
                 onClick={() => doRsvp("not_perceived")}
                 title="no hard feelings"
-                className="border-2 border-hairline px-5 py-2.5 text-sm text-smoke transition-colors hover:border-ink"
+                className="border-2 border-ink/40 px-5 py-2.5 text-sm text-smoke transition-colors hover:border-ink"
               >
                 no
               </button>
@@ -636,14 +704,19 @@ export default function EventLive({
       {/* the crowd — faces, not a list of names */}
       <section>
         <SectionLabel className="mb-3">
-          who&apos;s coming
+          {crowdLabel(started)}
           {!state.lineupHidden && state.lineup.length > 0 && (
             <span className="tnum ml-2 text-flash">
               {pad(state.lineup.length)}
             </span>
           )}
         </SectionLabel>
-        <CrowdWall lineup={state.lineup} hidden={state.lineupHidden} />
+        <CrowdWall
+          lineup={state.lineup}
+          hidden={state.lineupHidden}
+          started={started}
+          linkable={!state.lineupHidden}
+        />
       </section>
 
       {/* group chat — agent + host + guests */}
@@ -671,7 +744,7 @@ export default function EventLive({
                       await stillInAction(slug);
                       await refresh();
                     }}
-                    className="ml-2 border border-ink px-2 py-0.5 font-mono text-xs hover:bg-ink hover:text-paper"
+                    className="ml-2 border border-ink bg-butter px-2 py-0.5 font-mono text-xs hover:bg-ink hover:text-paper"
                   >
                     yes ✓
                   </button>

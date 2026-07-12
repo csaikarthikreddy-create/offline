@@ -48,6 +48,8 @@ model Event {
   designSpec     String? // json DesignSpec — llm-extracted (or keyword-inferred) template tokens
   reminderSentAt DateTime?
   revealedAt     DateTime?
+  tapsNudgedAt   DateTime? // "taps close tomorrow" blast sent
+  rematchNudgedAt DateTime? // week-later "run it back?" sent to the host
   createdAt      DateTime  @default(now())
 
   rsvps       Rsvp[]

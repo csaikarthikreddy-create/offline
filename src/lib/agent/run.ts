@@ -214,7 +214,7 @@ async function runFallback(ctx: ToolCtx, history: ChatTurn[]): Promise<string> {
     `done. the poster is the page is the invite:`,
     `→ /e/${event.slug}`,
     `door code (keep it): ${event.secretCode}`,
-    `group chat is live on the page. i'll send the day-of reminder and develop the shots the morning after.`,
+    `group chat is live on the page. i'll send the day-of reminder and develop the shots 12 hours after it starts.`,
   ].join("\n");
 }
 

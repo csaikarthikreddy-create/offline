@@ -34,12 +34,6 @@ function fmtDate(d: Date | string) {
     .toLowerCase();
 }
 
-function tiltDeg(seed: string) {
-  let h = 0;
-  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) | 0;
-  return (Math.abs(h) % 5) - 2;
-}
-
 export default function Polaroid({
   src,
   caption,
@@ -69,27 +63,30 @@ export default function Polaroid({
 
   const band =
     size === "xs"
-      ? "min-h-[1.1rem]"
+      ? "min-h-[0.85rem]"
       : size === "sm"
-        ? "min-h-[1.5rem]"
+        ? "min-h-[1.1rem]"
         : size === "lg"
-          ? "min-h-[3.25rem]"
-          : "min-h-[2.35rem]";
+          ? "min-h-[2.5rem]"
+          : "min-h-[1.75rem]";
 
   const when = date ? fmtDate(date) : null;
-  const rot = flat ? 0 : tiltDeg(caption + (when ?? ""));
   const clamp = size === "xs" || size === "sm" ? 1 : 2;
   const capSize = captionPx(caption, size);
   const whenSize = datePx(size);
+  const hasCaption = caption.trim().length > 0 || !!when;
 
   return (
     <figure
       data-size={size}
       className={`polaroid-film relative shrink-0 ${shell}`}
-      style={{ transform: rot ? `rotate(${rot}deg)` : undefined }}
       title={caption}
     >
-      <div className="polaroid-shell flex flex-col">
+      <div
+        className={`polaroid-shell flex flex-col ${
+          hasCaption ? "" : "polaroid-shell--tight"
+        }`}
+      >
         <div className="polaroid-photo relative shrink-0 overflow-hidden">
           {src ? (
             <>
@@ -112,34 +109,38 @@ export default function Polaroid({
           )}
         </div>
 
-        <figcaption className={`polaroid-band ${band} flex flex-col items-center justify-center px-1 pt-1`}>
-          <span
-            className="polaroid-caption w-full text-center leading-[1.05] text-[#2c241c]"
-            style={{
-              fontFamily: HAND,
-              fontWeight: 400,
-              fontSize: capSize,
-              display: "-webkit-box",
-              WebkitLineClamp: clamp,
-              WebkitBoxOrient: "vertical",
-              overflow: "hidden",
-            }}
+        {hasCaption && (
+          <figcaption
+            className={`polaroid-band ${band} flex flex-col items-center justify-center px-1 pt-0.5 pb-0.5`}
           >
-            {caption}
-          </span>
-          {when && whenSize > 0 && (
             <span
-              className="polaroid-date mt-0.5 w-full text-center leading-none text-[#6a6258]"
+              className="polaroid-caption w-full text-center leading-[1.05] text-[#2c241c]"
               style={{
                 fontFamily: HAND,
-                fontWeight: 500,
-                fontSize: whenSize,
+                fontWeight: 400,
+                fontSize: capSize,
+                display: "-webkit-box",
+                WebkitLineClamp: clamp,
+                WebkitBoxOrient: "vertical",
+                overflow: "hidden",
               }}
             >
-              {when}
+              {caption}
             </span>
-          )}
-        </figcaption>
+            {when && whenSize > 0 && (
+              <span
+                className="polaroid-date mt-0.5 w-full text-center leading-none text-[#6a6258]"
+                style={{
+                  fontFamily: HAND,
+                  fontWeight: 500,
+                  fontSize: whenSize,
+                }}
+              >
+                {when}
+              </span>
+            )}
+          </figcaption>
+        )}
       </div>
     </figure>
   );

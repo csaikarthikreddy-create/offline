@@ -9,6 +9,7 @@ import {
 } from "next/font/google";
 import Grain from "@/components/Grain";
 import Nav from "@/components/Nav";
+import { GradientBackground } from "@/components/ui/cotton-bubblegum-lilac";
 import "./globals.css";
 
 const inter = Inter({
@@ -62,8 +63,9 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning>
       <body
         suppressHydrationWarning
-        className={`${inter.variable} ${jbmono.variable} ${playfair.variable} ${bricolage.variable} ${caveat.variable} ${reenie.variable} flex min-h-dvh flex-col bg-paper text-ink`}
+        className={`${inter.variable} ${jbmono.variable} ${playfair.variable} ${bricolage.variable} ${caveat.variable} ${reenie.variable} flex min-h-dvh flex-col text-ink`}
       >
+        <GradientBackground className="fixed inset-0 -z-10" />
         <Nav />
         <div className="flex min-h-0 flex-1 flex-col">{children}</div>
         <Grain />

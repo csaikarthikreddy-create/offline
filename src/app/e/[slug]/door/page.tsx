@@ -32,7 +32,7 @@ export default async function DoorPage({
           {event.title}
         </h1>
         <p className="mt-2 font-mono text-xs tracking-widest text-smoke">
-          they knock · you stamp. point the qr at their cameras.
+          point the qr at their cameras · or they type the code
         </p>
       </div>
       <DoorQR slug={slug} />

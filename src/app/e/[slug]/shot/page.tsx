@@ -1,8 +1,10 @@
 import { notFound, redirect } from "next/navigation";
+import Link from "next/link";
 import { db } from "@/lib/db";
 import { getEventBySlug } from "@/lib/services";
 import { getUserId } from "@/lib/session";
 import CameraShot from "@/components/CameraShot";
+import ShotHeadline from "@/components/ShotHeadline";
 
 export const dynamic = "force-dynamic";
 
@@ -26,11 +28,14 @@ export default async function ShotPage({
   return (
     <main className="flex-1 bg-ink text-paper">
       <div className="mx-auto flex w-full max-w-xl flex-col gap-6 px-5 py-10">
-        <header className="flex items-baseline justify-between">
-          <h1 className="text-4xl font-extrabold tracking-tight">one shot</h1>
-          <p className="tnum font-mono text-xs tracking-[0.25em] text-paper/50">
-            offline film · iso 400
-          </p>
+        <Link
+          href={`/e/${slug}`}
+          className="cta-underline w-fit font-mono text-sm text-paper/70 hover:text-flash"
+        >
+          ← back to the night
+        </Link>
+        <header>
+          <ShotHeadline dark />
         </header>
         <CameraShot slug={slug} alreadyShot={!!rsvp.shotData} />
       </div>

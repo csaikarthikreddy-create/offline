@@ -19,6 +19,10 @@
   --color-flash: #ff2d92;
   --color-vermilion: #ff2d92; /* alias kept for existing classnames */
 
+  /* the warm second — butter yellow. highlights + selected states only;
+     flash stays the loud one, butter is the smile */
+  --color-butter: #f8de7e;
+
   /* misprint echo stroke (same family as flash) */
   --color-echo: #ff2d92;
 
@@ -40,7 +44,7 @@
 }
 
 html {
-  background: var(--color-paper);
+  background: #fafafa;
   color: var(--color-ink);
   overflow-x: hidden;
 }
@@ -48,7 +52,7 @@ html {
 body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
-  background: var(--color-paper);
+  background: transparent;
   color: var(--color-ink);
 }
 
@@ -60,6 +64,16 @@ button,
 a,
 label {
   text-transform: lowercase;
+}
+
+/* the landing/app backdrop drifts, barely */
+@keyframes cottonDrift {
+  from {
+    transform: translate3d(-2.5%, -1.5%, 0);
+  }
+  to {
+    transform: translate3d(2.5%, 1.5%, 0);
+  }
 }
 
 /* underline CTA — pink underline, pink on hover */
@@ -77,7 +91,7 @@ label {
 .stamp {
   border: 2px solid var(--color-ink);
   background: var(--color-paper);
-  box-shadow: 3px 3px 0 var(--color-flash);
+  box-shadow: 3px 3px 0 var(--color-butter);
 }
 
 .stamp-ink {
@@ -109,6 +123,9 @@ label {
   box-shadow:
     5px 6px 0 rgba(10, 10, 10, 0.86),
     inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+.polaroid-shell--tight {
+  padding: 0.28rem 0.28rem 0.28rem;
 }
 .polaroid-photo {
   background: #0a0c10;
@@ -208,13 +225,10 @@ label {
 }
 .polaroid-film .polaroid-caption {
   letter-spacing: 0.015em;
-  transform: rotate(-1.2deg);
-  transform-origin: center center;
 }
 .polaroid-film .polaroid-date {
   letter-spacing: 0.03em;
   opacity: 0.78;
-  transform: rotate(0.8deg);
 }
 
 ::selection {

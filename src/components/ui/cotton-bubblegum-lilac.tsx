@@ -14,9 +14,10 @@ export function GradientBackground({
       aria-hidden
       className={`pointer-events-none overflow-hidden ${className}`}
     >
-      {/* oversized + blurred so band edges melt into cotton */}
+      {/* oversized + blurred so band edges melt into cotton;
+          the slow drift keeps it alive without shouting */}
       <div
-        className="absolute -inset-[12%]"
+        className="absolute -inset-[16%] motion-safe:animate-[cottonDrift_75s_ease-in-out_infinite_alternate]"
         style={{
           background: `repeating-linear-gradient(
             115deg,
@@ -29,8 +30,8 @@ export function GradientBackground({
           filter: "blur(52px)",
         }}
       />
-      {/* gentle wash so ink type keeps contrast on top */}
-      <div className="absolute inset-0 bg-paper/25" />
+      {/* heavier wash — the color should whisper behind the ink, not compete */}
+      <div className="absolute inset-0 bg-paper/60" />
     </div>
   );
 }

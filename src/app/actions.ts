@@ -99,36 +99,24 @@ export async function stillInAction(slug: string) {
   });
 }
 
-export async function knockAction(
-  slug: string,
-  proof: { token?: string; code?: string },
-) {
-  return attempt(async () => {
-    const user = await requireUser();
-    const r = await svc.knockAtDoor(slug, user.id, proof);
-    revalidatePath(`/e/${slug}`);
-    return {
-      checkedIn: !!r.checkedInAt,
-      knocking: !r.checkedInAt && !!r.knockedAt,
-    };
-  });
-}
-
-/** @deprecated — use knockAction; kept for any lingering imports */
 export async function checkinAction(
   slug: string,
   proof: { token?: string; code?: string },
 ) {
-  return knockAction(slug, proof);
-}
-
-export async function stampAction(slug: string, guestUserId: string) {
   return attempt(async () => {
     const user = await requireUser();
-    await svc.stampGuest(slug, user.id, guestUserId);
+    const r = await svc.checkInAtDoor(slug, user.id, proof);
     revalidatePath(`/e/${slug}`);
-    revalidatePath(`/e/${slug}/door`);
+    return { checkedIn: !!r.checkedInAt };
   });
+}
+
+/** @deprecated use checkinAction */
+export async function knockAction(
+  slug: string,
+  proof: { token?: string; code?: string },
+) {
+  return checkinAction(slug, proof);
 }
 
 export async function shotAction(
@@ -167,7 +155,25 @@ export async function setPaletteAction(slug: string, paletteId: string) {
   });
 }
 
-/** host-only: develop the album now instead of waiting for morning */
+/** host-only: restyle any poster knob — palette, paper, type, effect, flair */
+export async function restyleAction(slug: string, patch: svc.RestylePatch) {
+  return attempt(async () => {
+    const user = await requireUser();
+    await svc.restyleEvent(user.id, slug, patch);
+    revalidatePath(`/e/${slug}`);
+  });
+}
+
+/** host-only: re-roll the whole look in one tap */
+export async function shuffleLookAction(slug: string) {
+  return attempt(async () => {
+    const user = await requireUser();
+    await svc.shuffleEventLook(user.id, slug);
+    revalidatePath(`/e/${slug}`);
+  });
+}
+
+/** host-only: develop the album now instead of waiting 12 hours */
 export async function revealNowAction(slug: string) {
   return attempt(async () => {
     const user = await requireUser();

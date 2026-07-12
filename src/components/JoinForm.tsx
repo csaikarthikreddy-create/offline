@@ -65,8 +65,10 @@ export default function JoinForm({
         />
       </label>
       <p className="font-quote text-xs italic text-smoke">
-        we mint your @handle. max 8. letters + numbers.{" "}
-        <span className="text-ink">✶</span> no dots.
+        type anything — we mint you an @handle and tie it to your number.
+        nothing to remember, nothing to curate.{" "}
+        <span className="text-ink">✶</span> your face comes later, from a real
+        night.
       </p>
       {error && <p className="text-sm text-vermilion">{error}</p>}
       <button

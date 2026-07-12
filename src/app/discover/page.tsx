@@ -3,7 +3,7 @@ import { getUser } from "@/lib/session";
 import { discoverEvents, pastEvents } from "@/lib/services";
 import DiscoverList from "@/components/DiscoverList";
 import EventSections from "@/components/EventSections";
-import SectionLabel from "@/components/SectionLabel";
+import SectionLabel, { EchoTitle } from "@/components/SectionLabel";
 
 export const dynamic = "force-dynamic";
 
@@ -19,12 +19,7 @@ export default async function DiscoverPage() {
     <main className="mx-auto flex flex-1 w-full max-w-xl flex-col gap-10 px-5 py-10">
       <header>
         <SectionLabel>discover</SectionLabel>
-        <h1
-          className="text-4xl font-extrabold lowercase leading-none tracking-tight"
-          style={{ fontFamily: "var(--font-display)" }}
-        >
-          what&apos;s happening
-        </h1>
+        <EchoTitle>what&apos;s happening</EchoTitle>
         <p className="mt-2 font-quote text-sm italic text-smoke">
           upcoming first, then the archive. tap in — no feed, just the calendar.
         </p>

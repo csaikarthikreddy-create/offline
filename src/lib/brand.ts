@@ -6,6 +6,7 @@ export const brand = {
   paper: "#fafafa",
   ink: "#0a0a0a",
   flash: "#ff2d92",
+  butter: "#f8de7e",
   smoke: "#737373",
   hairline: "#e5e5e5",
   echo: "#ff2d92",

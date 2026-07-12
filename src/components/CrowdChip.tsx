@@ -1,16 +1,12 @@
+import Link from "next/link";
 import { faceSeed } from "@/lib/faces";
 import FaceStamp from "./FaceStamp";
 import Polaroid from "./Polaroid";
 
 const pad = (n: number) => String(n).padStart(3, "0");
 
-function tiltDeg(seed: string) {
-  let h = 0;
-  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) | 0;
-  return (Math.abs(h) % 7) - 3;
-}
-
-/** Tiny polaroid for the crowd wall — cute at 8 or 80. Name on hover only. */
+/** A guest in the crowd — a real polaroid with the name + status always
+ *  visible (no hover, so it reads on a phone). Sizes up for the grid. */
 export default function CrowdChip({
   userId,
   name,
@@ -18,6 +14,8 @@ export default function CrowdChip({
   hasAvatar,
   soft,
   checkedIn,
+  size = "sm",
+  profileHref,
 }: {
   userId: string;
   name: string;
@@ -25,59 +23,62 @@ export default function CrowdChip({
   hasAvatar: boolean;
   soft: boolean;
   checkedIn: boolean;
+  size?: "sm" | "md";
+  profileHref?: string;
 }) {
-  const label =
-    soft && !checkedIn
-      ? `@${name} · maybe`
-      : checkedIn
-        ? `@${name} · inside`
-        : `@${name}`;
-  const cap = name.length <= 6 ? name : name.slice(0, 5) + "…";
-  const rot = tiltDeg(userId);
+  const stampSize = size === "md" ? 40 : 30;
+
+  const polaroid = (
+    <div
+      className={
+        checkedIn
+          ? "ring-2 ring-vermilion ring-offset-2 ring-offset-paper"
+          : soft
+            ? "opacity-75 ring-1 ring-dashed ring-smoke ring-offset-2 ring-offset-paper"
+            : ""
+      }
+    >
+      <Polaroid
+        src={hasAvatar ? `/api/avatar/${userId}` : undefined}
+        caption={`@${name}`}
+        alt={`@${name}`}
+        size={size}
+        flat
+      >
+        <FaceStamp
+          guestNumber={faceSeed(userId)}
+          soft={soft}
+          checkedIn={checkedIn}
+          label={`@${name}`}
+          size={stampSize}
+        />
+      </Polaroid>
+    </div>
+  );
 
   return (
-    <span
-      className="group relative inline-flex shrink-0 flex-col items-center"
-      style={{ transform: rot ? `rotate(${rot}deg)` : undefined }}
-      tabIndex={0}
-    >
-      <span
-        role="tooltip"
-        className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-1 hidden -translate-x-1/2 whitespace-nowrap border border-ink bg-ink px-2 py-0.5 font-mono text-[9px] tracking-wide text-paper group-hover:block group-focus-visible:block"
-      >
-        {label}
-      </span>
-      <div
-        className={
-          checkedIn
-            ? "ring-1 ring-vermilion ring-offset-1 ring-offset-paper"
-            : soft
-              ? "ring-1 ring-dashed ring-smoke ring-offset-1 ring-offset-paper"
-              : ""
-        }
-      >
-        <Polaroid
-          src={hasAvatar ? `/api/avatar/${userId}` : undefined}
-          caption={cap}
-          alt={label}
-          size="xs"
-          flat
+    <div className="flex flex-col items-center gap-1">
+      {profileHref ? (
+        <Link
+          href={profileHref}
+          className="rounded-sm outline-offset-4 transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-ink"
+          aria-label={`@${name} profile`}
         >
-          <FaceStamp
-            guestNumber={faceSeed(userId)}
-            soft={soft}
-            checkedIn={checkedIn}
-            label={label}
-            size={18}
-          />
-        </Polaroid>
-      </div>
-      <span
-        className="polaroid-date tnum mt-0.5 text-[7px] leading-none text-smoke"
-        style={{ fontFamily: "var(--font-reenie), 'Reenie Beanie', cursive", fontWeight: 400 }}
-      >
-        {pad(guestNumber)}
+          {polaroid}
+        </Link>
+      ) : (
+        polaroid
+      )}
+
+      <span className="tnum flex items-center gap-1 font-mono text-[9px] text-smoke">
+        <span
+          aria-hidden
+          className={`inline-block h-1.5 w-1.5 rounded-full ${
+            checkedIn ? "bg-vermilion" : soft ? "bg-smoke/50" : "bg-ink"
+          }`}
+        />
+        {checkedIn ? "inside" : soft ? "maybe" : `№ ${pad(guestNumber)}`}
       </span>
-    </span>
+    </div>
   );
 }
