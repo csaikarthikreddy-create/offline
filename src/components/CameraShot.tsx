@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
-import { shotAction } from "@/app/actions";
+import { shotAction, shotNoteAction } from "@/app/actions";
 import { grabPolaroidFrame } from "@/lib/polaroid";
 
 /** ONE SHOT — a disposable camera, not a camera app.
@@ -42,6 +42,8 @@ export default function CameraShot({
   >(alreadyShot ? "spent" : "idle");
   const [side, setSide] = useState<"room" | "you">("room");
   const [error, setError] = useState<string | null>(null);
+  const [note, setNote] = useState("");
+  const [noteState, setNoteState] = useState<"idle" | "saving" | "signed">("idle");
   const reduced = useReducedMotion();
 
   useEffect(() => {
@@ -148,6 +150,43 @@ export default function CameraShot({
             >
               developing…
             </motion.p>
+
+            {/* the dedication ✶ one handwritten line, printed on the film band */}
+            {phase === "done" && noteState !== "signed" && (
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (!note.trim()) return;
+                  setNoteState("saving");
+                  const res = await shotNoteAction(slug, note);
+                  if (res.ok) setNoteState("signed");
+                  else {
+                    setError(res.error);
+                    setNoteState("idle");
+                  }
+                }}
+                className="flex w-full max-w-[24rem] items-center gap-2"
+              >
+                <input
+                  value={note}
+                  onChange={(e) => setNote(e.target.value.slice(0, 48))}
+                  placeholder="sign it ✶ one line for the album (optional)"
+                  maxLength={48}
+                  className="min-w-0 flex-1 border-2 border-flash/40 bg-transparent px-3 py-2 text-center font-hand text-lg text-paper outline-none placeholder:font-mono placeholder:text-[10px] placeholder:tracking-widest placeholder:text-paper/40 focus:border-flash"
+                />
+                <button
+                  disabled={noteState === "saving" || !note.trim()}
+                  className="border-2 border-flash/60 px-3 py-2 font-mono text-xs text-paper transition-colors hover:bg-flash disabled:opacity-40"
+                >
+                  {noteState === "saving" ? "…" : "sign"}
+                </button>
+              </form>
+            )}
+            {noteState === "signed" && (
+              <p className="font-hand text-xl text-butter">
+                &ldquo;{note}&rdquo; ✶ printed on the band
+              </p>
+            )}
           </div>
           <Sprockets />
         </motion.div>

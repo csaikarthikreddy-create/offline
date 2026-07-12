@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { faceSeed } from "@/lib/faces";
+import { personalInk } from "@/lib/design-spec";
 import FaceStamp from "./FaceStamp";
 import Polaroid from "./Polaroid";
 
@@ -74,8 +75,9 @@ export default function CrowdChip({
         <span
           aria-hidden
           className={`inline-block h-1.5 w-1.5 rounded-full ${
-            checkedIn ? "bg-vermilion" : soft ? "bg-smoke/50" : "bg-ink"
+            soft ? "bg-smoke/50" : ""
           }`}
+          style={soft ? undefined : { background: personalInk(name) }}
         />
         {checkedIn ? "inside" : soft ? "maybe" : `№ ${pad(guestNumber)}`}
       </span>

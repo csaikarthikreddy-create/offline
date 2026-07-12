@@ -3,28 +3,35 @@
 /* ─────────────────────────────────────────────────────────────
    offline brand system
 
-   pink + black. warm paper · hard ink · one flash of hot pink.
+   butter + sky + black. warm paper · hard ink · butter smiles ·
+   sky-blue accents · hot pink lives ONLY in the logo lockup.
    posters use their own ink packs; app chrome stays on-brand.
    everything lowercase. 0 radius. underline CTAs. film grain.
    ───────────────────────────────────────────────────────────── */
 @theme {
-  /* surfaces */
-  --color-paper: #fafafa;
-  --color-night: #0a0a0a;
-  --color-ink: #0a0a0a;
-  --color-smoke: #737373;
-  --color-hairline: #e5e5e5;
+  /* surfaces — warm off-white + soft near-black: the zine look without
+     the glare. contrast lives in the type weight, not the extremes */
+  --color-paper: #faf8f2;
+  --color-night: #211d17;
+  --color-ink: #211d17;
+  --color-smoke: #7a756c;
+  --color-hairline: #e8e4da;
 
-  /* the one accent — logo full stop, CTAs, stamps, "inside" */
-  --color-flash: #ff2d92;
-  --color-vermilion: #ff2d92; /* alias kept for existing classnames */
+  /* the accent — dusty sky blue: CTAs, stamps, "inside", counters */
+  --color-flash: #4a8bc2;
+  --color-vermilion: #4a8bc2; /* alias kept for existing classnames */
 
-  /* the warm second — butter yellow. highlights + selected states only;
-     flash stays the loud one, butter is the smile */
-  --color-butter: #f8de7e;
+  /* the warm second — mellow butter. highlights + selected states;
+     sky is the pen, butter is the highlighter */
+  --color-butter: #f6e39c;
+  /* pale sky fill — chips, washes (the powder to butter's cream) */
+  --color-powder: #ddebf8;
 
-  /* misprint echo stroke (same family as flash) */
-  --color-echo: #ff2d92;
+  /* the logo's hot pink — the lockup keeps it; chrome doesn't */
+  --color-pink: #ff2d92;
+
+  /* misprint echo stroke — soft sky behind headings */
+  --color-echo: #8fc0ea;
 
   /* poster-only inks (do NOT use in app chrome) */
   --color-riso-a: #ff2d92;
@@ -43,8 +50,39 @@
   --radius-none: 0px;
 }
 
+/* after dark — the product is about nights, so it has a night face.
+   paper goes darkroom, ink goes cream; butter + sky stay and glow.
+   flipped automatically in the evening, or by the nav toggle. */
+:root[data-theme="dark"] {
+  --color-paper: #16130e;
+  --color-ink: #f2e9d8;
+  --color-smoke: #a09786;
+  --color-hairline: #383226;
+  --color-powder: #27384a;
+  --color-echo: #5d87ad;
+}
+
+/* butter stays light in the dark — anything butter-backed keeps dark type */
+:root[data-theme="dark"] .bg-butter {
+  color: var(--color-night);
+}
+:root[data-theme="dark"] ::selection {
+  color: var(--color-night);
+}
+/* at night: daylight bands off, the plum/amber night gradient on,
+   and the paper wash thinned so the glow reads through */
+:root[data-theme="dark"] .cotton-bands {
+  opacity: 0;
+}
+:root[data-theme="dark"] .cotton-night {
+  opacity: 1;
+}
+:root[data-theme="dark"] .cotton-wash {
+  opacity: 0.28;
+}
+
 html {
-  background: #fafafa;
+  background: var(--color-paper);
   color: var(--color-ink);
   overflow-x: hidden;
 }
@@ -105,6 +143,26 @@ label {
   color: transparent;
   -webkit-text-stroke: 1.5px var(--color-echo);
   opacity: 0.9;
+}
+
+/* crayon boil — decorative layers wobble like hand-drawn frames.
+   references the CrayonDefs svg filter in the layout */
+.crayon {
+  filter: url(#uiBoil);
+}
+
+/* stop-motion wiggle — snaps between poses like frame-by-frame animation.
+   pair with .crayon for the full hand-drawn feel */
+@keyframes crayonWiggle {
+  0%, 100% {
+    transform: rotate(-2.5deg) translateY(0);
+  }
+  50% {
+    transform: rotate(2deg) translateY(-1px);
+  }
+}
+.crayon-wiggle {
+  animation: crayonWiggle 0.6s steps(2, jump-none) infinite;
 }
 
 /* tabular figures for counters and № cards — no layout shift */
@@ -232,8 +290,8 @@ label {
 }
 
 ::selection {
-  background: var(--color-flash);
-  color: var(--color-paper);
+  background: var(--color-butter);
+  color: var(--color-ink);
 }
 
 @media (prefers-reduced-motion: reduce) {

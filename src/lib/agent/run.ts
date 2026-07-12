@@ -28,6 +28,7 @@ rules:
 - after creating, reply with the page link and the door code on separate lines. tell them the link preview is the poster.
 - write in lowercase. dry humor, one joke max. keep replies under 60 words.
 - never invent event details the user didn't give (except vibe words and fine print — those are yours).
+- restyle requests ("make it beachier", "new look") → call restyle_event; shuffle:true when they just want different.
 - for questions about existing events, use the tools; don't guess.`;
 
 async function runWithClaude(

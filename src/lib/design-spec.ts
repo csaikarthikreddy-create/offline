@@ -55,6 +55,14 @@ export const FRESH_INKS = [
   "#F97316", // orange soda
 ] as const;
 
+/** Everyone gets a color minted with their handle — hash into the fresh
+ *  pool. "i'm acid green" is identity with zero curation. */
+export function personalInk(name: string): string {
+  let h = 0;
+  for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) | 0;
+  return FRESH_INKS[Math.abs(h) % FRESH_INKS.length];
+}
+
 /** Inks must read on light paper — reject anything too pale. */
 export function readableInk(hex: string | undefined): string | null {
   if (!hex || !/^#[0-9a-fA-F]{6}$/.test(hex)) return null;

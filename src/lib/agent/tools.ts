@@ -80,6 +80,39 @@ export const TOOLS = [
   }),
 
   tool({
+    name: "restyle_event",
+    description:
+      "Restyle a poster the host owns ('make it beachier', 'more chaotic'). Pass shuffle:true to re-roll the whole look, or set specific knobs. Ink hexes must be fresh gen-z/y2k colors that read on light paper (hot pink, tangerine, butter, acid green, aqua, cobalt, grape, cherry, bubblegum, lilac territory — never muddy or corporate).",
+    schema: z.object({
+      slug: z.string(),
+      shuffle: z.boolean().optional().describe("true = re-roll everything at once"),
+      accent: z.string().optional().describe("primary ink, #RRGGBB"),
+      accent_b: z.string().optional().describe("second ink, #RRGGBB"),
+      paper_tint: z
+        .enum(["paper", "butter", "blush", "mint", "lilac", "sky", "peach", "pistachio"])
+        .optional(),
+      title_font: z
+        .enum(["dela", "bungeeShade", "rubikMono", "unbounded", "shrikhand", "titan", "bungee", "glitch"])
+        .optional(),
+      text_effect: z.enum(["pop", "glow", "outline", "riso3d", "marker"]).optional(),
+      flair: z.enum(["auto", "rays", "checker", "halftone", "scallop", "grid", "none"]).optional(),
+    }),
+    execute: async (ctx, input) => {
+      const updated = input.shuffle
+        ? await svc.shuffleEventLook(ctx.userId, input.slug)
+        : await svc.restyleEvent(ctx.userId, input.slug, {
+            accent: input.accent,
+            accentB: input.accent_b,
+            paperTint: input.paper_tint,
+            titleFont: input.title_font,
+            textEffect: input.text_effect,
+            flair: input.flair,
+          });
+      return { slug: updated.slug, url: eventUrl(updated.slug), restyled: true };
+    },
+  }),
+
+  tool({
     name: "get_event",
     description:
       "Fetch one event's full state by slug: details, spot counter, lineup of RSVPs with statuses, check-in and reveal state. Use before answering any question about a specific event.",

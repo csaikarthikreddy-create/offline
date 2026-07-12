@@ -7,6 +7,7 @@ import {
   parseInbound,
   sendWhatsApp,
 } from "@/lib/whatsapp";
+import { rateLimit } from "@/lib/ratelimit";
 
 /** WhatsApp Business webhook — the agent, over chat.
  *  A host texts one sentence to the business number; the same agent brain
@@ -46,6 +47,7 @@ export async function POST(req: NextRequest) {
   if (!inbound) return NextResponse.json({ ok: true });
 
   try {
+    rateLimit(`wa:${inbound.from}`, 10, 60 * 1000, "texting");
     const user = await findOrCreateUserByPhone(inbound.from, inbound.profileName);
     const clean = inbound.text.trim().slice(0, 600);
     if (!clean) return NextResponse.json({ ok: true });

@@ -3,13 +3,15 @@
  *  Poster style packs may use their own inks; never leak those into chrome. */
 
 export const brand = {
-  paper: "#fafafa",
-  ink: "#0a0a0a",
-  flash: "#ff2d92",
-  butter: "#f8de7e",
-  smoke: "#737373",
-  hairline: "#e5e5e5",
-  echo: "#ff2d92",
+  paper: "#faf8f2",
+  ink: "#211d17",
+  flash: "#4a8bc2", // dusty sky — the chrome accent
+  butter: "#f6e39c",
+  powder: "#ddebf8",
+  pink: "#ff2d92", // logo lockup only
+  smoke: "#7a756c",
+  hairline: "#e8e4da",
+  echo: "#8fc0ea",
 } as const;
 
 export type BrandColor = keyof typeof brand;

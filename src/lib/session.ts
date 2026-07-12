@@ -104,7 +104,7 @@ export async function resumeSession(phone: string) {
   const existing = await findUserByPhone(phone);
   if (!existing)
     throw new Error(
-      "no account on that number — tap new here and mint your @",
+      "no account on that number ✶ tap new here and mint your @",
     );
 
   const canon = canonicalPhone(phone);

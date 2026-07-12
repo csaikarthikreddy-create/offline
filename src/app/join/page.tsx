@@ -58,7 +58,7 @@ export default async function JoinPage({
         </p>
         <div className="mt-2"><EchoTitle>{forceNew ? "mint a new @" : "join offline"}</EchoTitle></div>
         <p className="mt-2 font-quote italic text-smoke">
-          back again? just your number. new? pick a short @ once — we keep you
+          back again? just your number. new? pick a short @ once ✶ we keep you
           signed in.
         </p>
         <p className="mt-2 font-mono text-[10px] text-smoke">

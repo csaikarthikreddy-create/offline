@@ -2,7 +2,7 @@ import type { CSSProperties } from "react";
 
 /** Poster-only typography — loaded inside the SVG, never the app shell. */
 export const POSTER_FONT_URL =
-  "https://fonts.googleapis.com/css2?family=Bungee&family=Bungee+Shade&family=Dela+Gothic+One&family=Monoton&family=Orbitron:wght@500;700&family=Rubik+Glitch&family=Rubik+Mono+One&family=Shrikhand&family=Titan+One&family=Unbounded:wght@800;900&display=swap";
+  "https://fonts.googleapis.com/css2?family=Bungee&family=Bungee+Shade&family=Dela+Gothic+One&family=Instrument+Serif:ital@1&family=Monoton&family=Orbitron:wght@500;700&family=Rubik+Glitch&family=Rubik+Mono+One&family=Shrikhand&family=Titan+One&family=Unbounded:wght@800;900&display=swap";
 
 export const POSTER_FONT_STYLES = `
 @import url('${POSTER_FONT_URL}');
@@ -26,6 +26,15 @@ export const POSTER_FONT_STYLES = `
 .poster-type-pop {
   font-family: 'Bungee', cursive;
   font-weight: 400;
+}
+
+/* the flick — the title's last word slips into an elegant italic serif,
+   "murder at the MANOR" energy */
+.poster-title-flick {
+  font-family: 'Instrument Serif', serif;
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: 0;
 }
 
 @keyframes posterTitleWobble {

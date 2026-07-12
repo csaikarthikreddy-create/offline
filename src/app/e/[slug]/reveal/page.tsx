@@ -5,6 +5,8 @@ import { getEventBySlug, revealFor, TAPS_WINDOW_MS, formatTapsClose } from "@/li
 import { getUserId } from "@/lib/session";
 import RevealAlbum from "@/components/RevealAlbum";
 import { EchoTitle } from "@/components/SectionLabel";
+import EventTint from "@/components/EventTint";
+import { paletteFor, parseDesignSpec } from "@/lib/design-spec";
 
 export const dynamic = "force-dynamic";
 
@@ -62,8 +64,16 @@ export default async function RevealPage({
 
   const tapsOpen = Date.now() < +event.revealedAt + TAPS_WINDOW_MS;
 
+  const revealPalette = paletteFor(parseDesignSpec(event.designSpec));
+  const toastMsg = await db.chatMessage.findFirst({
+    where: { eventId: event.id, kind: "toast" },
+  });
+
   return (
     <main className="mx-auto flex flex-1 w-full max-w-xl flex-col gap-6 px-5 py-10">
+      {revealPalette && (
+        <EventTint accent={revealPalette.accent} accentB={revealPalette.accentB} />
+      )}
       <header>
         <EchoTitle>the reveal</EchoTitle>
         <p className="mt-1 font-quote italic text-smoke">
@@ -86,6 +96,7 @@ export default async function RevealPage({
         viewerId={viewerId}
         shots={data.shots.map((s) => ({
           userId: s.userId,
+          shotNote: s.shotNote,
           name: s.name,
           guestNumber: s.guestNumber,
           shotData: s.shotData,
@@ -96,6 +107,8 @@ export default async function RevealPage({
         tapsCloseLabel={formatTapsClose(data.tapsClose)}
         tapsOpen={tapsOpen}
         networkOpen={!!viewer?.networkOpen && !!viewer.linkedin}
+        isHost={viewerId === event.hostId}
+        toast={toastMsg?.body ?? null}
       />
 
       <Link href={`/e/${slug}`} className="cta-underline w-fit font-mono text-sm">

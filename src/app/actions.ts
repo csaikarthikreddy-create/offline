@@ -5,6 +5,8 @@ import { join, resumeSession, requireUser, getUser, clearSession } from "@/lib/s
 import * as svc from "@/lib/services";
 import { db } from "@/lib/db";
 import { runAgent, type ChatTurn } from "@/lib/agent/run";
+import { rateLimit } from "@/lib/ratelimit";
+import { otpEnforced, requestOtp, verifyOtp } from "@/lib/otp";
 
 /** Server actions — thin wrappers: session + service call + revalidate.
  *  Every mutation here has a sibling in the agent tool registry calling
@@ -22,8 +24,18 @@ const attempt = async <T>(fn: () => Promise<T>): Promise<Result<T>> => {
   }
 };
 
-export async function joinAction(phone: string, hint?: string) {
+/** Ask for a verification code. Returns devCode only when no sender exists. */
+export async function requestOtpAction(phone: string) {
+  return attempt(() => requestOtp(phone));
+}
+
+export async function joinAction(phone: string, hint?: string, otp?: string) {
   return attempt(async () => {
+    rateLimit(`join:${phone.replace(/\D/g, "")}`, 5, 60 * 60 * 1000, "joining");
+    if (otpEnforced()) {
+      if (!otp) return { otpRequired: true as const, name: null };
+      await verifyOtp(phone, otp);
+    }
     const u = await join(phone, hint);
     revalidatePath("/");
     revalidatePath("/me");
@@ -32,8 +44,13 @@ export async function joinAction(phone: string, hint?: string) {
   });
 }
 
-export async function signInAction(phone: string) {
+export async function signInAction(phone: string, otp?: string) {
   return attempt(async () => {
+    rateLimit(`join:${phone.replace(/\D/g, "")}`, 5, 60 * 60 * 1000, "signing in");
+    if (otpEnforced()) {
+      if (!otp) return { otpRequired: true as const, name: null };
+      await verifyOtp(phone, otp);
+    }
     const u = await resumeSession(phone);
     revalidatePath("/");
     revalidatePath("/me");
@@ -86,6 +103,7 @@ export async function rsvpAction(slug: string, status: svc.RsvpStatus) {
 export async function chatSendAction(slug: string, body: string) {
   return attempt(async () => {
     const user = await requireUser();
+    rateLimit(`chat:${user.id}`, 20, 60 * 1000, "chatting");
     await svc.sendMessage(slug, user.id, body);
   });
 }
@@ -131,6 +149,23 @@ export async function shotAction(
   });
 }
 
+/** sign your one shot ✶ one line, revealed with the album */
+export async function shotNoteAction(slug: string, note: string) {
+  return attempt(async () => {
+    const user = await requireUser();
+    await svc.addShotNote(slug, user.id, note);
+  });
+}
+
+/** host-only: the one broadcast ♥ in the album footer */
+export async function hostToastAction(slug: string, body: string) {
+  return attempt(async () => {
+    const user = await requireUser();
+    await svc.hostToast(user.id, slug, body);
+    revalidatePath(`/e/${slug}/reveal`);
+  });
+}
+
 export async function tapAction(slug: string, toUserId: string, kind: svc.TapKind) {
   return attempt(async () => {
     const user = await requireUser();
@@ -164,6 +199,37 @@ export async function restyleAction(slug: string, patch: svc.RestylePatch) {
   });
 }
 
+/** host-only: fix the details — title, when, where, capacity */
+export async function updateEventAction(
+  slug: string,
+  patch: {
+    title?: string;
+    address?: string;
+    capacity?: number;
+    startsAt?: string; // ISO
+    vibe?: string;
+    finePrint?: string;
+  },
+) {
+  return attempt(async () => {
+    const user = await requireUser();
+    await svc.updateEvent(user.id, slug, {
+      ...patch,
+      startsAt: patch.startsAt ? new Date(patch.startsAt) : undefined,
+    });
+    revalidatePath(`/e/${slug}`);
+  });
+}
+
+/** host-only: call the night off. everyone going hears at once. */
+export async function cancelEventAction(slug: string, reason?: string) {
+  return attempt(async () => {
+    const user = await requireUser();
+    await svc.cancelEvent(user.id, slug, reason);
+    revalidatePath(`/e/${slug}`);
+  });
+}
+
 /** host-only: re-roll the whole look in one tap */
 export async function shuffleLookAction(slug: string) {
   return attempt(async () => {
@@ -187,6 +253,7 @@ export async function revealNowAction(slug: string) {
 export async function agentSendAction(message: string) {
   return attempt(async () => {
     const user = await requireUser();
+    rateLimit(`agent:${user.id}`, 10, 60 * 1000, "agent chatting");
     const clean = message.trim().slice(0, 600);
     if (!clean) throw new Error("say something");
 

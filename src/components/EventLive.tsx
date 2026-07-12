@@ -2,13 +2,17 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { motion, useReducedMotion, AnimatePresence } from "motion/react";
 import IdentityGate from "./IdentityGate";
 import OneShotCTA from "./OneShotCTA";
 import Poster from "./Poster";
+import { personalInk } from "@/lib/design-spec";
 import CrowdChip from "./CrowdChip";
+import CrowdContactSheet from "./CrowdContactSheet";
 import SectionLabel from "./SectionLabel";
 import Logo from "./Logo";
+import { CROWD_SHEET_MIN, CROWD_SHEET_COLS } from "@/lib/crowd-sheet";
 import {
   rsvpAction,
   chatSendAction,
@@ -33,6 +37,7 @@ interface LiveState {
   checkedInCount: number;
   shotCount: number;
   revealed: boolean;
+  canceled: boolean;
   isHost: boolean;
   doorCode: string | null;
   address: string | null;
@@ -41,7 +46,7 @@ interface LiveState {
     status: string;
     guestNumber: number;
     checkedIn: boolean;
-    knocking?: boolean; // deprecated — always false after instant check-in
+    knocking?: boolean; // deprecated ✶ always false after instant check-in
     tookShot: boolean;
   } | null;
   lineup: {
@@ -95,7 +100,7 @@ function PassportStamp({
   return (
     <div
       aria-hidden
-      className="pointer-events-none select-none"
+      className="crayon pointer-events-none select-none"
       style={{ transform: `rotate(${rotate}deg)` }}
     >
       <div
@@ -259,6 +264,17 @@ const crowdLabel = (started: boolean) =>
 
 type LineupGuest = LiveState["lineup"][number];
 
+function lineupGuests(lineup: LineupGuest[]) {
+  return lineup.map((g) => ({
+    userId: g.userId,
+    name: g.name,
+    guestNumber: g.guestNumber,
+    hasAvatar: g.hasAvatar,
+    soft: g.status === "manifesting",
+    checkedIn: g.checkedIn,
+  }));
+}
+
 function CrowdModal({
   lineup,
   started,
@@ -270,6 +286,12 @@ function CrowdModal({
   linkable: boolean;
   onClose: () => void;
 }) {
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -282,16 +304,18 @@ function CrowdModal({
     };
   }, [onClose]);
 
-  return (
+  if (!mounted) return null;
+
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 p-4 sm:items-center"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-ink/40 p-4"
       onClick={onClose}
       role="dialog"
       aria-modal
       aria-label={crowdLabel(started)}
     >
       <div
-        className="flex max-h-[85dvh] w-full max-w-xl flex-col border-2 border-ink bg-paper shadow-[6px_6px_0_var(--color-butter)]"
+        className="flex max-h-[min(85dvh,720px)] w-full max-w-xl flex-col border-2 border-ink bg-paper shadow-[6px_6px_0_var(--color-butter)]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-baseline justify-between gap-3 border-b-2 border-ink px-4 py-3">
@@ -311,6 +335,12 @@ function CrowdModal({
           </button>
         </div>
         <div className="overflow-y-auto px-4 py-4">
+          {lineup.length > CROWD_SHEET_MIN ? (
+            <CrowdContactSheet
+              guests={lineupGuests(lineup)}
+              profileHref={linkable ? (name) => `/u/${name}` : undefined}
+            />
+          ) : (
           <div className="grid grid-cols-3 gap-x-3 gap-y-4 sm:grid-cols-4">
             {lineup.map((g) => (
               <CrowdChip
@@ -325,9 +355,11 @@ function CrowdModal({
               />
             ))}
           </div>
+          )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -358,11 +390,19 @@ function CrowdWall({
       </p>
     );
 
-  const shown = lineup.slice(0, CROWD_PREVIEW);
+  const sheet = lineup.length > CROWD_SHEET_MIN;
+  const shown = sheet ? lineup : lineup.slice(0, CROWD_PREVIEW);
   const hasMore = lineup.length > CROWD_PREVIEW;
 
   return (
     <>
+      {sheet ? (
+        <CrowdContactSheet
+          guests={lineupGuests(lineup)}
+          profileHref={linkable ? (name) => `/u/${name}` : undefined}
+          limit={CROWD_SHEET_COLS}
+        />
+      ) : (
       <div className="grid grid-cols-3 gap-x-3 gap-y-4 sm:grid-cols-4">
         {shown.map((g) => (
           <CrowdChip
@@ -377,6 +417,7 @@ function CrowdWall({
           />
         ))}
       </div>
+      )}
       {hasMore && (
         <button
           type="button"
@@ -418,7 +459,7 @@ function HostConsole({
       <div className="relative mt-1 w-fit">
         <span
           aria-hidden
-          className="absolute inset-0 select-none text-4xl font-extrabold lowercase leading-none tracking-tight"
+          className="crayon absolute inset-0 select-none text-4xl font-extrabold lowercase leading-none tracking-tight"
           style={{
             fontFamily: "var(--font-display)",
             color: "transparent",
@@ -478,6 +519,30 @@ function HostConsole({
         </div>
       </div>
 
+      {/* the numbers — a strip, not a dashboard */}
+      <p className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1.5 font-mono text-[10px] tracking-[0.18em] text-smoke">
+        <span className="bg-butter px-1.5 py-0.5 text-ink">
+          {state.spotsTaken} yes
+        </span>
+        <span className="bg-powder px-1.5 py-0.5 text-ink">
+          {state.lineup.filter((g) => g.status === "manifesting").length} maybe
+        </span>
+        {state.lineup.filter((g) => g.status === "waitlist").length > 0 && (
+          <span className="bg-powder px-1.5 py-0.5 text-ink">
+            {state.lineup.filter((g) => g.status === "waitlist").length} on the bench
+          </span>
+        )}
+        <span className="bg-butter px-1.5 py-0.5 text-ink">
+          {state.shotCount} shots
+        </span>
+        {started && state.spotsTaken > 0 && (
+          <span>
+            ✶ {Math.round((state.checkedInCount / state.spotsTaken) * 100)}% of
+            yeses walked in
+          </span>
+        )}
+      </p>
+
       {!state.revealed && started && (
         <div className="mt-3 flex justify-end">
           <button
@@ -512,13 +577,13 @@ export default function EventLive({
     try {
       const res = await fetch(`/api/events/${slug}/state`, { cache: "no-store" });
       if (!res.ok) {
-        setLoadError("couldn't load the lineup — try refreshing");
+        setLoadError("couldn't load the lineup ✶ try refreshing");
         return;
       }
       setState(await res.json());
       setLoadError(null);
     } catch {
-      setLoadError("couldn't load the lineup — try refreshing");
+      setLoadError("couldn't load the lineup ✶ try refreshing");
     }
   }, [slug]);
 
@@ -566,6 +631,12 @@ export default function EventLive({
 
   return (
     <div className="flex flex-col gap-10">
+      {state.canceled && (
+        <p className="border-4 border-ink bg-butter px-4 py-4 text-center font-bold">
+          this night was called off. rain check ✶
+        </p>
+      )}
+
       {/* ---------------- host view ---------------- */}
       {state.isHost && (
         <HostConsole
@@ -580,6 +651,7 @@ export default function EventLive({
 
       {/* ---------------- guest view ---------------- */}
       {!state.isHost &&
+        !state.canceled &&
         (!me || declined ? (
           /* rsvp — three honest options */
           <div className="flex flex-col gap-3">
@@ -593,7 +665,7 @@ export default function EventLive({
                 onClick={() => doRsvp("in")}
                 className="border-2 border-ink bg-ink px-6 py-2.5 text-sm font-bold text-paper transition-colors hover:border-vermilion hover:bg-vermilion"
               >
-                yes
+                {state.spotsTaken >= state.capacity ? "join the waitlist" : "yes"}
               </button>
               <button
                 onClick={() => doRsvp("manifesting")}
@@ -662,6 +734,11 @@ export default function EventLive({
               !me.tookShot && !state.revealed && <OneShotCTA slug={slug} />
             ) : (
               <>
+                {me.status === "waitlist" && (
+                  <p className="w-fit border-2 border-ink bg-powder px-3 py-1.5 font-mono text-xs tracking-widest">
+                    you&apos;re on the bench ✶ first opening is yours. we&apos;ll text you
+                  </p>
+                )}
                 <div className="flex flex-wrap items-baseline gap-x-5 gap-y-2 font-mono text-sm">
                   {me.status !== "in" && (
                     <button onClick={() => doRsvp("in")} className="cta-underline">
@@ -733,7 +810,8 @@ export default function EventLive({
                 className="text-sm"
               >
                 <span
-                  className={`font-mono text-xs ${m.isAgent ? "text-vermilion" : "text-smoke"}`}
+                  className={`font-mono text-xs font-semibold ${m.isAgent ? "text-vermilion" : ""}`}
+                  style={m.isAgent ? undefined : { color: personalInk(m.from) }}
                 >
                   {m.from}:
                 </span>{" "}

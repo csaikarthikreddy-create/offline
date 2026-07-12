@@ -19,7 +19,7 @@ export default async function PeoplePage() {
       <SectionLabel>your people</SectionLabel>
       <PeopleList connections={connections} />
       <p className="mt-8 font-mono text-[10px] tracking-widest text-smoke">
-        numbers appear here only after a double yes <Star className="text-smoke" />
+        the text button unlocks only after a double yes <Star className="text-smoke" />
       </p>
     </main>
   );

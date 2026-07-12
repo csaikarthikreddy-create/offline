@@ -15,7 +15,7 @@ export default function Landing() {
             <Logo size="hero" />
           </div>
           <p className="font-quote text-xl italic text-smoke">
-            text one sentence. get a party. phones down at the door — the night
+            text one sentence. get a party. phones down at the door ✶ the night
             develops in the morning.
           </p>
           <div className="flex flex-wrap items-center gap-4">
@@ -44,7 +44,7 @@ export default function Landing() {
               <p className="text-base">
                 <span className="font-bold">the page is the poster.</span>{" "}
                 <span className="text-smoke">
-                  one sentence in, poster-grade invite out — rsvp built in.
+                  one sentence in, poster-grade invite out ✶ rsvp built in.
                 </span>
               </p>
             </li>

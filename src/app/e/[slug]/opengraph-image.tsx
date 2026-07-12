@@ -2,24 +2,50 @@ import { ImageResponse } from "next/og";
 import { readFile } from "fs/promises";
 import path from "path";
 import { getEventBySlug } from "@/lib/services";
-import { paletteFor, parseDesignSpec } from "@/lib/design-spec";
+import { paletteFor, parseDesignSpec, PAPER_TINTS } from "@/lib/design-spec";
 import { packFor } from "@/lib/stylepacks";
+import type { TitleFontId, TextEffectId } from "@/lib/poster-fonts";
 
-/** The link preview IS the poster — rendered server-side to a real PNG
- *  (Satori via next/og). Same design tokens as the live SVG poster:
- *  paper + ink + the design-spec's two accent inks, real crisp type,
- *  nothing diffusion-hallucinated. */
+/** The link preview IS the poster — same DesignSpec tokens as the live SVG:
+ *  the event's title font, text effect, paper tint, flair, and free inks.
+ *  Satori can't run SVG filters, so effects/flairs are approximated with
+ *  text-shadow and plain boxes — same ink, same vibe, zero drift. */
 
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 export const alt = "the invite";
 
-const PAPER = "#FAFAFA";
 const INK = "#0A0A0A";
 const FLASH = "#FF2D92";
 
 const font = (file: string) =>
   readFile(path.join(process.cwd(), "src/assets/fonts", file));
+
+/** fontId → ttf on disk. unbounded ships variable-only; dela stands in. */
+const FONT_FILES: Record<TitleFontId, { file: string; name: string }> = {
+  dela: { file: "DelaGothicOne-Regular.ttf", name: "Title" },
+  bungeeShade: { file: "BungeeShade-Regular.ttf", name: "Title" },
+  rubikMono: { file: "RubikMonoOne-Regular.ttf", name: "Title" },
+  unbounded: { file: "DelaGothicOne-Regular.ttf", name: "Title" },
+  shrikhand: { file: "Shrikhand-Regular.ttf", name: "Title" },
+  titan: { file: "TitanOne-Regular.ttf", name: "Title" },
+  bungee: { file: "Bungee-Regular.ttf", name: "Title" },
+  glitch: { file: "RubikGlitch-Regular.ttf", name: "Title" },
+};
+
+const effectShadow = (fx: TextEffectId | undefined, accent: string, accentB: string) => {
+  switch (fx) {
+    case "glow":
+      return `0 0 18px ${accent}99`;
+    case "riso3d":
+      return `4px 4px 0 ${accent}, 8px 8px 0 ${accentB}`;
+    case "outline":
+    case "pop":
+    case "marker":
+    default:
+      return `5px 5px 0 ${accent}`;
+  }
+};
 
 const fmtWhen = (d: Date) =>
   `${d
@@ -35,16 +61,20 @@ export default async function Image({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const [event, dela, orbitron] = await Promise.all([
-    getEventBySlug(slug),
-    font("DelaGothicOne-Regular.ttf"),
+  const event = await getEventBySlug(slug);
+  const spec = event ? parseDesignSpec(event.designSpec) : null;
+  const pack = event ? packFor(event.stylePack) : null;
+
+  const fontId: TitleFontId = spec?.titleFont ?? "dela";
+  const [titleFont, orbitron] = await Promise.all([
+    font(FONT_FILES[fontId].file).catch(() => font("DelaGothicOne-Regular.ttf")),
     font("Orbitron-Bold.ttf"),
   ]);
 
-  const spec = event ? parseDesignSpec(event.designSpec) : null;
-  const pack = event ? packFor(event.stylePack) : null;
   const accent = paletteFor(spec)?.accent ?? pack?.inkA ?? FLASH;
   const accentB = paletteFor(spec)?.accentB ?? pack?.inkB ?? INK;
+  const sheet = PAPER_TINTS[spec?.paperTint ?? "paper"].hex;
+  const flair = spec?.flair && spec.flair !== "auto" ? spec.flair : "none";
 
   const title = event?.title ?? "offline";
   const inCount = event
@@ -64,43 +94,104 @@ export default async function Image({
           height: "100%",
           display: "flex",
           flexDirection: "column",
-          background: PAPER,
-          padding: 48,
+          background: sheet,
+          backgroundImage: `linear-gradient(115deg, ${accent}14 0%, ${sheet}00 45%, ${accentB}12 100%)`,
+          padding: 56,
           position: "relative",
         }}
       >
+        {/* flair approximations — same ink, satori-safe geometry */}
+        {flair === "checker" &&
+          Array.from({ length: 18 }, (_, i) => (
+            <div
+              key={`c${i}`}
+              style={{
+                position: "absolute",
+                display: "flex",
+                width: 35,
+                height: 35,
+                ...(i < 9
+                  ? { left: 0, top: i * 70 }
+                  : { right: 0, top: (i - 9) * 70 + 35 }),
+                background: i % 2 ? accent : INK,
+                opacity: 0.75,
+              }}
+            />
+          ))}
+        {flair === "scallop" &&
+          Array.from({ length: 16 }, (_, i) => (
+            <div
+              key={`s${i}`}
+              style={{
+                position: "absolute",
+                display: "flex",
+                width: 76,
+                height: 76,
+                borderRadius: 76,
+                top: -38,
+                left: i * 76,
+                background: i % 2 ? accent : accentB,
+                opacity: 0.85,
+              }}
+            />
+          ))}
+        {flair === "halftone" &&
+          Array.from({ length: 24 }, (_, i) => {
+            const gx = i % 6;
+            const gy = Math.floor(i / 6);
+            const r = Math.max(3, 16 - (gx + gy) * 2.2);
+            return (
+              <div
+                key={`h${i}`}
+                style={{
+                  position: "absolute",
+                  display: "flex",
+                  width: r * 2,
+                  height: r * 2,
+                  borderRadius: r * 2,
+                  left: 24 + gx * 44,
+                  bottom: 20 + gy * 44,
+                  background: gx % 2 === gy % 2 ? accentB : accent,
+                  opacity: 0.4,
+                }}
+              />
+            );
+          })}
+        {flair === "rays" && (
+          <div
+            style={{
+              position: "absolute",
+              display: "flex",
+              right: -220,
+              top: -220,
+              width: 560,
+              height: 560,
+              borderRadius: 560,
+              backgroundImage: `radial-gradient(circle, ${accent}42 0%, ${accent}00 70%)`,
+            }}
+          />
+        )}
+        {flair === "grid" && (
+          <div
+            style={{
+              position: "absolute",
+              display: "flex",
+              inset: 0,
+              backgroundImage: `linear-gradient(${accentB}22 1.5px, transparent 1.5px), linear-gradient(90deg, ${accentB}22 1.5px, transparent 1.5px)`,
+              backgroundSize: "44px 44px",
+            }}
+          />
+        )}
+
         {/* accent frame */}
         <div
           style={{
             position: "absolute",
-            top: 20,
-            left: 20,
-            right: 20,
-            bottom: 20,
+            top: 22,
+            left: 22,
+            right: 22,
+            bottom: 22,
             border: `3px solid ${accent}`,
-            display: "flex",
-          }}
-        />
-        {/* accent corner blocks */}
-        <div
-          style={{
-            position: "absolute",
-            right: 20,
-            top: 20,
-            width: 130,
-            height: 130,
-            background: accent,
-            display: "flex",
-          }}
-        />
-        <div
-          style={{
-            position: "absolute",
-            right: 20,
-            top: 160,
-            width: 130,
-            height: 44,
-            background: accentB,
             display: "flex",
           }}
         />
@@ -119,13 +210,14 @@ export default async function Image({
 
         <div
           style={{
-            fontFamily: "Dela",
-            fontSize: title.length > 22 ? 68 : 96,
+            fontFamily: "Title",
+            fontSize: title.length > 22 ? 64 : 92,
             color: INK,
-            lineHeight: 1.05,
-            marginTop: 40,
-            maxWidth: 960,
+            lineHeight: 1.08,
+            marginTop: 36,
+            maxWidth: 980,
             display: "flex",
+            textShadow: effectShadow(spec?.textEffect, accent, accentB),
           }}
         >
           {title.toLowerCase()}
@@ -167,9 +259,11 @@ export default async function Image({
               }}
             >
               {event
-                ? spotsLeft > 0
-                  ? `${String(spotsLeft).padStart(2, "0")}/${event.capacity} spots left · rsvp = one tap`
-                  : "spots gone. manifest harder."
+                ? event.canceledAt
+                  ? "called off. rain check."
+                  : spotsLeft > 0
+                    ? `${String(spotsLeft).padStart(2, "0")}/${event.capacity} spots left · rsvp = one tap`
+                    : "spots gone. join the waitlist."
                 : "phones down at the door"}
             </div>
           </div>
@@ -179,7 +273,7 @@ export default async function Image({
     {
       ...size,
       fonts: [
-        { name: "Dela", data: dela, weight: 400 as const, style: "normal" as const },
+        { name: "Title", data: titleFont, weight: 400 as const, style: "normal" as const },
         { name: "Orbitron", data: orbitron, weight: 700 as const, style: "normal" as const },
       ],
     },

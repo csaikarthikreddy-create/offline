@@ -4,6 +4,8 @@ import { getEventBySlug } from "@/lib/services";
 import { getUserId } from "@/lib/session";
 import { paletteFor, parseDesignSpec } from "@/lib/design-spec";
 import PosterPanel from "@/components/PosterPanel";
+import EventTint from "@/components/EventTint";
+import EventEdit from "@/components/EventEdit";
 import EventLive from "@/components/EventLive";
 
 export const dynamic = "force-dynamic";
@@ -13,13 +15,13 @@ type Props = { params: Promise<{ slug: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const event = await getEventBySlug(slug);
-  if (!event) return { title: "offline" };
+  if (!event) return { title: "OFFLINE" };
   const inCount = event.rsvps.filter(
     (r) => r.status === "in" && r.userId !== event.hostId,
   ).length;
   const description = `${Math.max(0, event.capacity - inCount)} of ${event.capacity} spots left. rsvp = one tap. one shot at the door.`;
   return {
-    title: `${event.title} · offline`,
+    title: "OFFLINE",
     description,
     openGraph: {
       title: `${event.title} · offline`,
@@ -46,6 +48,7 @@ export default async function EventPage({ params }: Props) {
 
   return (
     <main className="flex-1">
+      {palette && <EventTint accent={palette.accent} accentB={palette.accentB} />}
       <div className="mx-auto flex w-full max-w-xl flex-col gap-8 px-5 py-6">
         <PosterPanel
           slug={slug}
@@ -69,6 +72,19 @@ export default async function EventPage({ params }: Props) {
             flair: spec?.flair,
           }}
         />
+
+        {isHost && (
+          <EventEdit
+            slug={slug}
+            canceled={!!event.canceledAt}
+            current={{
+              title: event.title,
+              address: event.address,
+              capacity: event.capacity,
+              startsAt: event.startsAt.toISOString(),
+            }}
+          />
+        )}
 
         {!isHost && (
           <p className="font-mono text-xs tracking-widest text-smoke">

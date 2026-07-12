@@ -29,12 +29,12 @@ export default function Logo({
         {hero && (
           <span
             aria-hidden
-            className="absolute inset-0 select-none font-extrabold lowercase leading-none tracking-tight transition-transform duration-200 group-hover:translate-x-0 group-hover:translate-y-0"
+            className="crayon absolute inset-0 select-none font-extrabold lowercase leading-none tracking-tight transition-transform duration-200 group-hover:translate-x-0 group-hover:translate-y-0"
             style={{
               fontFamily: "var(--font-display)",
               fontSize: "3.75rem",
               color: "transparent",
-              WebkitTextStroke: "2px var(--color-echo)",
+              WebkitTextStroke: "2px var(--color-pink)",
               opacity: 0.9,
               transform: "translate(4px, 3px)",
             }}
@@ -50,7 +50,7 @@ export default function Logo({
           }}
         >
           offline
-          <span className="text-vermilion">.</span>
+          <span className="text-pink">.</span>
         </span>
       </span>
       {/* dead signal bars — the last one struck out */}
@@ -59,7 +59,7 @@ export default function Logo({
         height={iconSize}
         viewBox="0 0 24 24"
         aria-hidden
-        className="shrink-0 self-end"
+        className="crayon crayon-wiggle shrink-0 self-end"
         style={{ marginBottom: iconOffset }}
       >
         <rect x="2" y="14" width="4" height="8" fill="currentColor" />
@@ -78,7 +78,7 @@ export default function Logo({
           y1="24"
           x2="24"
           y2="0"
-          stroke="var(--color-flash)"
+          stroke="var(--color-pink)"
           strokeWidth="2.5"
         />
       </svg>

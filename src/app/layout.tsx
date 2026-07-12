@@ -7,6 +7,7 @@ import {
   Caveat,
   Reenie_Beanie,
 } from "next/font/google";
+import CrayonDefs from "@/components/CrayonDefs";
 import Grain from "@/components/Grain";
 import Nav from "@/components/Nav";
 import { GradientBackground } from "@/components/ui/cotton-bubblegum-lilac";
@@ -45,15 +46,20 @@ const playfair = Playfair_Display({
 });
 
 export const metadata: Metadata = {
-  title: "offline",
+  title: "OFFLINE",
   description:
     "text one sentence, get a party. one shot at the door. taps turn strangers into your people.",
+  icons: {
+    icon: [{ url: "/favicon.gif", type: "image/gif", sizes: "32x32" }],
+    shortcut: ["/favicon.gif"],
+    apple: [{ url: "/apple-icon", type: "image/png", sizes: "180x180" }],
+  },
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#ff2d92",
+  themeColor: "#f8de7e",
 };
 
 export default function RootLayout({
@@ -65,7 +71,15 @@ export default function RootLayout({
         suppressHydrationWarning
         className={`${inter.variable} ${jbmono.variable} ${playfair.variable} ${bricolage.variable} ${caveat.variable} ${reenie.variable} flex min-h-dvh flex-col text-ink`}
       >
+        {/* theme before paint: saved pick, else after-dark by the clock */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "(function(){try{var t=localStorage.getItem('offline-theme');if(t!=='dark'&&t!=='light'){var h=new Date().getHours();t=(h>=20||h<6)?'dark':'light';}document.documentElement.dataset.theme=t;}catch(e){}})()",
+          }}
+        />
         <GradientBackground className="fixed inset-0 -z-10" />
+        <CrayonDefs />
         <Nav />
         <div className="flex min-h-0 flex-1 flex-col">{children}</div>
         <Grain />

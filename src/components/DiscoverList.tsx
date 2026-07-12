@@ -46,7 +46,7 @@ export default function DiscoverList({
   if (events.length === 0) {
     return (
       <p className="font-quote italic text-smoke">
-        {empty ?? "nothing on the calendar yet. be the first — text one sentence."}
+        {empty ?? "nothing on the calendar yet. be the first ✶ text one sentence."}
       </p>
     );
   }

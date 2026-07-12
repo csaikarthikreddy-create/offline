@@ -12,7 +12,7 @@ export default function SectionLabel({
     <h2
       className={`mb-2 font-mono text-xs tracking-widest text-smoke ${className}`}
     >
-      {mark && <span className="mr-1.5 bg-butter px-1 text-ink">✶</span>}
+      {mark && <span className="crayon crayon-wiggle mr-1.5 inline-block bg-butter px-1 text-ink">✶</span>}
       {children}
     </h2>
   );
@@ -40,7 +40,7 @@ export function EchoTitle({
     <div className="relative w-fit max-w-full">
       <span
         aria-hidden
-        className={`echo absolute inset-0 select-none font-extrabold lowercase leading-none tracking-tight ${className}`}
+        className={`echo crayon absolute inset-0 select-none font-extrabold lowercase leading-none tracking-tight ${className}`}
         style={{
           fontFamily: "var(--font-display)",
           transform: "translate(3px, 2px)",

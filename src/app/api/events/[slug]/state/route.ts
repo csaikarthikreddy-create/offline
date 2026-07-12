@@ -43,6 +43,7 @@ export async function GET(
     checkedInCount,
     shotCount,
     revealed: !!event.revealedAt,
+    canceled: !!event.canceledAt,
     isHost,
     doorCode: isHost ? event.secretCode : null,
     // the address prints on the ticket once you're a yes (host always sees it)

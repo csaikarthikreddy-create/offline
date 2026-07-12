@@ -1,6 +1,7 @@
 import { db } from "./db";
 import { emit } from "./events";
 import { verifyDoorToken } from "./door";
+import { mediaUrl } from "./storage";
 import { pickFinePrint, pickPack, STYLE_PACKS } from "./stylepacks";
 import { needsRemint, uniqueFromHint, stemFromLegacy } from "./usernames";
 import {
@@ -249,6 +250,8 @@ export async function updateEvent(
   const event = await db.event.findUnique({ where: { slug } });
   if (!event) throw new Error("no such event");
   if (event.hostId !== hostId) throw new Error("only the host can edit");
+  const rescheduled =
+    patch.startsAt && +patch.startsAt !== +event.startsAt;
   const updated = await db.event.update({
     where: { id: event.id },
     data: {
@@ -269,6 +272,38 @@ export async function updateEvent(
     objectType: "event",
     objectId: event.id,
     eventId: event.id,
+  });
+  if (rescheduled) {
+    await emit({
+      actorId: hostId,
+      verb: "event.rescheduled",
+      objectType: "event",
+      objectId: event.id,
+      eventId: event.id,
+      meta: { slug: updated.slug, title: updated.title, startsAt: updated.startsAt.toISOString() },
+    });
+  }
+  return updated;
+}
+
+/** Host calls it off. Everyone who said yes hears immediately; the page
+ *  freezes rsvps and wears the notice. */
+export async function cancelEvent(hostId: string, slug: string, reason?: string) {
+  const event = await db.event.findUnique({ where: { slug } });
+  if (!event) throw new Error("no such event");
+  if (event.hostId !== hostId) throw new Error("only the host can cancel");
+  if (event.canceledAt) return event;
+  const updated = await db.event.update({
+    where: { id: event.id },
+    data: { canceledAt: new Date() },
+  });
+  await emit({
+    actorId: hostId,
+    verb: "event.canceled",
+    objectType: "event",
+    objectId: event.id,
+    eventId: event.id,
+    meta: { slug: event.slug, title: event.title, reason: reason?.slice(0, 140) },
   });
   return updated;
 }
@@ -330,7 +365,7 @@ export function splitEventsByDate<T extends { startsAt: Date }>(events: T[]) {
 
 // ---------- rsvp ----------
 
-export type RsvpStatus = "in" | "manifesting" | "not_perceived";
+export type RsvpStatus = "in" | "manifesting" | "not_perceived" | "waitlist";
 
 export async function rsvp(eventSlug: string, userId: string, status: RsvpStatus) {
   const event = await db.event.findUnique({
@@ -338,16 +373,24 @@ export async function rsvp(eventSlug: string, userId: string, status: RsvpStatus
     include: { rsvps: true },
   });
   if (!event) throw new Error("no such event");
+  if (event.canceledAt) throw new Error("this night was called off");
   if (event.hostId === userId)
     throw new Error("you're the host. you don't rsvp to your own party");
 
   const existing = event.rsvps.find((r) => r.userId === userId);
   const user = await db.user.findUniqueOrThrow({ where: { id: userId } });
 
+  const inCount = event.rsvps.filter(
+    (r) => r.status === "in" && r.userId !== event.hostId && r.userId !== userId,
+  ).length;
+  // full house: a yes becomes a waitlist spot instead of an error
+  const effective = status === "in" && inCount >= event.capacity ? "waitlist" : status;
+
   if (existing) {
+    const freedSpot = existing.status === "in" && effective !== "in";
     const updated = await db.rsvp.update({
       where: { id: existing.id },
-      data: { status },
+      data: { status: effective },
     });
     await emit({
       actorId: userId,
@@ -355,20 +398,15 @@ export async function rsvp(eventSlug: string, userId: string, status: RsvpStatus
       objectType: "rsvp",
       objectId: updated.id,
       eventId: event.id,
-      meta: { status, name: user.name, guestNumber: updated.guestNumber },
+      meta: { status: effective, name: user.name, guestNumber: updated.guestNumber },
     });
+    if (freedSpot) await promoteFromWaitlist(event.id);
     return updated;
   }
 
-  const inCount = event.rsvps.filter(
-    (r) => r.status === "in" && r.userId !== event.hostId,
-  ).length;
-  if (status === "in" && inCount >= event.capacity)
-    throw new Error("spots are gone. the counter hit zero");
-
   const guestNumber = event.rsvps.length + 1;
   const created = await db.rsvp.create({
-    data: { eventId: event.id, userId, status, guestNumber },
+    data: { eventId: event.id, userId, status: effective, guestNumber },
   });
   await emit({
     actorId: userId,
@@ -376,9 +414,42 @@ export async function rsvp(eventSlug: string, userId: string, status: RsvpStatus
     objectType: "rsvp",
     objectId: created.id,
     eventId: event.id,
-    meta: { status, name: user.name, guestNumber },
+    meta: { status: effective, name: user.name, guestNumber },
   });
   return created;
+}
+
+/** A spot opened — the oldest waitlisted guest slides in, and hears about it. */
+async function promoteFromWaitlist(eventId: string) {
+  const event = await db.event.findUnique({
+    where: { id: eventId },
+    include: { rsvps: { include: { user: true } } },
+  });
+  if (!event || event.canceledAt) return;
+  const inCount = event.rsvps.filter(
+    (r) => r.status === "in" && r.userId !== event.hostId,
+  ).length;
+  if (inCount >= event.capacity) return;
+  const next = event.rsvps
+    .filter((r) => r.status === "waitlist")
+    .sort((a, b) => +a.createdAt - +b.createdAt)[0];
+  if (!next) return;
+
+  await db.rsvp.update({ where: { id: next.id }, data: { status: "in" } });
+  await emit({
+    actorId: next.userId,
+    verb: "rsvp.promoted",
+    objectType: "rsvp",
+    objectId: next.id,
+    eventId: event.id,
+    meta: { name: next.user.name, guestNumber: next.guestNumber, slug: event.slug },
+  });
+  // tell them directly — a promotion nobody notices is a no-show
+  const { sendWhatsApp } = await import("./whatsapp");
+  await sendWhatsApp(
+    next.user.phone,
+    `a spot opened at "${event.title}" ♥ you're in. № ${String(next.guestNumber).padStart(3, "0")}.`,
+  ).catch(() => {});
 }
 
 export async function scratch(eventSlug: string, userId: string) {
@@ -529,11 +600,18 @@ export async function saveShot(
   )
     throw new Error("bad selfie");
 
+  // shots live in media storage, not the db — the row keeps a small ref
+  const { saveMedia } = await import("./storage");
+  const shotRef = await saveMedia("shots", r.id, dataUrl);
+  const selfieRef = selfieDataUrl
+    ? await saveMedia("selfies", r.id, selfieDataUrl)
+    : null;
+
   const updated = await db.rsvp.update({
     where: { id: r.id },
     data: {
-      shotData: dataUrl,
-      selfieData: selfieDataUrl ?? null,
+      shotData: shotRef,
+      selfieData: selfieRef,
       shotAt: new Date(),
     },
   });
@@ -843,6 +921,38 @@ export async function answerConsent(
 /** Everything the reveal page needs for one viewer: shots, my taps,
  *  my matches (with consent state), and connected numbers.
  *  Went = stamped — RSVP alone does not unlock the album. */
+/** One handwritten line on your polaroid ✶ revealed with the album. */
+export async function addShotNote(eventSlug: string, userId: string, note: string) {
+  const event = await db.event.findUnique({ where: { slug: eventSlug } });
+  if (!event) throw new Error("no such event");
+  if (event.revealedAt) throw new Error("the album already developed");
+  const r = await db.rsvp.findUnique({
+    where: { eventId_userId: { eventId: event.id, userId } },
+  });
+  if (!r?.shotData) throw new Error("take your one shot first");
+  if (r.shotNote) throw new Error("you already signed it");
+  const clean = note.trim().toLowerCase().slice(0, 48);
+  if (!clean) throw new Error("write something small");
+  return db.rsvp.update({ where: { id: r.id }, data: { shotNote: clean } });
+}
+
+/** The host's one broadcast ♥ ✶ stamped in the album footer + group chat. */
+export async function hostToast(hostId: string, eventSlug: string, body: string) {
+  const event = await db.event.findUnique({ where: { slug: eventSlug } });
+  if (!event) throw new Error("no such event");
+  if (event.hostId !== hostId) throw new Error("the toast is the host's");
+  if (!event.revealedAt) throw new Error("toast lands with the album");
+  const existing = await db.chatMessage.findFirst({
+    where: { eventId: event.id, kind: "toast" },
+  });
+  if (existing) throw new Error("one toast per night");
+  const clean = body.trim().toLowerCase().slice(0, 120);
+  if (!clean) throw new Error("say something warm");
+  return db.chatMessage.create({
+    data: { eventId: event.id, userId: hostId, body: clean, kind: "toast" },
+  });
+}
+
 export async function revealFor(eventSlug: string, userId: string) {
   const event = await db.event.findUnique({
     where: { slug: eventSlug },
@@ -862,7 +972,8 @@ export async function revealFor(eventSlug: string, userId: string) {
       userId: r.userId,
       name: r.user.name,
       guestNumber: r.guestNumber,
-      shotData: r.shotData!,
+      shotData: mediaUrl(r.shotData!),
+      shotNote: r.shotNote,
       shotAt: r.shotAt,
     }));
 
@@ -916,8 +1027,8 @@ export async function myShots(userId: string) {
     eventId: r.eventId,
     eventTitle: r.event.title,
     shotAt: r.shotAt,
-    shotData: r.shotData!,
-    selfieData: r.selfieData,
+    shotData: mediaUrl(r.shotData!),
+    selfieData: r.selfieData ? mediaUrl(r.selfieData) : r.selfieData,
   }));
 }
 
@@ -963,8 +1074,8 @@ export async function visibleShots(
         rsvpId: r.id,
         eventTitle: r.event.title,
         shotAt: r.shotAt,
-        shotData: r.shotData!,
-        selfieData: r.selfieData,
+        shotData: mediaUrl(r.shotData!),
+        selfieData: r.selfieData ? mediaUrl(r.selfieData) : r.selfieData,
       });
     }
   }
@@ -1215,16 +1326,40 @@ export async function myConnections(userId: string) {
   const otherIds = rows.map((c) => (c.aId === userId ? c.bId : c.aId));
   const others = await db.user.findMany({ where: { id: { in: otherIds } } });
   const byId = new Map(others.map((u) => [u.id, u]));
+
+  // met-again depth: distinct nights BOTH of you were stamped through the door
+  const myNights = await db.rsvp.findMany({
+    where: { userId, checkedInAt: { not: null } },
+    select: { eventId: true },
+  });
+  const myEventIds = myNights.map((r) => r.eventId);
+  const shared = otherIds.length
+    ? await db.rsvp.groupBy({
+        by: ["userId"],
+        where: {
+          userId: { in: otherIds },
+          eventId: { in: myEventIds },
+          checkedInAt: { not: null },
+        },
+        _count: { eventId: true },
+      })
+    : [];
+  const nightsWith = new Map(shared.map((g) => [g.userId, g._count.eventId]));
+
   return rows.map((c) => {
-    const other = byId.get(c.aId === userId ? c.bId : c.aId);
+    const otherId = c.aId === userId ? c.bId : c.aId;
+    const other = byId.get(otherId);
     return {
       id: c.id,
       kind: c.kind,
+      otherId,
+      hasAvatar: !!other?.avatarRsvpId,
       name: other?.name ?? "someone",
       phone: c.kind === "network" ? null : other?.phone ?? null,
       linkedin: c.kind === "network" ? other?.linkedin ?? null : null,
       eventTitle: c.event.title,
       connectedAt: c.connectedAt!,
+      nightsTogether: nightsWith.get(otherId) ?? 1,
     };
   });
 }

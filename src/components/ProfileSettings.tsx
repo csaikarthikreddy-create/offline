@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { updateSettingsAction } from "@/app/actions";
 import SignOutButton from "./SignOutButton";
+import ThemeToggle from "./ThemeToggle";
 
 /** Settings live behind a gear — network taps + linkedin. */
 export default function ProfileSettings({
@@ -135,6 +136,10 @@ export default function ProfileSettings({
           {error && (
             <p className="mt-3 text-sm text-flash">{error}</p>
           )}
+
+          <div className="mt-4 border-t border-hairline pt-3">
+            <ThemeToggle />
+          </div>
 
           <div className="mt-4 border-t border-hairline pt-3">
             <SignOutButton className="w-full border-2 border-ink/40 px-3 py-2 font-mono text-xs tracking-wide text-smoke transition-colors hover:border-ink hover:text-ink" />

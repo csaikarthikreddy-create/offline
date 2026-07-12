@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
-import { tapAction, consentAction } from "@/app/actions";
+import { tapAction, consentAction, hostToastAction } from "@/app/actions";
+import { CROWD_SHEET_MIN } from "@/lib/crowd-sheet";
+import CrowdContactSheet from "./CrowdContactSheet";
 /** 12h after start: every One Shot develops at once (staggered grain→image),
  *  then taps — network / crush / bff, double-blind, numbers shared only
  *  after the agent gets a yes from both. */
@@ -12,6 +14,7 @@ interface Shot {
   name: string;
   guestNumber: number;
   shotData: string;
+  shotNote?: string | null;
 }
 interface Match {
   id: string;
@@ -42,6 +45,8 @@ export default function RevealAlbum({
   tapsCloseLabel,
   tapsOpen,
   networkOpen,
+  isHost,
+  toast,
 }: {
   slug: string;
   viewerId: string;
@@ -52,12 +57,17 @@ export default function RevealAlbum({
   tapsCloseLabel: string;
   tapsOpen: boolean;
   networkOpen: boolean;
+  isHost: boolean;
+  toast: string | null;
 }) {
   const reduced = useReducedMotion();
   const [matches, setMatches] = useState(initialMatches);
   const [tapped, setTapped] = useState(myTapped);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const [sheet, setSheet] = useState(shots.length > CROWD_SHEET_MIN);
+  const [zoom, setZoom] = useState<Shot | null>(null);
+  const [toastBusy, setToastBusy] = useState(false);
 
   const visible = query.trim()
     ? shots.filter((s) =>
@@ -86,6 +96,41 @@ export default function RevealAlbum({
     if (yes) location.reload();
   };
 
+  const tapRow = (shot: Shot, size = "h-6 w-6 text-sm") => {
+    if (!tapsOpen || shot.userId === viewerId) return null;
+    const myTaps = tapped[shot.userId] ?? [];
+    return (
+      <div className="absolute bottom-1.5 right-1.5 flex gap-1.5">
+        {KINDS.map((k, j) => {
+          const done = myTaps.includes(k);
+          const locked = k === "network" && !networkOpen;
+          return (
+            <button
+              key={k}
+              disabled={done || locked}
+              aria-label={done ? `${k} tapped` : `tap ${k}`}
+              title={locked ? "open network taps in settings (+ linkedin)" : k}
+              onClick={(e) => {
+                e.stopPropagation();
+                doTap(shot.userId, k);
+              }}
+              className={`flex ${size} items-center justify-center rounded-full border-2 transition-transform ${
+                done
+                  ? "border-flash bg-flash/90 shadow-[0_0_0_2px_#fafafa]"
+                  : locked
+                    ? "border-smoke/40 bg-paper/60 opacity-45"
+                    : "border-ink bg-paper/90 hover:-translate-y-0.5 hover:scale-110 active:scale-95"
+              }`}
+              style={done ? { transform: `rotate(${(j - 1) * 10}deg)` } : undefined}
+            >
+              {KIND_EMOJI[k]}
+            </button>
+          );
+        })}
+      </div>
+    );
+  };
+
   const pending = matches.filter((m) => m.myConsent === null);
   const connected = matches.filter(
     (m) => m.otherPhone || m.otherLinkedin,
@@ -103,7 +148,7 @@ export default function RevealAlbum({
       {/* scarcity is the point — the note doesn't last either */}
       {tapsOpen && hoursLeft !== null && hoursLeft <= 48 && (
         <p className="w-fit border-2 border-ink bg-butter px-3 py-1.5 font-mono text-xs tracking-widest">
-          ⏳ taps close in {hoursLeft <= 1 ? "under an hour" : `${hoursLeft}h`} —
+          ⏳ taps close in {hoursLeft <= 1 ? "under an hour" : `${hoursLeft}h`} ♥
           shoot your shot
         </p>
       )}
@@ -142,35 +187,51 @@ export default function RevealAlbum({
       )}
 
       {connected.length > 0 && (
-        <section className="border-2 border-ink p-4">
-          <p className="mb-2 font-mono text-xs tracking-widest text-smoke">
+        <section className="border-2 border-ink p-3">
+          <p className="mb-2 font-mono text-[10px] tracking-widest text-smoke">
             connected <span className="text-ink">✶</span> you both said yes
+            {connected.length > 1 && (
+              <span className="tnum ml-1 text-ink">{connected.length}</span>
+            )}
           </p>
-          {connected.map((m) => (
-            <p key={m.id} className="text-lg font-bold">
-              @{m.otherName}{" "}
-              {m.otherLinkedin ? (
-                <a
-                  href={m.otherLinkedin}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="cta-underline font-mono text-base font-normal"
-                >
-                  linkedin →
-                </a>
-              ) : (
-                <span className="font-mono text-base font-normal">
-                  {m.otherPhone}
-                </span>
-              )}{" "}
-              <span className="font-mono text-xs text-smoke">({m.kind})</span>
-            </p>
-          ))}
+          <ul
+            className={
+              connected.length > 6
+                ? "grid grid-cols-2 gap-x-3 gap-y-1 sm:grid-cols-3"
+                : "flex flex-col gap-1"
+            }
+          >
+            {connected.map((m) => (
+              <li key={m.id} className="min-w-0 leading-tight">
+                <span className="font-mono text-[11px] font-bold lowercase">
+                  @{m.otherName}
+                </span>{" "}
+                {m.otherLinkedin ? (
+                  <a
+                    href={m.otherLinkedin}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="cta-underline font-mono text-[10px] font-normal"
+                  >
+                    in →
+                  </a>
+                ) : m.otherPhone ? (
+                  <a
+                    href={`sms:${m.otherPhone.startsWith("+") ? m.otherPhone : `+${m.otherPhone}`}`}
+                    className="cta-underline font-mono text-[10px] font-normal"
+                  >
+                    text →
+                  </a>
+                ) : null}{" "}
+                <span className="font-mono text-[9px] text-smoke">({m.kind})</span>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 
       {/* big rooms need a finder — small ones don't */}
-      {shots.length > 12 && (
+      {shots.length > CROWD_SHEET_MIN && (
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
@@ -187,98 +248,179 @@ export default function RevealAlbum({
       ) : visible.length === 0 ? (
         <p className="font-quote italic text-smoke">nobody by that name.</p>
       ) : (
-        <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3">
-          {visible.map((s, i) => {
-            const myTaps = tapped[s.userId] ?? [];
-            return (
-              <motion.figure
-                key={s.userId}
-                initial={
-                  reduced
-                    ? false
-                    : { opacity: 0, filter: "grayscale(1) blur(6px) contrast(1.4)" }
-                }
-                animate={{ opacity: 1, filter: "grayscale(0.1) blur(0px) contrast(1.02)" }}
-                transition={{
-                  duration: 1.1,
-                  delay: reduced ? 0 : Math.min(i * 0.04, 1),
-                  ease: "easeOut",
-                }}
-                className="polaroid-film relative"
-                data-size="md"
-              >
-                <div className="polaroid-shell flex flex-col">
-                  <div className="polaroid-photo relative overflow-hidden">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={s.shotData}
-                      alt={`${s.name}'s one shot`}
-                      className="aspect-[3/4] w-full object-cover"
-                    />
-                    <div aria-hidden className="polaroid-digicam-haze" />
-                    <div aria-hidden className="polaroid-digicam-tint" />
+        sheet ? (
+        <CrowdContactSheet
+          guests={visible.map((sh) => ({
+            userId: sh.userId,
+            name: sh.name,
+            guestNumber: sh.guestNumber,
+            hasAvatar: true,
+            soft: false,
+            checkedIn: false,
+            shotSrc: sh.shotData,
+            tapped: (tapped[sh.userId] ?? []).length > 0,
+            onClick: () => setZoom(sh),
+          }))}
+        />
+        ) : (
+        <div className="grid grid-cols-3 gap-x-3 gap-y-4 sm:grid-cols-4">
+          {visible.map((s, i) => (
+            <motion.figure
+              key={s.userId}
+              initial={
+                reduced
+                  ? false
+                  : { opacity: 0, filter: "grayscale(1) blur(6px) contrast(1.4)" }
+              }
+              animate={{ opacity: 1, filter: "grayscale(0.1) blur(0px) contrast(1.02)" }}
+              transition={{
+                duration: 1.1,
+                delay: reduced ? 0 : Math.min(i * 0.04, 1),
+                ease: "easeOut",
+              }}
+              className="polaroid-film relative cursor-pointer"
+              data-size="sm"
+              onClick={() => setZoom(s)}
+            >
+              <div className="polaroid-shell flex flex-col">
+                <div className="polaroid-photo relative overflow-hidden">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={s.shotData}
+                    alt={`${s.name}'s one shot`}
+                    className="aspect-[3/4] w-full object-cover"
+                  />
+                  <div aria-hidden className="polaroid-digicam-haze" />
+                  <div aria-hidden className="polaroid-digicam-tint" />
+                  {tapRow(s)}
+                </div>
 
-                    {/* taps = stickers you slap on the photo */}
-                    {tapsOpen && s.userId !== viewerId && (
-                      <div className="absolute bottom-1.5 right-1.5 flex gap-1.5">
-                        {KINDS.map((k, j) => {
-                          const done = myTaps.includes(k);
-                          const locked = k === "network" && !networkOpen;
-                          return (
-                            <button
-                              key={k}
-                              disabled={done || locked}
-                              aria-label={done ? `${k} tapped` : `tap ${k}`}
-                              title={
-                                locked
-                                  ? "open network taps in settings (+ linkedin)"
-                                  : k
-                              }
-                              onClick={() => doTap(s.userId, k)}
-                              className={`flex h-8 w-8 items-center justify-center rounded-full border-2 text-base transition-transform ${
-                                done
-                                  ? "border-flash bg-flash/90 shadow-[0_0_0_2px_#fafafa]"
-                                  : locked
-                                    ? "border-smoke/40 bg-paper/60 opacity-45"
-                                    : "border-ink bg-paper/90 hover:-translate-y-0.5 hover:scale-110 active:scale-95"
-                              }`}
-                              style={
-                                done
-                                  ? { transform: `rotate(${(j - 1) * 10}deg)` }
-                                  : undefined
-                              }
-                            >
-                              {KIND_EMOJI[k]}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* handwritten film band */}
-                  <figcaption className="polaroid-band flex min-h-[1.9rem] items-baseline justify-center gap-1.5 px-1 pb-0.5 pt-0.5">
+                {/* handwritten film band ✶ name, №, and the dedication */}
+                <figcaption className="polaroid-band flex min-h-[1.35rem] flex-col items-center justify-center px-0.5 pb-0.5 pt-0.5">
+                  <span className="flex max-w-full items-baseline gap-1">
                     <span
-                      className="polaroid-caption truncate leading-none text-[#2c241c]"
-                      style={{ fontFamily: HAND, fontSize: 20 }}
+                      className="polaroid-caption min-w-0 truncate leading-none text-[#2c241c]"
+                      style={{ fontFamily: HAND, fontSize: 14 }}
                     >
                       @{s.name}
                     </span>
                     <span
-                      className="polaroid-date leading-none text-[#6a6258]"
-                      style={{ fontFamily: HAND, fontSize: 13 }}
+                      className="polaroid-date shrink-0 leading-none text-[#6a6258]"
+                      style={{ fontFamily: HAND, fontSize: 10 }}
                     >
                       № {pad(s.guestNumber)}
                     </span>
-                  </figcaption>
-                </div>
-              </motion.figure>
-            );
-          })}
+                  </span>
+                  {s.shotNote && (
+                    <span
+                      className="polaroid-date w-full truncate text-center leading-tight text-[#4a4238]"
+                      style={{ fontFamily: HAND, fontSize: 11 }}
+                    >
+                      &ldquo;{s.shotNote}&rdquo;
+                    </span>
+                  )}
+                </figcaption>
+              </div>
+            </motion.figure>
+          ))}
+        </div>
+        )
+      )}
+
+      {/* the lightbox ✶ one polaroid, big, with the stickers */}
+      {zoom && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/60 p-6"
+          onClick={() => setZoom(null)}
+          role="dialog"
+          aria-modal
+        >
+          <figure
+            className="polaroid-film w-full max-w-xs"
+            data-size="lg"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="polaroid-shell flex flex-col">
+              <div className="polaroid-photo relative overflow-hidden">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={zoom.shotData}
+                  alt={`${zoom.name}'s one shot`}
+                  className="aspect-[3/4] w-full object-cover"
+                />
+                <div aria-hidden className="polaroid-digicam-haze" />
+                <div aria-hidden className="polaroid-digicam-tint" />
+                {tapRow(zoom, "h-8 w-8 text-base")}
+              </div>
+              <figcaption className="polaroid-band flex min-h-[2rem] flex-col items-center justify-center px-1.5 pb-0.5 pt-0.5">
+                <span className="flex max-w-full items-baseline gap-1.5">
+                  <span
+                    className="polaroid-caption min-w-0 truncate leading-none text-[#2c241c]"
+                    style={{ fontFamily: HAND, fontSize: 20 }}
+                  >
+                    @{zoom.name}
+                  </span>
+                  <span
+                    className="polaroid-date shrink-0 leading-none text-[#6a6258]"
+                    style={{ fontFamily: HAND, fontSize: 13 }}
+                  >
+                    № {pad(zoom.guestNumber)}
+                  </span>
+                </span>
+                {zoom.shotNote && (
+                  <span
+                    className="polaroid-date max-w-full truncate text-center leading-tight text-[#4a4238]"
+                    style={{ fontFamily: HAND, fontSize: 14 }}
+                  >
+                    &ldquo;{zoom.shotNote}&rdquo;
+                  </span>
+                )}
+              </figcaption>
+            </div>
+            <button
+              onClick={() => setZoom(null)}
+              className="mx-auto mt-3 block border-2 border-paper px-4 py-1.5 font-mono text-xs text-paper hover:bg-paper hover:text-ink"
+            >
+              close ✕
+            </button>
+          </figure>
         </div>
       )}
 
       {error && <p className="text-sm text-vermilion">{error}</p>}
+
+      {/* the toast ♥ the host's one broadcast, stamped under the album */}
+      {toast ? (
+        <p className="border-2 border-ink bg-butter/50 px-4 py-3 text-center">
+          <span className="font-mono text-[10px] tracking-[0.3em] text-smoke">
+            ♥ from the host
+          </span>
+          <span
+            className="mt-1 block text-xl leading-snug text-ink"
+            style={{ fontFamily: HAND }}
+          >
+            &ldquo;{toast}&rdquo;
+          </span>
+        </p>
+      ) : isHost ? (
+        <button
+          onClick={async () => {
+            const body = window.prompt(
+              "one toast, printed under the album for everyone ♥",
+            );
+            if (!body?.trim()) return;
+            setToastBusy(true);
+            const res = await hostToastAction(slug, body);
+            setToastBusy(false);
+            if (!res.ok) return setError(res.error);
+            location.reload();
+          }}
+          disabled={toastBusy}
+          className="w-fit border-2 border-ink bg-butter px-4 py-2 font-mono text-xs tracking-wide transition-colors hover:bg-ink hover:text-paper disabled:opacity-50"
+        >
+          ♥ raise a toast to the room
+        </button>
+      ) : null}
 
       <p className="font-mono text-xs tracking-widest text-smoke">
         {tapsOpen

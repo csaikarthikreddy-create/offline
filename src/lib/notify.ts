@@ -96,6 +96,36 @@ export async function notify(e: DomainEvent) {
     });
   }
 
+  if (e.verb === "rsvp.promoted") {
+    await deliver({
+      eventId: e.eventId,
+      body: `off the bench ✶ № ${pad(Number(e.meta?.guestNumber ?? 0))} ${e.meta?.name} is in.`,
+    });
+  }
+
+  if (e.verb === "event.canceled") {
+    await deliver({
+      eventId: e.eventId,
+      body: `the host called it off${e.meta?.reason ? ` ✶ ${e.meta.reason}` : ""}. rain check.`,
+      blast: "going",
+      path: `/e/${e.meta?.slug ?? ""}`,
+    });
+  }
+
+  if (e.verb === "event.rescheduled") {
+    const when = e.meta?.startsAt
+      ? new Date(String(e.meta.startsAt))
+          .toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
+          .toLowerCase()
+      : "a new time";
+    await deliver({
+      eventId: e.eventId,
+      body: `new time: ${when}. same night, different clock.`,
+      blast: "going",
+      path: `/e/${e.meta?.slug ?? ""}`,
+    });
+  }
+
   // the reminder already speaks in the group chat (sendDayOfReminder) —
   // this rule only carries it outward
   if (e.verb === "reminder.sent") {

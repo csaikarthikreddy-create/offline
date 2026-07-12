@@ -115,6 +115,16 @@ export default function Poster(p: PosterProps) {
   // engraved/distressed faces turn to mush when hollowed out
   if ((fontId === "bungeeShade" || fontId === "glitch") && effectId === "outline")
     effectId = "pop";
+  // the flick: last word in italic serif — only where the contrast sings
+  const titleWords = p.title.trim().split(/\s+/);
+  const flick =
+    titleWords.length > 1 &&
+    ["dela", "unbounded", "titan", "bungee", "shrikhand"].includes(fontId);
+  const flickHead = flick ? titleWords.slice(0, -1).join(" ") : p.title;
+  const flickTail = flick ? titleWords[titleWords.length - 1] : null;
+  const taken = p.capacity - p.spotsLeft;
+  const sellingFast =
+    p.spotsLeft > 0 && p.spotsLeft <= Math.max(2, Math.round(p.capacity * 0.3));
   const sheet = PAPER_TINTS[p.paperTint ?? "paper"].hex;
   const FLAIR_POOL = ["rays", "checker", "halftone", "scallop", "grid", "none"] as const;
   const flair =
@@ -162,6 +172,32 @@ export default function Poster(p: PosterProps) {
           <stop offset="0%" stopColor={FLASH} stopOpacity="0.1" />
           <stop offset="100%" stopColor={FLASH} stopOpacity="0" />
         </radialGradient>
+        {/* crayon boil — hand-drawn frames jitter between three warp seeds,
+            like boiling-line animation. doodles only; type stays crisp */}
+        <filter id="crayonBoil" x="-6%" y="-6%" width="112%" height="112%">
+          <feTurbulence
+            type="fractalNoise"
+            baseFrequency="0.014"
+            numOctaves="2"
+            seed="1"
+            result="warp"
+          >
+            <animate
+              attributeName="seed"
+              values="1;7;13;19;27"
+              dur="0.65s"
+              repeatCount="indefinite"
+              calcMode="discrete"
+            />
+          </feTurbulence>
+          <feDisplacementMap
+            in="SourceGraphic"
+            in2="warp"
+            scale="6"
+            xChannelSelector="R"
+            yChannelSelector="G"
+          />
+        </filter>
       </defs>
 
       <style>{POSTER_FONT_STYLES}</style>
@@ -225,10 +261,28 @@ export default function Poster(p: PosterProps) {
       </foreignObject>
 
       {/* sticker layer — behind everything but the paper + blooms */}
-      <StickerScatter seed={p.title} accent={accent} accentB={accentB} ink={INK} />
+      <g filter="url(#crayonBoil)">
+        <StickerScatter seed={p.title} accent={accent} accentB={accentB} ink={INK} />
+      </g>
+
+      {/* the ticker — quiet urgency above the headline */}
+      <text
+        x={pad}
+        y="62"
+        fill={INK}
+        opacity="0.55"
+        fontSize="15"
+        fontFamily="'Orbitron', sans-serif"
+        fontWeight="700"
+        letterSpacing="4"
+      >
+        {p.spotsLeft <= 0
+          ? `sold out ✶ ${taken} inside ✶ waitlist open`
+          : `№ ${taken}/${p.capacity} claimed${sellingFast ? " ✶ selling fast" : ""}`}
+      </text>
 
       {/* title — dominant, fills upper canvas */}
-      <foreignObject x={pad} y="52" width={innerW} height="288">
+      <foreignObject x={pad} y="70" width={innerW} height="270">
         <div
           {...XHTML}
           className="poster-type-title poster-title-live"
@@ -238,40 +292,51 @@ export default function Poster(p: PosterProps) {
             lineHeight: 0.92,
             letterSpacing: "-0.02em",
             wordBreak: "break-word",
-            maxHeight: 288,
+            maxHeight: 270,
             overflow: "hidden",
             ...titleEffectStyle(effectId, INK, accent, accentB),
           }}
         >
-          {p.title}
+          {flickTail ? (
+            <>
+              {flickHead}{" "}
+              <span className="poster-title-flick" style={{ fontSize: "1.06em" }}>
+                {flickTail}
+              </span>
+            </>
+          ) : (
+            p.title
+          )}
         </div>
       </foreignObject>
 
       {/* graphics filling the middle — centered when no vibe words,
           spread to corners when vibe text takes the center;
           the design spec's layout hint overrides either way */}
-      {(p.layoutHint === "spread" ||
-        (p.layoutHint !== "centered" && vibeWords.length > 0)) ? (
-        <PosterMotifLayer
-          themes={motifs.themes}
-          place={motifs.place}
-          accent={accent}
-          ink={INK}
-          seed={p.title}
-          spread
-        />
-      ) : (
-        <PosterMotifLayer
-          themes={motifs.themes}
-          place={motifs.place}
-          accent={accent}
-          ink={INK}
-          seed={p.title}
-          cx={360}
-          cy={400}
-          scale={1.5}
-        />
-      )}
+      <g filter="url(#crayonBoil)">
+        {(p.layoutHint === "spread" ||
+          (p.layoutHint !== "centered" && vibeWords.length > 0)) ? (
+          <PosterMotifLayer
+            themes={motifs.themes}
+            place={motifs.place}
+            accent={accent}
+            ink={INK}
+            seed={p.title}
+            spread
+          />
+        ) : (
+          <PosterMotifLayer
+            themes={motifs.themes}
+            place={motifs.place}
+            accent={accent}
+            ink={INK}
+            seed={p.title}
+            cx={360}
+            cy={400}
+            scale={1.5}
+          />
+        )}
+      </g>
 
       {/* vibe words — big, stacked through the middle */}
       {vibeWords.map((word, i) => {
