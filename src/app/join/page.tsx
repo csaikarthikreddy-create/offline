@@ -64,6 +64,10 @@ export default async function JoinPage({
           back again? just your number. new? pick a short @ once — we keep you
           signed in.
         </p>
+        <p className="mt-2 font-mono text-[10px] text-smoke">
+          first time? use <span className="text-ink">new here</span>. the
+          placeholder number isn&apos;t a real account.
+        </p>
       </header>
 
       <JoinRedirect returnTo={returnTo} forceNew={!!forceNew} />

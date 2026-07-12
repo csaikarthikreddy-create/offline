@@ -48,15 +48,26 @@ export async function requireUser() {
   return user;
 }
 
-const normalizePhone = (p: string) => p.replace(/[^\d+]/g, "");
+/** Digits only; bare 10-digit US numbers get country code 1 so
+ *  555-010-1234, +1 555 010 1234, and +15550101234 all resolve the same. */
+export function canonicalPhone(p: string): string {
+  const digits = p.replace(/\D/g, "");
+  if (digits.length < 7) throw new Error("need a real number");
+  if (digits.length === 10) return `1${digits}`;
+  return digits;
+}
+
+async function findUserByPhone(raw: string) {
+  const target = canonicalPhone(raw);
+  const users = await db.user.findMany();
+  return users.find((u) => canonicalPhone(u.phone) === target) ?? null;
+}
 
 /** Create-or-find by phone. Typed name → short clean @handle (max 8).
  *  Old long/dotted handles get reminted once. */
 export async function join(phone: string, hint?: string) {
-  const cleanPhone = normalizePhone(phone);
-  if (cleanPhone.length < 7) throw new Error("need a real number");
-
-  const existing = await db.user.findUnique({ where: { phone: cleanPhone } });
+  const canon = canonicalPhone(phone);
+  const existing = await findUserByPhone(phone);
   if (existing) {
     if (needsRemint(existing.name)) {
       const name = await uniqueFromHint(
@@ -65,7 +76,15 @@ export async function join(phone: string, hint?: string) {
       );
       const updated = await db.user.update({
         where: { id: existing.id },
-        data: { name },
+        data: { name, phone: canon },
+      });
+      await setSession(updated.id);
+      return updated;
+    }
+    if (existing.phone !== canon) {
+      const updated = await db.user.update({
+        where: { id: existing.id },
+        data: { phone: canon },
       });
       await setSession(updated.id);
       return updated;
@@ -75,25 +94,34 @@ export async function join(phone: string, hint?: string) {
   }
 
   const name = await uniqueFromHint(hint);
-  const user = await db.user.create({ data: { phone: cleanPhone, name } });
+  const user = await db.user.create({ data: { phone: canon, name } });
   await setSession(user.id);
   return user;
 }
 
 /** Returning user — phone only, restores the session cookie. */
 export async function resumeSession(phone: string) {
-  const cleanPhone = normalizePhone(phone);
-  if (cleanPhone.length < 7) throw new Error("need a real number");
-
-  const existing = await db.user.findUnique({ where: { phone: cleanPhone } });
+  const existing = await findUserByPhone(phone);
   if (!existing)
-    throw new Error("no account on that number. mint a @ first");
+    throw new Error(
+      "no account on that number — tap new here and mint your @",
+    );
 
+  const canon = canonicalPhone(phone);
   if (needsRemint(existing.name)) {
     const name = await uniqueFromHint(stemFromLegacy(existing.name), existing.id);
     const updated = await db.user.update({
       where: { id: existing.id },
-      data: { name },
+      data: { name, phone: canon },
+    });
+    await setSession(updated.id);
+    return updated;
+  }
+
+  if (existing.phone !== canon) {
+    const updated = await db.user.update({
+      where: { id: existing.id },
+      data: { phone: canon },
     });
     await setSession(updated.id);
     return updated;
