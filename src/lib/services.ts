@@ -3,6 +3,12 @@ import { emit } from "./events";
 import { verifyDoorToken, KNOCK_TTL_MS } from "./door";
 import { pickFinePrint, pickPack, STYLE_PACKS } from "./stylepacks";
 import { needsRemint, uniqueFromHint, stemFromLegacy } from "./usernames";
+import {
+  extractDesignSpec,
+  parseDesignSpec,
+  PALETTES,
+  type PaletteId,
+} from "./design-spec";
 
 /** Domain services — the single implementation of every feature.
  *  The human UI (server actions) and the agent (tool registry) are two
@@ -39,6 +45,8 @@ export interface CreateEventInput {
   stylePack?: string;
   vibe?: string;
   finePrint?: string;
+  /** the host's raw sentence — the design-spec extractor reads this */
+  sourceText?: string;
 }
 
 export async function createEvent(hostId: string, input: CreateEventInput) {
@@ -54,6 +62,15 @@ export async function createEvent(hostId: string, input: CreateEventInput) {
       ? input.stylePack
       : pickPack(title);
 
+  // free text → design tokens (gemini extraction, or keyword fallback)
+  const spec = await extractDesignSpec(
+    input.sourceText?.trim() ||
+      [title, input.vibe, input.byob ? "byob" : ""].filter(Boolean).join(", "),
+  );
+  const vibe =
+    (input.vibe ?? "").toLowerCase() ||
+    spec.vibeWords.slice(0, 3).join(", ").toLowerCase();
+
   const event = await db.event.create({
     data: {
       slug: `${slugify(title)}-${rand(4)}`,
@@ -64,9 +81,10 @@ export async function createEvent(hostId: string, input: CreateEventInput) {
       capacity,
       byob: !!input.byob,
       stylePack: pack,
-      vibe: (input.vibe ?? "").toLowerCase(),
+      vibe,
       finePrint: input.finePrint?.toLowerCase() ?? pickFinePrint(title),
       secretCode: makeCode(),
+      designSpec: JSON.stringify(spec),
     },
   });
 
@@ -91,6 +109,44 @@ export async function getEventBySlug(slug: string) {
       rsvps: { include: { user: true }, orderBy: { guestNumber: "asc" } },
     },
   });
+}
+
+/** Host picks one of the 10 palette variants for their invite. */
+export async function setEventPalette(
+  hostId: string,
+  slug: string,
+  paletteId: string,
+) {
+  const event = await db.event.findUnique({ where: { slug } });
+  if (!event) throw new Error("no such event");
+  if (event.hostId !== hostId) throw new Error("only the host restyles the invite");
+  if (!(paletteId in PALETTES)) throw new Error("unknown palette");
+
+  const spec = parseDesignSpec(event.designSpec) ?? {
+    eventType: "party",
+    mood: "warm",
+    formality: "casual" as const,
+    colorDirection: "",
+    paletteId: "riso" as PaletteId,
+    layout: "auto" as const,
+    vibeWords: [],
+  };
+  spec.paletteId = paletteId as PaletteId;
+  spec.colorDirection = PALETTES[spec.paletteId].label;
+
+  const updated = await db.event.update({
+    where: { id: event.id },
+    data: { designSpec: JSON.stringify(spec) },
+  });
+  await emit({
+    actorId: hostId,
+    verb: "event.restyled",
+    objectType: "event",
+    objectId: event.id,
+    eventId: event.id,
+    meta: { paletteId },
+  });
+  return updated;
 }
 
 export async function updateEvent(

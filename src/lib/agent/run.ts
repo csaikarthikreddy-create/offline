@@ -24,6 +24,7 @@ today is ${new Date().toDateString()}. the user's name is ${userName}.
 rules:
 - ask at most 1-2 quick questions (usually: address? what time?) before creating. never interrogate.
 - once you have title + time + address + rough capacity, call create_event immediately.
+- always pass the host's original description verbatim as source_text when calling create_event — the invite's palette, mood, and layout are extracted from it.
 - after creating, reply with the page link and the door code on separate lines. tell them the link preview is the poster.
 - write in lowercase. dry humor, one joke max. keep replies under 60 words.
 - never invent event details the user didn't give (except vibe words and fine print — those are yours).
@@ -205,6 +206,8 @@ async function runFallback(ctx: ToolCtx, history: ChatTurn[]): Promise<string> {
     address,
     capacity,
     byob,
+    // the raw conversation is what the design-spec extractor reads
+    sourceText: userMsgs.join(". "),
   });
 
   return [

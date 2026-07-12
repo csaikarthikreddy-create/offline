@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getEventBySlug } from "@/lib/services";
 import { getUserId } from "@/lib/session";
+import { paletteFor, parseDesignSpec } from "@/lib/design-spec";
 import Poster from "@/components/Poster";
 import SharePoster from "@/components/SharePoster";
+import PalettePicker from "@/components/PalettePicker";
 import EventLive from "@/components/EventLive";
 
 export const dynamic = "force-dynamic";
@@ -41,6 +43,8 @@ export default async function EventPage({ params }: Props) {
   const inCount = event.rsvps.filter(
     (r) => r.status === "in" && r.userId !== event.hostId,
   ).length;
+  const spec = parseDesignSpec(event.designSpec);
+  const palette = paletteFor(spec);
 
   return (
     <main className="flex-1">
@@ -56,9 +60,15 @@ export default async function EventPage({ params }: Props) {
               byob={event.byob}
               spotsLeft={Math.max(0, event.capacity - inCount)}
               capacity={event.capacity}
+              palette={palette ?? undefined}
+              layoutHint={spec?.layout}
             />
           </div>
         </SharePoster>
+
+        {isHost && (
+          <PalettePicker slug={slug} current={spec?.paletteId ?? null} />
+        )}
 
         {!isHost && (
           <p className="font-mono text-xs tracking-widest text-smoke">

@@ -24,6 +24,8 @@ npm run dev          # http://localhost:3000
 | `SESSION_SECRET` | yes | signs session cookies + rotating door QR tokens |
 | `ANTHROPIC_API_KEY` | no | enables the real agent (Claude Opus 4.8 tool-use loop). Without it a deterministic fallback handles the core host flow, so the demo works keyless. |
 | `AGENT_MODEL` | no | defaults to `claude-opus-4-8` |
+| `GEMINI_API_KEY` | no | enables LLM design-spec extraction (palette, mood, layout from the host's sentence). Without it a keyword fallback picks palette tokens from the title. |
+| `DESIGN_LLM_MODEL` | no | defaults to `gemini-2.5-flash` |
 
 The scheduler (day-of reminders, morning-after reveals) is `GET /api/cron` —
 point a Vercel cron at it, or `curl localhost:3000/api/cron` in dev. The host

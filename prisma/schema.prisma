@@ -45,6 +45,7 @@ model Event {
   finePrint      String // the one dry joke
   secretCode     String // door fallback code
   byob           Boolean   @default(false)
+  designSpec     String? // json DesignSpec — llm-extracted (or keyword-inferred) template tokens
   reminderSentAt DateTime?
   revealedAt     DateTime?
   createdAt      DateTime  @default(now())

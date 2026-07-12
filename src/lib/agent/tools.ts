@@ -50,6 +50,12 @@ export const TOOLS = [
         .string()
         .optional()
         .describe("one dry-humor fine-print line; omit for a house joke"),
+      source_text: z
+        .string()
+        .optional()
+        .describe(
+          "the host's original description, verbatim — the invite's design (palette, mood, layout) is extracted from it",
+        ),
     }),
     execute: async (ctx, input) => {
       const event = await svc.createEvent(ctx.userId, {
@@ -61,6 +67,7 @@ export const TOOLS = [
         stylePack: input.style_pack,
         vibe: input.vibe_words,
         finePrint: input.fine_print,
+        sourceText: input.source_text,
       });
       return {
         slug: event.slug,

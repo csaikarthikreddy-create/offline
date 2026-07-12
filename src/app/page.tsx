@@ -3,6 +3,7 @@ import { getUser } from "@/lib/session";
 import { discoverEvents, myEvents, splitEventsByDate } from "@/lib/services";
 import AgentChat from "@/components/AgentChat";
 import DiscoverList from "@/components/DiscoverList";
+import Landing from "@/components/Landing";
 import EventSections from "@/components/EventSections";
 import NightsList from "@/components/NightsList";
 import Logo from "@/components/Logo";
@@ -14,6 +15,8 @@ export const dynamic = "force-dynamic";
 /** The landing IS the agent. Text one sentence → get a party. */
 export default async function Home() {
   const user = await getUser();
+  // cold visitors get the pitch; members get the agent
+  if (!user) return <Landing />;
   const history = user ? await agentHistory() : [];
   const [mine, upcoming] = await Promise.all([
     user ? myEvents(user.id) : Promise.resolve([]),

@@ -19,6 +19,10 @@ interface PosterProps {
   byob?: boolean;
   finePrint?: string;
   url?: string;
+  /** design-spec overrides: swap the two accent inks (paper/ink never move) */
+  palette?: { accent: string; accentB: string };
+  /** design-spec layout variant; "auto" keeps the template's own choice */
+  layoutHint?: "auto" | "centered" | "spread";
 }
 
 const PAPER = "#FAFAFA";
@@ -71,12 +75,16 @@ export default function Poster(p: PosterProps) {
   const titleSize = titleFontSize(p.title);
   const pad = 12;
   const innerW = 720 - pad * 2;
-  const accent = pack.inkA === INK || pack.inkA.toLowerCase() === PAPER.toLowerCase()
-    ? FLASH
-    : pack.inkA;
-  const accentB = pack.inkB === INK || pack.inkB.toLowerCase() === PAPER.toLowerCase()
-    ? "#FF6BB5"
-    : pack.inkB;
+  const accent =
+    p.palette?.accent ??
+    (pack.inkA === INK || pack.inkA.toLowerCase() === PAPER.toLowerCase()
+      ? FLASH
+      : pack.inkA);
+  const accentB =
+    p.palette?.accentB ??
+    (pack.inkB === INK || pack.inkB.toLowerCase() === PAPER.toLowerCase()
+      ? "#FF6BB5"
+      : pack.inkB);
   const locationLine = [venue, venue && city && venue !== city ? city : !venue ? city : null]
     .filter(Boolean)
     .join(" · ");
@@ -199,8 +207,10 @@ export default function Poster(p: PosterProps) {
       </foreignObject>
 
       {/* graphics filling the middle — centered when no vibe words,
-          spread to corners when vibe text takes the center */}
-      {vibeWords.length > 0 ? (
+          spread to corners when vibe text takes the center;
+          the design spec's layout hint overrides either way */}
+      {(p.layoutHint === "spread" ||
+        (p.layoutHint !== "centered" && vibeWords.length > 0)) ? (
         <PosterMotifLayer
           themes={motifs.themes}
           place={motifs.place}

@@ -158,6 +158,15 @@ export async function consentAction(connectionId: string, yes: boolean) {
   });
 }
 
+/** host-only: switch the invite to one of the 10 palette variants */
+export async function setPaletteAction(slug: string, paletteId: string) {
+  return attempt(async () => {
+    const user = await requireUser();
+    await svc.setEventPalette(user.id, slug, paletteId);
+    revalidatePath(`/e/${slug}`);
+  });
+}
+
 /** host-only: develop the album now instead of waiting for morning */
 export async function revealNowAction(slug: string) {
   return attempt(async () => {
