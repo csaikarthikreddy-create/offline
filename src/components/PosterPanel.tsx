@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { toBlob } from "html-to-image";
 import Poster from "./Poster";
-import SharePoster from "./SharePoster";
+import SharePoster, { embeddedFontCss } from "./SharePoster";
 import {
   rollLook,
   FLAIR_IDS,
@@ -27,11 +28,17 @@ import type { RestylePatch } from "@/lib/services";
 export default function PosterPanel({
   slug,
   isHost,
+  inviteKey,
+  editSlot,
   poster,
   spec,
 }: {
   slug: string;
   isHost: boolean;
+  /** private nights only — rides along on every shared link (?k=) */
+  inviteKey?: string | null;
+  /** the host's "edit the night" control — rendered in the same toolbar row */
+  editSlot?: React.ReactNode;
   poster: {
     title: string;
     startsAt: string; // ISO
@@ -52,10 +59,41 @@ export default function PosterPanel({
   };
 }) {
   const router = useRouter();
+  const captureRef = useRef<HTMLDivElement>(null);
   const [preview, setPreview] = useState<LookRoll | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
+
+  // whenever the SAVED look is on screen, capture it once so link previews
+  // (whatsapp, imessage) show this exact poster — not an approximation
+  const specKey = JSON.stringify(spec);
+  useEffect(() => {
+    if (!isHost || preview) return;
+    const t = setTimeout(async () => {
+      const node = captureRef.current;
+      if (!node) return;
+      try {
+        const fontEmbedCSS = await embeddedFontCss().catch(() => undefined);
+        const blob = await toBlob(node, {
+          pixelRatio: Math.min(2.2, 720 / node.clientWidth),
+          fontEmbedCSS,
+        });
+        if (!blob) return;
+        const res = await fetch(`/api/poster-card/${slug}`, {
+          method: "POST",
+          headers: { "content-type": "image/png" },
+          body: blob,
+        });
+        if (!res.ok) console.warn("[poster-card] upload failed", res.status);
+      } catch (err) {
+        // capture is best-effort — the drawn og template still exists
+        console.warn("[poster-card] capture failed", err);
+      }
+    }, 2500);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isHost, preview, specKey, slug]);
 
   const commit = async (key: string, patch: RestylePatch) => {
     setBusy(key);
@@ -84,8 +122,13 @@ export default function PosterPanel({
 
   return (
     <div className="flex flex-col gap-6">
-      <SharePoster slug={slug} title={poster.title}>
-        <div className="mx-auto w-full max-w-sm">
+      <SharePoster
+        slug={slug}
+        inviteKey={inviteKey}
+        title={poster.title}
+        holdNote={preview ? "✶ keep the look to share it — this one's just a preview" : null}
+      >
+        <div ref={captureRef} className="mx-auto w-full max-w-sm lg:max-w-none">
           <Poster
             title={poster.title}
             startsAt={new Date(poster.startsAt)}
@@ -110,7 +153,11 @@ export default function PosterPanel({
       </SharePoster>
 
       {isHost && (
-        <section className="flex flex-col gap-3">
+        /* backstage ✶ dashed tray so host controls never read as guest ui */
+        <section className="flex flex-col gap-3 border-2 border-dashed border-ink/40 bg-paper/50 p-3">
+          <p className="font-mono text-[9px] tracking-[0.3em] text-smoke">
+            ✶ host tools — only you see this
+          </p>
           {preview ? (
             /* previewing — nothing is saved until "keep it" */
             <div className="flex flex-wrap items-center gap-2">
@@ -142,7 +189,8 @@ export default function PosterPanel({
               </span>
             </div>
           ) : (
-            <div className="flex flex-wrap items-center gap-4">
+            /* the host toolbar ✶ one row, matching buttons */
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 onClick={() => setPreview(rollLook())}
                 disabled={busy !== null}
@@ -152,11 +200,14 @@ export default function PosterPanel({
               </button>
               <button
                 onClick={() => setOpen((o) => !o)}
-                className="cta-underline font-mono text-[10px] tracking-widest text-smoke"
                 aria-expanded={open}
+                className={`border-2 px-4 py-2 font-mono text-xs tracking-wide transition-colors hover:bg-ink hover:text-paper ${
+                  open ? "border-ink bg-ink text-paper" : "border-ink"
+                }`}
               >
-                fine-tune {open ? "▴" : "▾"}
+                ✎ fine-tune {open ? "▴" : "▾"}
               </button>
+              {editSlot}
             </div>
           )}
 

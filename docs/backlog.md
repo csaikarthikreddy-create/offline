@@ -92,3 +92,27 @@ never a new template.
   data-driven (arrays/records, not branching code) so the shuffle pool and the
   llm's prompt enum both read from the same source of truth — never let a new
   option exist in only one of the two paths.
+
+## host "about" section + instagram link (mvp-adjacent, small)
+
+**question (jul 2026)**: should hosts get an optional about/details section,
+or an insta link for "more details"?
+
+**take**: yes to a single optional free-text "the fine print" block (parking,
+what to bring, accessibility, theme dress code) — hosts keep asking the group
+chat these; a small block under the logistics box answers them once. it's one
+nullable column on Event + one textarea in EventEdit + one render block.
+
+**insta link**: lean no for v1 — sending guests to instagram is the opposite
+of the mission ("no feed"). if hosts need external context, the about block
+covers it. revisit only if real hosts ask for it repeatedly.
+
+## share poster to instagram story / post (v2, medium)
+
+the poster capture pipeline (html-to-image → png) already exists for link
+previews. an ig-story export = compose the 720×720 capture onto a 1080×1920
+canvas (paper tint bg + event url + logo footer) client-side, then
+`navigator.share({ files })` — on ios/android this opens the share sheet with
+instagram stories as a target. no api keys, no meta app review. the same
+canvas at 1080×1350 covers feed posts. worth doing when growth matters;
+the "rip the poster" button already covers the manual path today.

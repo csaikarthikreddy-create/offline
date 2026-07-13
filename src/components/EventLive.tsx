@@ -13,6 +13,7 @@ import CrowdContactSheet from "./CrowdContactSheet";
 import SectionLabel from "./SectionLabel";
 import Logo from "./Logo";
 import { CROWD_SHEET_MIN, CROWD_SHEET_COLS } from "@/lib/crowd-sheet";
+import { DOORS_OPEN_BEFORE_MS, DOORS_CLOSE_AFTER_MS } from "@/lib/event-window";
 import {
   rsvpAction,
   chatSendAction,
@@ -560,9 +561,12 @@ function HostConsole({
 export default function EventLive({
   slug,
   joined,
+  inviteKey,
 }: {
   slug: string;
   joined: boolean;
+  /** private nights: proves this viewer arrived through the invite link */
+  inviteKey?: string | null;
 }) {
   const [state, setState] = useState<LiveState | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -572,10 +576,15 @@ export default function EventLive({
   const [chatInput, setChatInput] = useState("");
   const reduced = useReducedMotion();
   const chatEnd = useRef<HTMLDivElement>(null);
+  const chatScroll = useRef<HTMLDivElement>(null);
+  const msgCount = useRef(0);
 
   const refresh = useCallback(async () => {
     try {
-      const res = await fetch(`/api/events/${slug}/state`, { cache: "no-store" });
+      const res = await fetch(
+        `/api/events/${slug}/state${inviteKey ? `?k=${inviteKey}` : ""}`,
+        { cache: "no-store" },
+      );
       if (!res.ok) {
         setLoadError("couldn't load the lineup ✶ try refreshing");
         return;
@@ -585,7 +594,7 @@ export default function EventLive({
     } catch {
       setLoadError("couldn't load the lineup ✶ try refreshing");
     }
-  }, [slug]);
+  }, [slug, inviteKey]);
 
   useEffect(() => {
     refresh();
@@ -593,13 +602,23 @@ export default function EventLive({
     return () => clearInterval(id);
   }, [refresh]);
 
+  // the chat window is a fixed pane — new messages scroll inside it,
+  // they never stretch the page. keep the latest line in view.
+  const messageCount = state?.messages.length ?? 0;
+  useEffect(() => {
+    const el = chatScroll.current;
+    if (!el || messageCount === msgCount.current) return;
+    msgCount.current = messageCount;
+    el.scrollTop = el.scrollHeight;
+  }, [messageCount]);
+
   const doRsvp = async (status: Status) => {
     if (!isJoined) {
       setPendingStatus(status);
       return;
     }
     setError(null);
-    const res = await rsvpAction(slug, status);
+    const res = await rsvpAction(slug, status, inviteKey);
     if (!res.ok) setError(res.error);
     await refresh();
   };
@@ -609,7 +628,7 @@ export default function EventLive({
     const body = chatInput.trim();
     if (!body) return;
     setChatInput("");
-    await chatSendAction(slug, body);
+    await chatSendAction(slug, body, inviteKey);
     await refresh();
     chatEnd.current?.scrollIntoView({ behavior: "smooth" });
   };
@@ -628,9 +647,11 @@ export default function EventLive({
   const me = state.me;
   const declined = me?.status === "not_perceived";
   const started = new Date(state.startsAt) < new Date();
+  // the door clock: rsvp, check-in, and the one shot all close together
+  const over = Date.now() > +new Date(state.startsAt) + DOORS_CLOSE_AFTER_MS;
 
   return (
-    <div className="flex flex-col gap-10">
+    <div className="flex flex-1 flex-col gap-10">
       {state.canceled && (
         <p className="border-4 border-ink bg-butter px-4 py-4 text-center font-bold">
           this night was called off. rain check ✶
@@ -653,6 +674,12 @@ export default function EventLive({
       {!state.isHost &&
         !state.canceled &&
         (!me || declined ? (
+          over ? (
+            /* the night happened without you — the list is history now */
+            <p className="font-quote italic text-smoke">
+              this night already happened. catch the next one ✶
+            </p>
+          ) : (
           /* rsvp — three honest options */
           <div className="flex flex-col gap-3">
             {declined && (
@@ -695,7 +722,7 @@ export default function EventLive({
                     setIsJoined(true);
                     const s = pendingStatus;
                     setPendingStatus(null);
-                    const res = await rsvpAction(slug, s);
+                    const res = await rsvpAction(slug, s, inviteKey);
                     if (!res.ok) setError(res.error);
                     await refresh();
                   }}
@@ -704,6 +731,7 @@ export default function EventLive({
             )}
             {error && <p className="text-sm text-vermilion">{error}</p>}
           </div>
+          )
         ) : (
           /* you hold a ticket */
           <div className="flex flex-col gap-5">
@@ -731,7 +759,21 @@ export default function EventLive({
             />
 
             {me.checkedIn ? (
-              !me.tookShot && !state.revealed && <OneShotCTA slug={slug} />
+              !me.tookShot &&
+              !state.revealed &&
+              !over &&
+              (Date.now() >= +new Date(state.startsAt) ? (
+                <OneShotCTA slug={slug} />
+              ) : (
+                <p className="w-fit border-2 border-dashed border-ink/40 bg-paper/60 px-3 py-1.5 font-mono text-xs tracking-widest text-smoke">
+                  you&apos;re in ✶ your one shot unlocks when the night starts
+                </p>
+              ))
+            ) : over ? (
+              /* missed it — the ticket stays, the buttons don't */
+              <p className="font-quote italic text-smoke">
+                this night already happened ✶ the door is closed.
+              </p>
             ) : (
               <>
                 {me.status === "waitlist" && (
@@ -745,9 +787,12 @@ export default function EventLive({
                       make it a yes
                     </button>
                   )}
-                  <Link href={`/e/${slug}/checkin`} className="cta-underline">
-                    at the door? check in →
-                  </Link>
+                  {Date.now() >=
+                    +new Date(state.startsAt) - DOORS_OPEN_BEFORE_MS && (
+                    <Link href={`/e/${slug}/checkin`} className="cta-underline">
+                      at the door? check in →
+                    </Link>
+                  )}
                   {me.status === "in" && (
                     <button
                       onClick={() => doRsvp("manifesting")}
@@ -796,10 +841,15 @@ export default function EventLive({
         />
       </section>
 
-      {/* group chat — agent + host + guests */}
-      <section className="border-t-2 border-ink pt-6">
+      {/* group chat — agent + host + guests. fixed pane on phones; on
+          laptop it flexes (basis-0, so content never sets the height) to
+          bottom-align with the poster column and soak up the whitespace */}
+      <section className="flex flex-col border-t-2 border-ink pt-6 lg:min-h-0 lg:flex-1">
         <SectionLabel className="mb-3">the group chat</SectionLabel>
-        <div className="flex max-h-80 flex-col gap-2 overflow-y-auto">
+        <div
+          ref={chatScroll}
+          className="flex h-64 flex-col gap-2 overflow-y-auto lg:h-auto lg:min-h-56 lg:flex-1 lg:basis-0"
+        >
           <AnimatePresence initial={false}>
             {state.messages.map((m) => (
               <motion.div

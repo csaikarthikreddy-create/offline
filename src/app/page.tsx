@@ -5,6 +5,7 @@ import DiscoverList from "@/components/DiscoverList";
 import Landing from "@/components/Landing";
 import EventSections from "@/components/EventSections";
 import Logo from "@/components/Logo";
+import Mission from "@/components/Mission";
 import SectionLabel, { Star } from "@/components/SectionLabel";
 import { agentHistory } from "./actions";
 
@@ -22,25 +23,31 @@ export default async function Home() {
     : { upcoming: [], past: [] };
 
   return (
-    <main className="mx-auto flex flex-1 w-full max-w-xl flex-col gap-10 px-5 py-10">
-      <header>
-        <h1>
-          <Logo size="hero" />
-        </h1>
-        <p className="mt-3 font-quote text-lg italic text-smoke">
-          text one sentence. get a party. phones down at the door.
-          <br />
-          <Star /> the night develops in 12 hours <Star />
-        </p>
-      </header>
+    <main className="mx-auto flex flex-1 w-full max-w-xl flex-col gap-10 px-5 py-10 lg:max-w-6xl lg:px-10">
+      <div className="flex flex-col gap-10 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:items-start lg:gap-14">
+        <div className="flex min-w-0 flex-col gap-10">
+          <header>
+            <h1>
+              <Logo size="hero" />
+            </h1>
+            <p className="mt-3 font-quote text-lg italic text-smoke">
+              text one sentence. get a party. phones down at the door.
+              <br />
+              <Star /> the night develops in 12 hours <Star />
+            </p>
+            <div className="mt-5">
+              <Mission compact />
+            </div>
+          </header>
 
-      <AgentChat
-        joined={!!user}
-        initialHistory={history.map((h) => ({ ...h, role: h.role }))}
-      />
+          <AgentChat
+            joined={!!user}
+            initialHistory={history.map((h) => ({ ...h, role: h.role }))}
+          />
+        </div>
 
       {user && (myUpcoming.length > 0 || myPast.length > 0) && (
-        <section>
+        <section className="min-w-0 lg:sticky lg:top-24">
           <SectionLabel>your nights</SectionLabel>
           <EventSections
             upcomingLabel="coming up"
@@ -63,6 +70,7 @@ export default async function Home() {
           />
         </section>
       )}
+      </div>
 
       <footer className="mt-auto pt-8">
         <p className="font-mono text-[10px] tracking-widest text-smoke">

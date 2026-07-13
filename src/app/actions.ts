@@ -91,20 +91,28 @@ export async function whoAmI() {
   return u ? { id: u.id, name: u.name } : null;
 }
 
-export async function rsvpAction(slug: string, status: svc.RsvpStatus) {
+export async function rsvpAction(
+  slug: string,
+  status: svc.RsvpStatus,
+  inviteKey?: string | null,
+) {
   return attempt(async () => {
     const user = await requireUser();
-    const r = await svc.rsvp(slug, user.id, status);
+    const r = await svc.rsvp(slug, user.id, status, inviteKey);
     revalidatePath(`/e/${slug}`);
     return { guestNumber: r.guestNumber, status: r.status };
   });
 }
 
-export async function chatSendAction(slug: string, body: string) {
+export async function chatSendAction(
+  slug: string,
+  body: string,
+  inviteKey?: string | null,
+) {
   return attempt(async () => {
     const user = await requireUser();
     rateLimit(`chat:${user.id}`, 20, 60 * 1000, "chatting");
-    await svc.sendMessage(slug, user.id, body);
+    await svc.sendMessage(slug, user.id, body, "chat", inviteKey);
   });
 }
 
@@ -169,15 +177,16 @@ export async function hostToastAction(slug: string, body: string) {
 export async function tapAction(slug: string, toUserId: string, kind: svc.TapKind) {
   return attempt(async () => {
     const user = await requireUser();
-    await svc.tap(slug, user.id, toUserId, kind);
+    const result = await svc.tap(slug, user.id, toUserId, kind);
     revalidatePath(`/e/${slug}/reveal`);
+    return result;
   });
 }
 
 export async function consentAction(connectionId: string, yes: boolean) {
   return attempt(async () => {
     const user = await requireUser();
-    await svc.answerConsent(connectionId, user.id, yes);
+    return svc.answerConsent(connectionId, user.id, yes);
   });
 }
 
@@ -209,6 +218,8 @@ export async function updateEventAction(
     startsAt?: string; // ISO
     vibe?: string;
     finePrint?: string;
+    about?: string | null;
+    visibility?: svc.Visibility;
   },
 ) {
   return attempt(async () => {
@@ -217,6 +228,30 @@ export async function updateEventAction(
       ...patch,
       startsAt: patch.startsAt ? new Date(patch.startsAt) : undefined,
     });
+    revalidatePath(`/e/${slug}`);
+  });
+}
+
+/** host-only: mint a named personal invite for a private night */
+export async function createInviteAction(
+  slug: string,
+  label: string,
+  maxUses?: number,
+) {
+  return attempt(async () => {
+    const user = await requireUser();
+    rateLimit(`invite:${user.id}`, 20, 60 * 1000, "inviting");
+    const invite = await svc.createInvite(user.id, slug, label, maxUses);
+    revalidatePath(`/e/${slug}`);
+    return { token: invite.token };
+  });
+}
+
+/** host-only: kill one invite without touching the others */
+export async function revokeInviteAction(slug: string, inviteId: string) {
+  return attempt(async () => {
+    const user = await requireUser();
+    await svc.revokeInvite(user.id, slug, inviteId);
     revalidatePath(`/e/${slug}`);
   });
 }
@@ -280,8 +315,13 @@ export async function agentSendAction(message: string) {
 export async function agentHistory() {
   const user = await getUser();
   if (!user) return [];
+  // the surface stays fresh — yesterday's planning is done, the event page
+  // holds the record. (the agent itself still remembers on send.)
   const rows = await db.agentChat.findMany({
-    where: { userId: user.id },
+    where: {
+      userId: user.id,
+      createdAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
+    },
     orderBy: { createdAt: "asc" },
     take: 50,
   });

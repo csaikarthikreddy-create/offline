@@ -1,4 +1,5 @@
 import { db } from "./db";
+import { DOORS_OPEN_BEFORE_MS, DOORS_CLOSE_AFTER_MS } from "./event-window";
 import { emit } from "./events";
 import { verifyDoorToken } from "./door";
 import { mediaUrl } from "./storage";
@@ -63,6 +64,9 @@ export function formatTapsClose(d: Date) {
 
 // ---------- events ----------
 
+export const VISIBILITIES = ["open", "unlisted", "private"] as const;
+export type Visibility = (typeof VISIBILITIES)[number];
+
 export interface CreateEventInput {
   title: string;
   startsAt: Date;
@@ -72,8 +76,154 @@ export interface CreateEventInput {
   stylePack?: string;
   vibe?: string;
   finePrint?: string;
+  /** open (discover + link) | unlisted (link only) | private (invite key) */
+  visibility?: Visibility;
   /** the host's raw sentence — the design-spec extractor reads this */
   sourceText?: string;
+}
+
+/** The one access rule for private nights — and it now requires a face:
+ *  a leaked link alone shows the door, never the party. A signed-in viewer
+ *  gets in as the host, someone on the list, a holder of the group key
+ *  (?k= — the "bring your people" tier), or through a personal invite
+ *  they've redeemed (?i= — the "you specifically" tier). */
+export async function hasEventAccess(
+  event: {
+    id: string;
+    visibility: string;
+    hostId: string;
+    inviteKey: string | null;
+  },
+  viewerId: string | null | undefined,
+  key?: string | null,
+): Promise<boolean> {
+  if (event.visibility !== "private") return true;
+  if (!viewerId) return false;
+  if (viewerId === event.hostId) return true;
+  if (key && event.inviteKey && key === event.inviteKey) return true;
+  const rsvp = await db.rsvp.findUnique({
+    where: { eventId_userId: { eventId: event.id, userId: viewerId } },
+    select: { id: true },
+  });
+  if (rsvp) return true;
+  const redemption = await db.inviteRedemption.findFirst({
+    where: { userId: viewerId, invite: { eventId: event.id, revokedAt: null } },
+    select: { id: true },
+  });
+  return !!redemption;
+}
+
+// ---------- personal invites (private nights) ----------
+
+/** A personal link (?i=) admits its FIRST signed-in visitor and binds to
+ *  them. Forwarded after that, it only ever re-admits the same account —
+ *  and the redemption row tells the host whose link walked in. */
+export async function redeemInvite(
+  eventId: string,
+  token: string,
+  userId: string,
+): Promise<boolean> {
+  const invite = await db.invite.findUnique({
+    where: { token },
+    include: { redemptions: true },
+  });
+  if (!invite || invite.eventId !== eventId || invite.revokedAt) return false;
+  if (invite.redemptions.some((r) => r.userId === userId)) return true;
+  if (invite.redemptions.length >= invite.maxUses) return false;
+  await db.inviteRedemption.create({ data: { inviteId: invite.id, userId } });
+  await emit({
+    actorId: userId,
+    verb: "invite.redeemed",
+    objectType: "invite",
+    objectId: invite.id,
+    eventId,
+    meta: { label: invite.label },
+  });
+  return true;
+}
+
+/** Could this token still admit someone new? Decides whether the locked
+ *  door offers a sign-in gate or just stays shut. */
+export async function inviteUsable(eventId: string, token?: string | null) {
+  if (!token) return false;
+  const invite = await db.invite.findUnique({
+    where: { token },
+    include: { _count: { select: { redemptions: true } } },
+  });
+  return (
+    !!invite &&
+    invite.eventId === eventId &&
+    !invite.revokedAt &&
+    invite._count.redemptions < invite.maxUses
+  );
+}
+
+export async function createInvite(
+  hostId: string,
+  slug: string,
+  label: string,
+  maxUses = 1,
+) {
+  const event = await db.event.findUnique({ where: { slug } });
+  if (!event) throw new Error("no such event");
+  if (event.hostId !== hostId) throw new Error("only the host writes invites");
+  const clean = label.trim().slice(0, 40);
+  if (!clean) throw new Error("an invite needs a name on it");
+  const invite = await db.invite.create({
+    data: {
+      token: rand(12),
+      eventId: event.id,
+      label: clean,
+      maxUses: Math.max(1, Math.min(50, Math.round(maxUses) || 1)),
+    },
+  });
+  await emit({
+    actorId: hostId,
+    verb: "invite.created",
+    objectType: "invite",
+    objectId: invite.id,
+    eventId: event.id,
+    meta: { label: clean },
+  });
+  return invite;
+}
+
+export async function revokeInvite(hostId: string, slug: string, inviteId: string) {
+  const event = await db.event.findUnique({ where: { slug } });
+  if (!event) throw new Error("no such event");
+  if (event.hostId !== hostId) throw new Error("only the host kills invites");
+  const invite = await db.invite.findUnique({ where: { id: inviteId } });
+  if (!invite || invite.eventId !== event.id) throw new Error("no such invite");
+  if (invite.revokedAt) return invite;
+  const updated = await db.invite.update({
+    where: { id: inviteId },
+    data: { revokedAt: new Date() },
+  });
+  await emit({
+    actorId: hostId,
+    verb: "invite.revoked",
+    objectType: "invite",
+    objectId: inviteId,
+    eventId: event.id,
+    meta: { label: invite.label },
+  });
+  return updated;
+}
+
+export async function listInvites(hostId: string, slug: string) {
+  const event = await db.event.findUnique({ where: { slug } });
+  if (!event) throw new Error("no such event");
+  if (event.hostId !== hostId) throw new Error("only the host sees invites");
+  return db.invite.findMany({
+    where: { eventId: event.id },
+    orderBy: { createdAt: "desc" },
+    include: {
+      redemptions: {
+        include: { user: { select: { name: true } } },
+        orderBy: { createdAt: "asc" },
+      },
+    },
+  });
 }
 
 /** Titles are vibes; the logistics box owns when + where. Strip times and
@@ -135,6 +285,8 @@ export async function createEvent(hostId: string, input: CreateEventInput) {
       vibe,
       finePrint: input.finePrint?.toLowerCase() ?? pickFinePrint(title),
       secretCode: makeCode(),
+      visibility: VISIBILITIES.includes(input.visibility!) ? input.visibility! : "open",
+      inviteKey: rand(12), // every event gets one, so going private later is instant
       designSpec: JSON.stringify(spec),
     },
   });
@@ -245,11 +397,15 @@ export async function shuffleEventLook(hostId: string, slug: string) {
 export async function updateEvent(
   hostId: string,
   slug: string,
-  patch: Partial<Pick<CreateEventInput, "title" | "address" | "capacity" | "startsAt" | "vibe" | "finePrint" | "stylePack">>,
+  patch: Partial<Pick<CreateEventInput, "title" | "address" | "capacity" | "startsAt" | "vibe" | "finePrint" | "stylePack" | "visibility">> & {
+    about?: string | null;
+  },
 ) {
   const event = await db.event.findUnique({ where: { slug } });
   if (!event) throw new Error("no such event");
   if (event.hostId !== hostId) throw new Error("only the host can edit");
+  if (patch.visibility && !VISIBILITIES.includes(patch.visibility))
+    throw new Error("visibility is open, unlisted, or private");
   const rescheduled =
     patch.startsAt && +patch.startsAt !== +event.startsAt;
   const updated = await db.event.update({
@@ -261,8 +417,18 @@ export async function updateEvent(
       ...(patch.startsAt ? { startsAt: patch.startsAt } : {}),
       ...(patch.vibe !== undefined ? { vibe: patch.vibe.toLowerCase() } : {}),
       ...(patch.finePrint ? { finePrint: patch.finePrint.toLowerCase() } : {}),
+      ...(patch.about !== undefined
+        ? { about: patch.about?.trim().slice(0, 500) || null }
+        : {}),
       ...(patch.stylePack && patch.stylePack in STYLE_PACKS
         ? { stylePack: patch.stylePack }
+        : {}),
+      ...(patch.visibility
+        ? {
+            visibility: patch.visibility,
+            // pre-inviteKey events mint one the moment they go private
+            ...(event.inviteKey ? {} : { inviteKey: rand(12) }),
+          }
         : {}),
     },
   });
@@ -325,7 +491,7 @@ export async function myEvents(userId: string) {
  *  but this is the one place to see what's on the calendar. */
 export async function discoverEvents() {
   return db.event.findMany({
-    where: { startsAt: { gte: new Date() } },
+    where: { startsAt: { gte: new Date() }, visibility: "open" },
     orderBy: { startsAt: "asc" },
     include: {
       host: { select: { id: true, name: true } },
@@ -339,7 +505,7 @@ export async function discoverEvents() {
 /** Past nights — for the archive half of discover. */
 export async function pastEvents(limit = 40) {
   return db.event.findMany({
-    where: { startsAt: { lt: new Date() } },
+    where: { startsAt: { lt: new Date() }, visibility: "open" },
     orderBy: { startsAt: "desc" },
     take: limit,
     include: {
@@ -367,13 +533,23 @@ export function splitEventsByDate<T extends { startsAt: Date }>(events: T[]) {
 
 export type RsvpStatus = "in" | "manifesting" | "not_perceived" | "waitlist";
 
-export async function rsvp(eventSlug: string, userId: string, status: RsvpStatus) {
+export async function rsvp(
+  eventSlug: string,
+  userId: string,
+  status: RsvpStatus,
+  inviteKey?: string | null,
+) {
   const event = await db.event.findUnique({
     where: { slug: eventSlug },
     include: { rsvps: true },
   });
   if (!event) throw new Error("no such event");
+  if (!(await hasEventAccess(event, userId, inviteKey)))
+    throw new Error("this night is private — you need the invite link");
   if (event.canceledAt) throw new Error("this night was called off");
+  // the list freezes when the door closes — no rsvps to history
+  if (eventPhase(event) === "over")
+    throw new Error("that night already happened ✶ the list is closed");
   if (event.hostId === userId)
     throw new Error("you're the host. you don't rsvp to your own party");
 
@@ -472,9 +648,13 @@ export async function sendMessage(
   userId: string | null,
   body: string,
   kind = "chat",
+  inviteKey?: string | null,
 ) {
   const event = await db.event.findUnique({ where: { slug: eventSlug } });
   if (!event) throw new Error("no such event");
+  // userId null = the agent — always allowed to speak
+  if (userId && !(await hasEventAccess(event, userId, inviteKey)))
+    throw new Error("this night is private — you need the invite link");
   const clean = body.trim();
   if (!clean) throw new Error("empty message");
   return db.chatMessage.create({
@@ -508,6 +688,22 @@ export async function sendDayOfReminder(eventSlug: string) {
 
 // ---------- door: QR or code → check in → one shot ----------
 
+export { DOORS_OPEN_BEFORE_MS, DOORS_CLOSE_AFTER_MS };
+
+export type EventPhase = "upcoming" | "doors" | "over" | "canceled";
+
+/** Where a night sits on its timeline — the one clock every gate reads. */
+export function eventPhase(event: {
+  startsAt: Date;
+  canceledAt?: Date | null;
+}): EventPhase {
+  if (event.canceledAt) return "canceled";
+  const now = Date.now();
+  if (now < +event.startsAt - DOORS_OPEN_BEFORE_MS) return "upcoming";
+  if (now > +event.startsAt + DOORS_CLOSE_AFTER_MS) return "over";
+  return "doors";
+}
+
 /** Guest proves they know the live door (QR or code). Checks them in immediately. */
 export async function checkInAtDoor(
   eventSlug: string,
@@ -518,6 +714,12 @@ export async function checkInAtDoor(
   if (!event) throw new Error("no such event");
   if (event.hostId === userId)
     throw new Error("you're the host. you are the door");
+  const phase = eventPhase(event);
+  if (phase === "canceled") throw new Error("this night was called off");
+  if (phase === "upcoming")
+    throw new Error("doors open an hour before the night starts");
+  if (phase === "over")
+    throw new Error("that night already happened ✶ the door is closed");
 
   const tokenOk = !!(proof.token && verifyDoorToken(event.id, proof.token));
   const codeOk =
@@ -590,6 +792,11 @@ export async function saveShot(
   });
   if (!r?.checkedInAt) throw new Error("check in at the door first");
   if (r.shotData) throw new Error("you had one shot. you took it.");
+  // the one shot belongs to the night itself — not before, not days after
+  if (Date.now() < +event.startsAt)
+    throw new Error("the night hasn't started ✶ your shot waits");
+  if (eventPhase(event) === "over")
+    throw new Error("that night is over ✶ the roll is closed");
   if (!dataUrl.startsWith("data:image/jpeg;base64,"))
     throw new Error("bad capture");
   if (dataUrl.length > 3_000_000) throw new Error("capture too large");
@@ -874,7 +1081,7 @@ export async function tap(
   });
   if (reciprocal) {
     const [aId, bId] = [fromId, toId].sort();
-    await db.connection.upsert({
+    const conn = await db.connection.upsert({
       where: { eventId_aId_bId_kind: { eventId: event.id, aId, bId, kind } },
       update: {},
       create: { eventId: event.id, aId, bId, kind },
@@ -886,7 +1093,9 @@ export async function tap(
       eventId: event.id,
       meta: { kind },
     });
+    return { matched: true as const, connectionId: conn.id };
   }
+  return { matched: false as const, connectionId: null };
 }
 
 /** The agent's private consent ask: nothing is shared without two yeses. */
@@ -915,12 +1124,36 @@ export async function answerConsent(
       meta: { kind: c.kind },
     });
   }
-  return updated;
+
+  // both said yes → hand this consenter the other side's contact right away
+  if (updated.connectedAt) {
+    const otherId = userId === c.aId ? c.bId : c.aId;
+    const other = await db.user.findUniqueOrThrow({ where: { id: otherId } });
+    return {
+      connected: true as const,
+      otherPhone: c.kind === "network" ? null : other.phone,
+      otherLinkedin: c.kind === "network" ? other.linkedin : null,
+    };
+  }
+  return { connected: false as const, otherPhone: null, otherLinkedin: null };
 }
 
 /** Everything the reveal page needs for one viewer: shots, my taps,
  *  my matches (with consent state), and connected numbers.
  *  Went = stamped — RSVP alone does not unlock the album. */
+/** The host's browser renders the true poster; we keep that capture and
+ *  serve it as the link preview — what you made is what they see. */
+export async function savePosterCard(hostId: string, slug: string, dataUrl: string) {
+  const event = await db.event.findUnique({ where: { slug } });
+  if (!event) throw new Error("no such event");
+  if (event.hostId !== hostId) throw new Error("host only");
+  if (!dataUrl.startsWith("data:image/")) throw new Error("bad capture");
+  if (dataUrl.length > 4_000_000) throw new Error("capture too large");
+  const { saveMedia } = await import("./storage");
+  const ref = await saveMedia("cards", event.id, dataUrl);
+  return db.event.update({ where: { id: event.id }, data: { posterCardRef: ref } });
+}
+
 /** One handwritten line on your polaroid ✶ revealed with the album. */
 export async function addShotNote(eventSlug: string, userId: string, note: string) {
   const event = await db.event.findUnique({ where: { slug: eventSlug } });

@@ -8,7 +8,8 @@ import path from "path";
  *  v1 store = local disk (.data/media). S3/R2 = implement the same two
  *  functions against the bucket and set MEDIA_S3_BUCKET — nothing else moves. */
 
-const ROOT = path.join(process.cwd(), ".data", "media");
+// deployed: point MEDIA_DIR at the persistent volume (e.g. /data/media)
+const ROOT = process.env.MEDIA_DIR ?? path.join(process.cwd(), ".data", "media");
 
 const parseDataUrl = (dataUrl: string) => {
   const m = dataUrl.match(/^data:(image\/\w+);base64,(.+)$/s);

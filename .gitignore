@@ -4,3 +4,8 @@ prisma/dev.db
 .env
 next-env.d.ts
 tsconfig.tsbuildinfo
+.env.tunnel
+
+# local sqlite + media (deployed: volume via DATABASE_URL/MEDIA_DIR)
+dev.db
+.data/

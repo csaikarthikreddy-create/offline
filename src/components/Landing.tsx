@@ -1,43 +1,77 @@
 import Link from "next/link";
 import Logo from "./Logo";
+import Mission from "./Mission";
+import Poster from "./Poster";
+import EventTint from "./EventTint";
 import { Star } from "./SectionLabel";
 
-/** The cold-visitor landing: the pitch, short.
- *  Same lockup as everywhere else in the app — no separate hero brand.
- *  Signed-in users never see this; they get the agent home. */
+/** The cold-visitor landing: the pitch, short — and the product itself,
+ *  a real poster, doing the talking. Signed-in users get the agent home. */
 export default function Landing() {
+  // the demo night — a real Poster render, same component the app ships
+  const demoStart = new Date(Date.now() + 6 * 86400000);
+
   return (
     <main className="relative flex-1">
-      <div className="relative mx-auto flex w-full max-w-xl flex-col gap-10 px-5 py-14">
-        {/* hero */}
-        <header className="flex flex-col gap-5">
-          <div className="text-ink">
-            <Logo size="hero" />
+      <EventTint accent="#5aa9e6" accentB="#ff8a5c" />
+      <div className="relative mx-auto flex w-full max-w-xl flex-col gap-10 px-5 py-14 lg:max-w-6xl lg:px-10">
+        <div className="flex flex-col gap-10 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)] lg:items-center lg:gap-16">
+          {/* hero */}
+          <header className="flex flex-col gap-5">
+            <div className="text-ink">
+              <Logo size="hero" />
+            </div>
+            <p className="font-quote text-xl italic text-smoke">
+              text one sentence. get a party. phones down at the door ✶ the
+              night develops in the morning.
+            </p>
+            <div className="flex flex-wrap items-center gap-4">
+              <Link
+                href="/join"
+                className="border-4 border-ink bg-ink px-6 py-4 text-lg font-bold text-paper transition-colors hover:border-flash hover:bg-flash"
+              >
+                text me your party →
+              </Link>
+              <Link
+                href="/discover"
+                className="cta-underline font-mono text-sm text-smoke"
+              >
+                see what&apos;s on
+              </Link>
+            </div>
+          </header>
+
+          {/* the pitch is the product — one real poster, mid-shuffle */}
+          <div className="relative mx-auto w-full max-w-sm lg:max-w-none">
+            <div className="rotate-2 border-2 border-ink shadow-[7px_7px_0_var(--color-butter)] transition-transform hover:rotate-1">
+              <Poster
+                title="dumplings at dusk"
+                startsAt={demoStart}
+                stylePack="tape"
+                vibe="steamy, loud, gold"
+                address="hill district, pittsburgh"
+                spotsLeft={3}
+                capacity={24}
+                byob
+                palette={{ accent: "#5aa9e6", accentB: "#ff8a5c" }}
+                titleFont="shrikhand"
+                textEffect="riso3d"
+                paperTint="peach"
+                flair="rays"
+              />
+            </div>
+            <p className="mt-4 text-center font-mono text-[10px] tracking-[0.3em] text-smoke">
+              ✶ a real invite ✶ one sentence made this
+            </p>
           </div>
-          <p className="font-quote text-xl italic text-smoke">
-            text one sentence. get a party. phones down at the door ✶ the night
-            develops in the morning.
-          </p>
-          <div className="flex flex-wrap items-center gap-4">
-            <Link
-              href="/join"
-              className="border-4 border-ink bg-ink px-6 py-4 text-lg font-bold text-paper transition-colors hover:border-flash hover:bg-flash"
-            >
-              text me your party →
-            </Link>
-            <Link
-              href="/discover"
-              className="cta-underline font-mono text-sm text-smoke"
-            >
-              see what&apos;s on
-            </Link>
-          </div>
-        </header>
+        </div>
+
+        <Mission />
 
         {/* the loop, one card */}
-        <section className="border-2 border-ink bg-paper/70 p-5 backdrop-blur-[2px]">
-          <ol className="flex flex-col gap-4">
-            <li className="flex items-baseline gap-3">
+        <section className="border-2 border-ink bg-paper/70 p-5 backdrop-blur-[2px] lg:grid lg:grid-cols-3 lg:gap-8 lg:p-7">
+          <ol className="contents">
+            <li className="mb-4 flex items-baseline gap-3 lg:mb-0">
               <span className="bg-butter px-1.5 font-mono text-[10px] font-bold tracking-widest">
                 01
               </span>
@@ -48,7 +82,7 @@ export default function Landing() {
                 </span>
               </p>
             </li>
-            <li className="flex items-baseline gap-3">
+            <li className="mb-4 flex items-baseline gap-3 lg:mb-0">
               <span className="bg-butter px-1.5 font-mono text-[10px] font-bold tracking-widest">
                 02
               </span>

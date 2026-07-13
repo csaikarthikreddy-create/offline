@@ -94,7 +94,7 @@ export default function CheckinFlow({
 
         <Link
           href={`/e/${slug}`}
-          className="group stamp flex items-center justify-between gap-3 bg-ink px-3.5 py-3 text-paper transition-transform hover:-translate-y-0.5"
+          className="group flex items-center justify-between gap-3 border-2 border-ink bg-ink px-3.5 py-3 text-paper shadow-[3px_3px_0_var(--color-butter)] transition-transform hover:-translate-y-0.5"
         >
           <div className="min-w-0 text-left">
             <p className="font-mono text-[10px] tracking-[0.3em] text-paper/60">

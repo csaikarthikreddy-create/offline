@@ -17,6 +17,8 @@ export default function EventEdit({
     address: string;
     capacity: number;
     startsAt: string; // ISO
+    about?: string | null;
+    visibility?: string;
   };
   canceled: boolean;
 }) {
@@ -34,6 +36,16 @@ export default function EventEdit({
     return d.toISOString().slice(0, 16);
   };
   const [when, setWhen] = useState(toLocal(current.startsAt));
+  const [about, setAbout] = useState(current.about ?? "");
+  const [visibility, setVisibility] = useState<"open" | "unlisted" | "private">(
+    (current.visibility as "open" | "unlisted" | "private") ?? "open",
+  );
+
+  const VISIBILITY_CHOICES = [
+    { id: "open", label: "open", hint: "on discover + anyone with the link" },
+    { id: "unlisted", label: "unlisted", hint: "link only — off discover" },
+    { id: "private", label: "private", hint: "invite link only — the key travels with it" },
+  ] as const;
 
   if (canceled)
     return (
@@ -51,6 +63,8 @@ export default function EventEdit({
       address: address.trim() || undefined,
       capacity: Number(capacity) || undefined,
       startsAt: when ? new Date(when).toISOString() : undefined,
+      about: about.trim() || null,
+      visibility,
     });
     setBusy(false);
     if (!res.ok) return setError(res.error);
@@ -74,17 +88,21 @@ export default function EventEdit({
     "border-2 border-ink bg-paper px-3 py-2 font-mono text-sm outline-none focus:border-flash";
 
   return (
-    <section className="flex flex-col gap-3">
+    /* display:contents ✶ the button joins the poster toolbar row;
+       the open form wraps to its own full-width line */
+    <section className="contents">
       <button
         onClick={() => setOpen((o) => !o)}
-        className="cta-underline w-fit font-mono text-[10px] tracking-widest text-smoke"
         aria-expanded={open}
+        className={`border-2 px-4 py-2 font-mono text-xs tracking-wide transition-colors hover:bg-ink hover:text-paper ${
+          open ? "border-ink bg-ink text-paper" : "border-ink"
+        }`}
       >
-        edit the night {open ? "▴" : "▾"}
+        ✎ edit the night {open ? "▴" : "▾"}
       </button>
 
       {open && (
-        <form onSubmit={save} className="flex flex-col gap-3 border-l-2 border-ink/30 pl-3">
+        <form onSubmit={save} className="flex basis-full flex-col gap-3 border-l-2 border-ink/30 pl-3">
           <label className="flex flex-col gap-1">
             <span className="font-mono text-[10px] tracking-widest text-smoke">title</span>
             <input value={title} onChange={(e) => setTitle(e.target.value)} className={field} />
@@ -117,6 +135,44 @@ export default function EventEdit({
               />
             </label>
           </div>
+          <label className="flex flex-col gap-1">
+            <span className="font-mono text-[10px] tracking-widest text-smoke">
+              the fine print ✶ parking, dress code, what to bring (optional)
+            </span>
+            <textarea
+              value={about}
+              onChange={(e) => setAbout(e.target.value.slice(0, 500))}
+              rows={3}
+              placeholder="street parking after 6 ✶ wear something gold ✶ bring a record"
+              className={`${field} resize-none leading-relaxed`}
+            />
+          </label>
+          <fieldset className="flex flex-col gap-1">
+            <legend className="mb-1 font-mono text-[10px] tracking-widest text-smoke">
+              who can see this night
+            </legend>
+            <div className="flex flex-wrap gap-2">
+              {VISIBILITY_CHOICES.map((v) => (
+                <button
+                  key={v.id}
+                  type="button"
+                  onClick={() => setVisibility(v.id)}
+                  title={v.hint}
+                  className={`border-2 px-2.5 py-1.5 font-mono text-[10px] transition-transform active:scale-95 ${
+                    visibility === v.id
+                      ? "border-ink bg-butter/60"
+                      : "border-ink/30 hover:border-ink"
+                  }`}
+                >
+                  {v.id === "private" ? "🔒 " : ""}
+                  {v.label}
+                </button>
+              ))}
+            </div>
+            <p className="font-mono text-[9px] tracking-wide text-smoke">
+              {VISIBILITY_CHOICES.find((v) => v.id === visibility)?.hint}
+            </p>
+          </fieldset>
           <div className="flex flex-wrap items-center gap-3">
             <button
               type="submit"

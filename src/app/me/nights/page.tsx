@@ -15,10 +15,11 @@ export default async function NightsPage() {
   const { upcoming, past } = splitEventsByDate(await myEvents(user.id));
 
   return (
-    <main className="mx-auto flex flex-1 w-full max-w-xl flex-col px-5 py-10">
+    <main className="mx-auto flex flex-1 w-full max-w-xl flex-col px-5 py-10 lg:max-w-6xl lg:px-10">
       <ProfileBack />
       <SectionLabel>your nights</SectionLabel>
       <EventSections
+        columns
         upcomingLabel="coming up"
         pastLabel="past"
         upcoming={

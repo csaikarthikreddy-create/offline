@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { tapAction, consentAction, hostToastAction } from "@/app/actions";
 import { CROWD_SHEET_MIN } from "@/lib/crowd-sheet";
@@ -64,10 +64,18 @@ export default function RevealAlbum({
   const [matches, setMatches] = useState(initialMatches);
   const [tapped, setTapped] = useState(myTapped);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const say = (msg: string) => {
+    setNotice(msg);
+    if (noticeTimer.current) clearTimeout(noticeTimer.current);
+    noticeTimer.current = setTimeout(() => setNotice(null), 4500);
+  };
   const [query, setQuery] = useState("");
   const [sheet, setSheet] = useState(shots.length > CROWD_SHEET_MIN);
   const [zoom, setZoom] = useState<Shot | null>(null);
   const [toastBusy, setToastBusy] = useState(false);
+  const [toastText, setToastText] = useState(toast);
 
   const visible = query.trim()
     ? shots.filter((s) =>
@@ -83,17 +91,56 @@ export default function RevealAlbum({
       ...t,
       [toUserId]: [...(t[toUserId] ?? []), kind],
     }));
-    // a mutual tap may have created a match — cheap refresh
-    location.reload();
+    const name = shots.find((s) => s.userId === toUserId)?.name ?? "them";
+    const match = res.data;
+    if (match?.matched && match.connectionId) {
+      // mutual — surface the agent's private ask right here, no reload
+      const id = match.connectionId;
+      setMatches((ms) =>
+        ms.some((m) => m.id === id)
+          ? ms
+          : [
+              ...ms,
+              {
+                id,
+                kind,
+                otherName: name,
+                otherPhone: null,
+                otherLinkedin: null,
+                myConsent: null,
+                theirConsent: true,
+              },
+            ],
+      );
+      setZoom(null);
+      say(`♥ it's mutual — @${name} tapped you too. answer the ask up top.`);
+    } else {
+      say(`${KIND_EMOJI[kind]} tap sent ✶ @${name} only finds out if they tap you back`);
+    }
   };
 
   const answer = async (id: string, yes: boolean) => {
     const res = await consentAction(id, yes);
     if (!res.ok) return setError(res.error);
+    const d = res.data;
     setMatches((ms) =>
-      ms.map((m) => (m.id === id ? { ...m, myConsent: yes } : m)),
+      ms.map((m) =>
+        m.id === id
+          ? {
+              ...m,
+              myConsent: yes,
+              otherPhone: d?.otherPhone ?? m.otherPhone,
+              otherLinkedin: d?.otherLinkedin ?? m.otherLinkedin,
+            }
+          : m,
+      ),
     );
-    if (yes) location.reload();
+    if (yes)
+      say(
+        d?.connected
+          ? "connected ♥ their contact is in the connected list"
+          : "yes sent ✶ it goes through when they say yes too",
+      );
   };
 
   const tapRow = (shot: Shot, size = "h-6 w-6 text-sm") => {
@@ -389,8 +436,24 @@ export default function RevealAlbum({
 
       {error && <p className="text-sm text-vermilion">{error}</p>}
 
+      {/* ephemeral feedback — floats above everything, lightbox included */}
+      {notice && (
+        <div className="pointer-events-none fixed inset-x-0 bottom-6 z-60 flex justify-center px-6">
+          <motion.p
+            key={notice}
+            initial={reduced ? false : { opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ type: "spring", stiffness: 300, damping: 22 }}
+            role="status"
+            className="border-2 border-ink bg-butter px-4 py-2 text-center font-mono text-xs tracking-wide text-night shadow-[3px_3px_0_var(--color-ink)]"
+          >
+            {notice}
+          </motion.p>
+        </div>
+      )}
+
       {/* the toast ♥ the host's one broadcast, stamped under the album */}
-      {toast ? (
+      {toastText ? (
         <p className="border-2 border-ink bg-butter/50 px-4 py-3 text-center">
           <span className="font-mono text-[10px] tracking-[0.3em] text-smoke">
             ♥ from the host
@@ -399,7 +462,7 @@ export default function RevealAlbum({
             className="mt-1 block text-xl leading-snug text-ink"
             style={{ fontFamily: HAND }}
           >
-            &ldquo;{toast}&rdquo;
+            &ldquo;{toastText}&rdquo;
           </span>
         </p>
       ) : isHost ? (
@@ -413,7 +476,8 @@ export default function RevealAlbum({
             const res = await hostToastAction(slug, body);
             setToastBusy(false);
             if (!res.ok) return setError(res.error);
-            location.reload();
+            setToastText(body.trim());
+            say("♥ toast raised — printed under the album for everyone");
           }}
           disabled={toastBusy}
           className="w-fit border-2 border-ink bg-butter px-4 py-2 font-mono text-xs tracking-wide transition-colors hover:bg-ink hover:text-paper disabled:opacity-50"

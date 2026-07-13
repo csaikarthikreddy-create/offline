@@ -62,6 +62,58 @@ export default async function Image({
 }) {
   const { slug } = await params;
   const event = await getEventBySlug(slug);
+
+  // private nights unfurl to a closed door — no title, no poster capture
+  // (the host's capture can carry the address)
+  if (event?.visibility === "private") {
+    const dela = await font("DelaGothicOne-Regular.ttf");
+    return new ImageResponse(
+      (
+        <div
+          style={{
+            width: "100%",
+            height: "100%",
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            justifyContent: "center",
+            background: "#FAFAFA",
+            color: INK,
+            border: `14px solid ${INK}`,
+          }}
+        >
+          <div style={{ display: "flex", fontFamily: "Title", fontSize: 72 }}>
+            a private night
+          </div>
+          <div
+            style={{
+              display: "flex",
+              marginTop: 28,
+              fontFamily: "Title",
+              fontSize: 28,
+              color: FLASH,
+            }}
+          >
+            ✶ offline ✶ the invite is the key ✶
+          </div>
+        </div>
+      ),
+      { ...size, fonts: [{ name: "Title", data: dela, weight: 400 as const }] },
+    );
+  }
+
+  // the real thing: the host's browser already rendered this exact poster
+  if (event?.posterCardRef) {
+    try {
+      const { readMedia } = await import("@/lib/storage");
+      const { buf, mime } = await readMedia(event.posterCardRef);
+      return new Response(new Uint8Array(buf), {
+        headers: { "Content-Type": mime, "Cache-Control": "public, max-age=300" },
+      });
+    } catch {
+      /* stale ref — fall through to the drawn template */
+    }
+  }
   const spec = event ? parseDesignSpec(event.designSpec) : null;
   const pack = event ? packFor(event.stylePack) : null;
 
@@ -261,9 +313,11 @@ export default async function Image({
               {event
                 ? event.canceledAt
                   ? "called off. rain check."
-                  : spotsLeft > 0
-                    ? `${String(spotsLeft).padStart(2, "0")}/${event.capacity} spots left · rsvp = one tap`
-                    : "spots gone. join the waitlist."
+                  : +event.startsAt < Date.now()
+                    ? "that's a wrap ✶ the night happened"
+                    : spotsLeft > 0
+                      ? `${String(spotsLeft).padStart(2, "0")}/${event.capacity} spots left · rsvp = one tap`
+                      : "spots gone. join the waitlist."
                 : "phones down at the door"}
             </div>
           </div>

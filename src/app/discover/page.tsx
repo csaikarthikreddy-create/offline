@@ -16,7 +16,7 @@ export default async function DiscoverPage() {
   ]);
 
   return (
-    <main className="mx-auto flex flex-1 w-full max-w-xl flex-col gap-10 px-5 py-10">
+    <main className="mx-auto flex flex-1 w-full max-w-xl flex-col gap-10 px-5 py-10 lg:max-w-6xl lg:px-10">
       <header>
         <SectionLabel>discover</SectionLabel>
         <EchoTitle>what&apos;s happening</EchoTitle>
@@ -26,6 +26,7 @@ export default async function DiscoverPage() {
       </header>
 
       <EventSections
+        columns
         upcoming={
           <DiscoverList
             events={upcoming}

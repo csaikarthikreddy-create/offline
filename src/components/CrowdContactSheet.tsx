@@ -35,7 +35,7 @@ export default function CrowdContactSheet({
           <span key={i} className="h-1 w-2 rounded-[1px] bg-paper/60" />
         ))}
       </div>
-      <div className="grid grid-cols-6 gap-px sm:gap-0.5">
+      <div className="grid grid-cols-6 gap-px sm:gap-0.5 lg:grid-cols-9">
         {visible.map((g) => {
           const href = profileHref?.(g.name);
           const inner = (

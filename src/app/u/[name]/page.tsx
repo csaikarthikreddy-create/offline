@@ -47,7 +47,7 @@ export default async function UserProfilePage({
     isConnected && connectionKind === "network" && !!user.linkedin;
 
   return (
-    <main className="mx-auto flex flex-1 w-full max-w-xl flex-col px-5 py-10 sm:py-12">
+    <main className="mx-auto flex flex-1 w-full max-w-xl flex-col px-5 py-10 sm:py-12 lg:max-w-6xl lg:px-10">
       <BackLink />
 
       <p className="font-mono text-[10px] tracking-[0.3em] text-smoke">
@@ -66,7 +66,9 @@ export default async function UserProfilePage({
         </span>
       </p>
 
-      <div className="mt-8 flex flex-col gap-10 sm:gap-12">
+      <div className="mt-8 flex flex-col gap-10 sm:gap-12 lg:grid lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:items-start lg:gap-x-16">
+        {/* left column on laptop: who they are */}
+        <div className="flex flex-col gap-10 sm:gap-12 lg:sticky lg:top-24">
         <div>
           <h1
             className="break-words text-5xl font-extrabold lowercase leading-[0.92] tracking-tighter text-ink sm:text-6xl"
@@ -127,7 +129,10 @@ export default async function UserProfilePage({
             )}
           </div>
         </div>
+        </div>
 
+        {/* right column on laptop: the shared record */}
+        <div className="flex min-w-0 flex-col gap-10 sm:gap-12">
         <section>
           <SectionLabel>nights</SectionLabel>
           {nights.length === 0 ? (
@@ -194,6 +199,7 @@ export default async function UserProfilePage({
             </ul>
           )}
         </section>
+        </div>
       </div>
     </main>
   );

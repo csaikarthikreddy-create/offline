@@ -1,3 +1,6 @@
+"use client";
+
+import { useLayoutEffect, useRef, useState } from "react";
 import Logo from "@/components/Logo";
 import PosterMotifLayer, { FlairLayer, StickerScatter } from "@/components/PosterMotifs";
 import { PAPER_TINTS, type FlairId, type PaperTintId } from "@/lib/design-spec";
@@ -14,8 +17,10 @@ import {
 import { packFor } from "@/lib/stylepacks";
 
 /** Host-facing invite poster — square flyer, event info only.
- *  Always light paper; pack only tints accents. Logistics grouped;
- *  motifs + vibe words scattered for flyer energy. */
+ *  Structure: art SVG underneath, real HTML text layers scaled on top,
+ *  grain SVG above everything. No foreignObject — Safari renders those at
+ *  the wrong scale and lets text escape the poster; plain scaled HTML
+ *  behaves identically everywhere (and rips to PNG cleanly). */
 
 interface PosterProps {
   title: string;
@@ -45,12 +50,9 @@ interface PosterProps {
 const PAPER = "#FAFAFA";
 const INK = "#0A0A0A";
 const FLASH = "#FF2D92";
-
-/** foreignObject children must live in the xhtml namespace for clean
- *  PNG export; typed loosely so React/TS accept the attribute on a div. */
-const XHTML = { xmlns: "http://www.w3.org/1999/xhtml" } as unknown as {
-  xmlns?: string;
-};
+/** the poster's internal coordinate system — everything is laid out at
+ *  720×720 and the whole sheet scales to fit its container */
+const SIZE = 720;
 
 const fmtDate = (d: Date) =>
   d
@@ -82,6 +84,19 @@ function titleFontSize(title: string) {
 }
 
 export default function Poster(p: PosterProps) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(0.53); // ~ a phone; corrected pre-paint
+
+  useLayoutEffect(() => {
+    const el = rootRef.current;
+    if (!el) return;
+    const measure = () => setScale(el.clientWidth / SIZE);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
   const pack = packFor(p.stylePack);
   const motifs = posterMotifs(p.title, p.vibe, p.address);
   const venue = shortVenue(p.address);
@@ -91,7 +106,7 @@ export default function Poster(p: PosterProps) {
     : [];
   const titleSize = titleFontSize(p.title);
   const pad = 12;
-  const innerW = 720 - pad * 2;
+  const innerW = SIZE - pad * 2;
   const accent =
     p.palette?.accent ??
     (pack.inkA === INK || pack.inkA.toLowerCase() === PAPER.toLowerCase()
@@ -125,6 +140,13 @@ export default function Poster(p: PosterProps) {
   const taken = p.capacity - p.spotsLeft;
   const sellingFast =
     p.spotsLeft > 0 && p.spotsLeft <= Math.max(2, Math.round(p.capacity * 0.3));
+  // once the night has happened, urgency copy would be a lie
+  const over = +p.startsAt < Date.now();
+  const ticker = over
+    ? `that's a wrap ✶ № ${taken} were inside`
+    : p.spotsLeft <= 0
+      ? `sold out ✶ ${taken} inside ✶ waitlist open`
+      : `№ ${taken}/${p.capacity} claimed${sellingFast ? " ✶ selling fast" : ""}`;
   const sheet = PAPER_TINTS[p.paperTint ?? "paper"].hex;
   const FLAIR_POOL = ["rays", "checker", "halftone", "scallop", "grid", "none"] as const;
   const flair =
@@ -132,103 +154,191 @@ export default function Poster(p: PosterProps) {
       ? FLAIR_POOL[Math.floor(motifPhase(p.title, 9) * FLAIR_POOL.length)]
       : p.flair;
 
+  /** an absolutely-positioned layer in poster coordinates */
+  const layer = (x: number, y: number, w: number, h?: number) =>
+    ({
+      position: "absolute" as const,
+      left: x,
+      top: y,
+      width: w,
+      ...(h !== undefined ? { height: h } : {}),
+    });
+
   return (
-    <svg
-      viewBox="0 0 720 720"
-      className="aspect-square h-auto w-full"
+    <div
+      ref={rootRef}
       role="img"
       aria-label={`poster for ${p.title}`}
+      className="relative w-full overflow-hidden"
+      style={{ aspectRatio: "1 / 1" }}
     >
-      <defs>
-        <filter id="posterGrainFine" x="0%" y="0%" width="100%" height="100%">
-          <feTurbulence
-            type="fractalNoise"
-            baseFrequency="0.82"
-            numOctaves="3"
-            stitchTiles="stitch"
-            result="noise"
-          />
-          <feColorMatrix type="saturate" values="0" in="noise" />
-        </filter>
-        <filter id="posterGrainCoarse" x="0%" y="0%" width="100%" height="100%">
-          <feTurbulence
-            type="fractalNoise"
-            baseFrequency="0.38"
-            numOctaves="2"
-            stitchTiles="stitch"
-            result="noise"
-          />
-          <feColorMatrix type="saturate" values="0" in="noise" />
-        </filter>
-        <radialGradient id="posterBloomA" cx="12%" cy="92%" r="52%">
-          <stop offset="0%" stopColor={accent} stopOpacity="0.22" />
-          <stop offset="100%" stopColor={accent} stopOpacity="0" />
-        </radialGradient>
-        <radialGradient id="posterBloomB" cx="92%" cy="8%" r="44%">
-          <stop offset="0%" stopColor={accentB} stopOpacity="0.18" />
-          <stop offset="100%" stopColor={accentB} stopOpacity="0" />
-        </radialGradient>
-        <radialGradient id="posterBloomC" cx="78%" cy="72%" r="36%">
-          <stop offset="0%" stopColor={FLASH} stopOpacity="0.1" />
-          <stop offset="100%" stopColor={FLASH} stopOpacity="0" />
-        </radialGradient>
-        {/* crayon boil — hand-drawn frames jitter between three warp seeds,
-            like boiling-line animation. doodles only; type stays crisp */}
-        <filter id="crayonBoil" x="-6%" y="-6%" width="112%" height="112%">
-          <feTurbulence
-            type="fractalNoise"
-            baseFrequency="0.014"
-            numOctaves="2"
-            seed="1"
-            result="warp"
-          >
-            <animate
-              attributeName="seed"
-              values="1;7;13;19;27"
-              dur="0.65s"
-              repeatCount="indefinite"
-              calcMode="discrete"
-            />
-          </feTurbulence>
-          <feDisplacementMap
-            in="SourceGraphic"
-            in2="warp"
-            scale="6"
-            xChannelSelector="R"
-            yChannelSelector="G"
-          />
-        </filter>
-      </defs>
-
       <style>{POSTER_FONT_STYLES}</style>
 
-      {/* light sheet — tint from the spec, pack only drives accent inks */}
-      <rect width="720" height="720" fill={sheet} />
-      <rect width="720" height="720" fill="url(#posterBloomA)" />
-      <rect width="720" height="720" fill="url(#posterBloomB)" />
-      <rect width="720" height="720" fill="url(#posterBloomC)" />
+      {/* ---- the art, in SVG (scales via viewBox everywhere) ---- */}
+      <svg viewBox={`0 0 ${SIZE} ${SIZE}`} className="absolute inset-0 h-full w-full" aria-hidden>
+        <defs>
+          <filter id="posterGrainFine" x="0%" y="0%" width="100%" height="100%">
+            <feTurbulence
+              type="fractalNoise"
+              baseFrequency="0.82"
+              numOctaves="3"
+              stitchTiles="stitch"
+              result="noise"
+            />
+            <feColorMatrix type="saturate" values="0" in="noise" />
+          </filter>
+          <filter id="posterGrainCoarse" x="0%" y="0%" width="100%" height="100%">
+            <feTurbulence
+              type="fractalNoise"
+              baseFrequency="0.38"
+              numOctaves="2"
+              stitchTiles="stitch"
+              result="noise"
+            />
+            <feColorMatrix type="saturate" values="0" in="noise" />
+          </filter>
+          <radialGradient id="posterBloomA" cx="12%" cy="92%" r="52%">
+            <stop offset="0%" stopColor={accent} stopOpacity="0.22" />
+            <stop offset="100%" stopColor={accent} stopOpacity="0" />
+          </radialGradient>
+          <radialGradient id="posterBloomB" cx="92%" cy="8%" r="44%">
+            <stop offset="0%" stopColor={accentB} stopOpacity="0.18" />
+            <stop offset="100%" stopColor={accentB} stopOpacity="0" />
+          </radialGradient>
+          <radialGradient id="posterBloomC" cx="78%" cy="72%" r="36%">
+            <stop offset="0%" stopColor={FLASH} stopOpacity="0.1" />
+            <stop offset="100%" stopColor={FLASH} stopOpacity="0" />
+          </radialGradient>
+          {/* crayon boil — hand-drawn frames jitter between warp seeds,
+              boiling-line style. doodles only; type stays crisp */}
+          <filter id="crayonBoil" x="-6%" y="-6%" width="112%" height="112%">
+            <feTurbulence
+              type="fractalNoise"
+              baseFrequency="0.014"
+              numOctaves="2"
+              seed="1"
+              result="warp"
+            >
+              <animate
+                attributeName="seed"
+                values="1;7;13;19;27"
+                dur="0.65s"
+                repeatCount="indefinite"
+                calcMode="discrete"
+              />
+            </feTurbulence>
+            <feDisplacementMap
+              in="SourceGraphic"
+              in2="warp"
+              scale="6"
+              xChannelSelector="R"
+              yChannelSelector="G"
+            />
+          </filter>
+        </defs>
 
-      {flair !== "none" && (
-        <FlairLayer kind={flair} accent={accent} accentB={accentB} ink={INK} />
-      )}
+        {/* light sheet — tint from the spec, pack only drives accent inks */}
+        <rect width={SIZE} height={SIZE} fill={sheet} />
+        <rect width={SIZE} height={SIZE} fill="url(#posterBloomA)" />
+        <rect width={SIZE} height={SIZE} fill="url(#posterBloomB)" />
+        <rect width={SIZE} height={SIZE} fill="url(#posterBloomC)" />
 
-      <rect
-        x="8"
-        y="8"
-        width="704"
-        height="704"
-        fill="none"
-        stroke={accent}
-        strokeWidth="2"
-        opacity="0.45"
-        rx="4"
-      />
+        {flair !== "none" && (
+          <FlairLayer kind={flair} accent={accent} accentB={accentB} ink={INK} />
+        )}
 
-      {/* header — city chip + logo */}
-      <foreignObject x={pad} y={pad} width={innerW} height="36">
+        <rect
+          x="8"
+          y="8"
+          width={SIZE - 16}
+          height={SIZE - 16}
+          fill="none"
+          stroke={accent}
+          strokeWidth="2"
+          opacity="0.45"
+          rx="4"
+        />
+
+        {/* sticker layer — behind everything but the paper + blooms */}
+        <g filter="url(#crayonBoil)">
+          <StickerScatter seed={p.title} accent={accent} accentB={accentB} ink={INK} />
+        </g>
+
+        {/* the ticker — quiet status running down the right edge, clear of
+            the city chip and the logo */}
+        <text
+          x={SIZE - 22}
+          y={72}
+          fill={INK}
+          opacity="0.5"
+          fontSize="13"
+          fontFamily="'Orbitron', sans-serif"
+          fontWeight="700"
+          letterSpacing="3"
+          transform={`rotate(90 ${SIZE - 22} 72)`}
+        >
+          {ticker}
+        </text>
+
+        {/* graphics filling the middle — centered when no vibe words,
+            spread to corners when vibe text takes the center;
+            the design spec's layout hint overrides either way */}
+        <g filter="url(#crayonBoil)">
+          {(p.layoutHint === "spread" ||
+            (p.layoutHint !== "centered" && vibeWords.length > 0)) ? (
+            <PosterMotifLayer
+              themes={motifs.themes}
+              place={motifs.place}
+              accent={accent}
+              ink={INK}
+              seed={p.title}
+              spread
+            />
+          ) : (
+            <PosterMotifLayer
+              themes={motifs.themes}
+              place={motifs.place}
+              accent={accent}
+              ink={INK}
+              seed={p.title}
+              cx={360}
+              cy={400}
+              scale={1.5}
+            />
+          )}
+        </g>
+
+        {/* vibe words — big, stacked through the middle */}
+        {vibeWords.map((word, i) => {
+          const spot = VIBE_SPOTS[i] ?? VIBE_SPOTS[0];
+          return (
+            <text
+              key={word}
+              x={spot.x}
+              y={spot.y}
+              fill={accent}
+              fontSize={spot.size}
+              fontFamily="'Monoton', cursive"
+              opacity={0.92}
+              textAnchor="middle"
+              transform={`rotate(${spot.rot} ${spot.x} ${spot.y})`}
+              style={{ textTransform: "lowercase" }}
+            >
+              {word}
+            </text>
+          );
+        })}
+      </svg>
+
+      {/* ---- the words, in real HTML — one scaled 720×720 layer ---- */}
+      <div
+        className="absolute left-0 top-0 origin-top-left"
+        style={{ width: SIZE, height: SIZE, transform: `scale(${scale})` }}
+      >
+        {/* header — city chip + logo */}
         <div
-          {...XHTML}
           style={{
+            ...layer(pad, pad, innerW, 36),
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
@@ -258,35 +368,12 @@ export default function Poster(p: PosterProps) {
             <Logo size="poster" />
           </div>
         </div>
-      </foreignObject>
 
-      {/* sticker layer — behind everything but the paper + blooms */}
-      <g filter="url(#crayonBoil)">
-        <StickerScatter seed={p.title} accent={accent} accentB={accentB} ink={INK} />
-      </g>
-
-      {/* the ticker — quiet urgency above the headline */}
-      <text
-        x={pad}
-        y="62"
-        fill={INK}
-        opacity="0.55"
-        fontSize="15"
-        fontFamily="'Orbitron', sans-serif"
-        fontWeight="700"
-        letterSpacing="4"
-      >
-        {p.spotsLeft <= 0
-          ? `sold out ✶ ${taken} inside ✶ waitlist open`
-          : `№ ${taken}/${p.capacity} claimed${sellingFast ? " ✶ selling fast" : ""}`}
-      </text>
-
-      {/* title — dominant, fills upper canvas */}
-      <foreignObject x={pad} y="70" width={innerW} height="270">
+        {/* title — dominant, fills upper canvas */}
         <div
-          {...XHTML}
           className="poster-type-title poster-title-live"
           style={{
+            ...layer(pad, 70, innerW),
             fontSize: Math.round(titleSize * font.sizeFactor),
             fontFamily: font.family,
             lineHeight: 0.92,
@@ -308,63 +395,12 @@ export default function Poster(p: PosterProps) {
             p.title
           )}
         </div>
-      </foreignObject>
 
-      {/* graphics filling the middle — centered when no vibe words,
-          spread to corners when vibe text takes the center;
-          the design spec's layout hint overrides either way */}
-      <g filter="url(#crayonBoil)">
-        {(p.layoutHint === "spread" ||
-          (p.layoutHint !== "centered" && vibeWords.length > 0)) ? (
-          <PosterMotifLayer
-            themes={motifs.themes}
-            place={motifs.place}
-            accent={accent}
-            ink={INK}
-            seed={p.title}
-            spread
-          />
-        ) : (
-          <PosterMotifLayer
-            themes={motifs.themes}
-            place={motifs.place}
-            accent={accent}
-            ink={INK}
-            seed={p.title}
-            cx={360}
-            cy={400}
-            scale={1.5}
-          />
-        )}
-      </g>
-
-      {/* vibe words — big, stacked through the middle */}
-      {vibeWords.map((word, i) => {
-        const spot = VIBE_SPOTS[i] ?? VIBE_SPOTS[0];
-        return (
-          <text
-            key={word}
-            x={spot.x}
-            y={spot.y}
-            fill={accent}
-            fontSize={spot.size}
-            fontFamily="'Monoton', cursive"
-            opacity={0.92}
-            textAnchor="middle"
-            transform={`rotate(${spot.rot} ${spot.x} ${spot.y})`}
-            style={{ textTransform: "lowercase" }}
-          >
-            {word}
-          </text>
-        );
-      })}
-
-      {/* logistics — grouped, large type */}
-      <foreignObject x={pad} y="512" width={innerW} height="196">
+        {/* logistics — grouped, large type */}
         <div
-          {...XHTML}
           className="poster-type-meta"
           style={{
+            ...layer(pad, 512, innerW, 196),
             border: `2px solid ${INK}`,
             background: "#FFFFFF",
             borderRadius: 8,
@@ -374,7 +410,6 @@ export default function Poster(p: PosterProps) {
             flexDirection: "column",
             gap: 8,
             color: INK,
-            height: "100%",
             boxSizing: "border-box",
           }}
         >
@@ -430,8 +465,12 @@ export default function Poster(p: PosterProps) {
               textTransform: "lowercase",
             }}
           >
-            <span style={{ color: p.spotsLeft > 0 ? INK : accent }}>
-              {p.spotsLeft > 0 ? `${p.spotsLeft} spots left` : "sold out"}
+            <span style={{ color: over || p.spotsLeft > 0 ? INK : accent }}>
+              {over
+                ? `${taken} came through`
+                : p.spotsLeft > 0
+                  ? `${p.spotsLeft} spots left`
+                  : "sold out"}
             </span>
             {p.byob ? (
               <span
@@ -454,22 +493,29 @@ export default function Poster(p: PosterProps) {
             )}
           </div>
         </div>
-      </foreignObject>
+      </div>
 
-      <rect
-        width="720"
-        height="720"
-        filter="url(#posterGrainCoarse)"
-        opacity={0.06}
-        style={{ mixBlendMode: "multiply" }}
-      />
-      <rect
-        width="720"
-        height="720"
-        filter="url(#posterGrainFine)"
-        opacity={0.1}
-        style={{ mixBlendMode: "multiply" }}
-      />
-    </svg>
+      {/* ---- grain on top of everything, ink included ---- */}
+      <svg
+        viewBox={`0 0 ${SIZE} ${SIZE}`}
+        className="pointer-events-none absolute inset-0 h-full w-full"
+        aria-hidden
+      >
+        <rect
+          width={SIZE}
+          height={SIZE}
+          filter="url(#posterGrainCoarse)"
+          opacity={0.06}
+          style={{ mixBlendMode: "multiply" }}
+        />
+        <rect
+          width={SIZE}
+          height={SIZE}
+          filter="url(#posterGrainFine)"
+          opacity={0.1}
+          style={{ mixBlendMode: "multiply" }}
+        />
+      </svg>
+    </div>
   );
 }

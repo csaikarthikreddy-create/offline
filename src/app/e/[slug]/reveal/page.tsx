@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { db } from "@/lib/db";
-import { getEventBySlug, revealFor, TAPS_WINDOW_MS, formatTapsClose } from "@/lib/services";
+import { hasEventAccess, getEventBySlug, revealFor, TAPS_WINDOW_MS, formatTapsClose } from "@/lib/services";
 import { getUserId } from "@/lib/session";
 import RevealAlbum from "@/components/RevealAlbum";
 import { EchoTitle } from "@/components/SectionLabel";
@@ -21,6 +21,7 @@ export default async function RevealPage({
 
   const viewerId = await getUserId();
   if (!viewerId) redirect(`/e/${slug}`);
+  if (!(await hasEventAccess(event, viewerId))) notFound();
 
   if (!event.revealedAt) {
     return (
@@ -70,7 +71,7 @@ export default async function RevealPage({
   });
 
   return (
-    <main className="mx-auto flex flex-1 w-full max-w-xl flex-col gap-6 px-5 py-10">
+    <main className="mx-auto flex flex-1 w-full max-w-xl flex-col gap-6 px-5 py-10 lg:max-w-6xl lg:px-10">
       {revealPalette && (
         <EventTint accent={revealPalette.accent} accentB={revealPalette.accentB} />
       )}

@@ -1,0 +1,13 @@
+node_modules
+.next
+.git
+.data
+dev.db
+prisma/dev.db
+*.db
+.env
+.env.*
+docs
+product management artifacts
+offline-final-mvp-flow.pdf
+scripts/wa-tunnel.sh

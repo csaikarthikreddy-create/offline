@@ -3,7 +3,7 @@
 /** Browser back when possible — otherwise a safe fallback. */
 export default function BackLink({
   fallback = "/",
-  className = "mb-8 inline-block font-mono text-xs tracking-wide text-smoke transition-colors hover:text-ink",
+  className = "mb-8 w-fit self-start font-mono text-xs tracking-wide text-smoke transition-colors hover:text-ink",
 }: {
   fallback?: string;
   className?: string;

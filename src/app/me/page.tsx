@@ -58,7 +58,7 @@ export default async function MePage() {
   const avatarRsvpId = fresh?.avatarRsvpId ?? user.avatarRsvpId;
 
   return (
-    <main className="mx-auto flex flex-1 w-full max-w-xl flex-col px-5 py-12 sm:py-16">
+    <main className="mx-auto flex flex-1 w-full max-w-xl flex-col px-5 py-12 sm:py-16 lg:max-w-6xl lg:px-10 lg:py-14">
       <header className="flex flex-1 flex-col">
         <div className="flex items-start justify-between gap-3">
           {/* the passport — two clean lines: who, then the record */}
@@ -95,7 +95,10 @@ export default async function MePage() {
             />
           </div>
         </div>
-        <div className="mt-8 flex flex-1 flex-col justify-center gap-12 sm:gap-16">
+        <div className="mt-8 flex flex-1 flex-col lg:mt-12 lg:grid lg:grid-cols-[minmax(0,30rem)_minmax(0,1fr)] lg:items-start lg:gap-x-16">
+          {/* left column on laptop: who you are + the doors */}
+          <div className="flex flex-col lg:sticky lg:top-24">
+            <div className="flex flex-col justify-center gap-12 sm:gap-16">
           <div className="relative max-w-full pr-11">
             <div className="relative w-fit max-w-full">
               <span
@@ -163,19 +166,22 @@ export default async function MePage() {
               />
             </div>
           </div>
-        </div>
-        <div className="mt-10 sm:mt-12">
-          <FacePicker shots={shots} currentRsvpId={avatarRsvpId} />
-        </div>
+            </div>
+            <div className="mt-10 sm:mt-12">
+              <FacePicker shots={shots} currentRsvpId={avatarRsvpId} />
+            </div>
+          </div>
 
+          {/* right column on laptop: the record — stamps + film */}
+          <div className="flex min-w-0 flex-col">
         {stamped.length > 0 && (
-          <section className="mt-10 sm:mt-12">
+          <section className="mt-10 sm:mt-12 lg:mt-0">
             <p className="mb-3 font-mono text-[10px] tracking-[0.3em] text-smoke">
               <span className="crayon crayon-wiggle inline-block bg-butter px-1 text-ink">✶</span>{" "}
               the stamp wall ✶ proof you showed up
             </p>
             <div className="flex flex-wrap gap-3">
-              {stamped.map((e) => {
+              {stamped.slice(0, 12).map((e) => {
                 const ink = personalInk(e.slug);
                 return (
                   <Link
@@ -212,48 +218,27 @@ export default async function MePage() {
                   </Link>
                 );
               })}
+              {stamped.length > 12 && (
+                <Link
+                  href="/me/nights"
+                  className="flex h-24 w-24 flex-col items-center justify-center rounded-full border-[3px] border-dashed border-ink/40 bg-paper/60 text-center font-mono text-[10px] tracking-widest text-smoke transition-colors hover:border-ink hover:text-ink"
+                >
+                  +{stamped.length - 12}
+                  <span className="mt-0.5">more →</span>
+                </Link>
+              )}
             </div>
           </section>
         )}
 
-        {/* the film strip ✶ your latest frames, sprockets and all */}
-        {shots.length > 0 && (
-          <section className="mt-10 sm:mt-12">
-            <p className="mb-3 font-mono text-[10px] tracking-[0.3em] text-smoke">
-              <span className="crayon crayon-wiggle inline-block bg-butter px-1 text-ink">✶</span>{" "}
-              fresh off the roll
-            </p>
-            <Link
-              href="/me/roll"
-              className="group flex w-fit max-w-full items-stretch overflow-hidden border-2 border-ink bg-night transition-transform hover:-translate-y-0.5"
-            >
-              {shots.slice(0, 3).map((sh) => (
-                <div key={sh.rsvpId} className="flex flex-col">
-                  {/* sprocket holes */}
-                  <div className="flex justify-around bg-night px-1 py-1">
-                    {[0, 1, 2, 3].map((i) => (
-                      <span key={i} className="h-1.5 w-2 rounded-[2px] bg-paper/80" />
-                    ))}
-                  </div>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={sh.shotData}
-                    alt={sh.eventTitle}
-                    className="h-24 w-20 object-cover sm:h-28 sm:w-24"
-                  />
-                  <div className="flex justify-around bg-night px-1 py-1">
-                    {[0, 1, 2, 3].map((i) => (
-                      <span key={i} className="h-1.5 w-2 rounded-[2px] bg-paper/80" />
-                    ))}
-                  </div>
-                </div>
-              ))}
-              <div className="flex items-center bg-night px-3 font-mono text-[10px] tracking-widest text-paper transition-colors group-hover:text-butter">
-                the roll →
-              </div>
-            </Link>
-          </section>
-        )}
+            {stamped.length === 0 && (
+              <p className="hidden font-quote italic text-smoke lg:block">
+                nothing on the wall yet ✶ walk into a night and it starts
+                filling itself.
+              </p>
+            )}
+          </div>
+        </div>
       </header>
 
       <footer className="mt-auto pt-12 sm:pt-16">

@@ -16,8 +16,8 @@ export default function CrayonDefs() {
           >
             <animate
               attributeName="seed"
-              values="2;9;17;25;33"
-              dur="0.7s"
+              values="2;17;33"
+              dur="1.6s"
               repeatCount="indefinite"
               calcMode="discrete"
             />
@@ -25,7 +25,7 @@ export default function CrayonDefs() {
           <feDisplacementMap
             in="SourceGraphic"
             in2="warp"
-            scale="3.4"
+            scale="2.2"
             xChannelSelector="R"
             yChannelSelector="G"
           />

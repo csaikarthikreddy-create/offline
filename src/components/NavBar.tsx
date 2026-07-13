@@ -24,7 +24,7 @@ export default function NavBar({ name }: { name: string | null }) {
   const showWordmark = pathname !== "/";
   return (
     <nav className="sticky top-0 z-40 border-b border-hairline bg-paper/75 backdrop-blur-md">
-      <div className="mx-auto flex h-11 w-full max-w-xl items-center justify-between px-5">
+      <div className="mx-auto flex h-11 w-full max-w-xl items-center justify-between px-5 lg:max-w-6xl lg:px-10">
         {showWordmark ? (
           <Link href="/" aria-label="offline home">
             <Logo />

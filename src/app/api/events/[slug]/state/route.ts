@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { hasEventAccess } from "@/lib/services";
 import { getUserId } from "@/lib/session";
 
 /** Polling endpoint for the live bits of the event page:
  *  spot counter, lineup, group chat, viewer status.
  *  The host never counts as a guest; the door code ships only to the host. */
 export async function GET(
-  _req: Request,
+  req: Request,
   { params }: { params: Promise<{ slug: string }> },
 ) {
   const { slug } = await params;
@@ -20,6 +21,11 @@ export async function GET(
     },
   });
   if (!event) return NextResponse.json({ error: "not found" }, { status: 404 });
+
+  // private nights answer like they don't exist without the invite key
+  const key = new URL(req.url).searchParams.get("k");
+  if (!(await hasEventAccess(event, viewerId, key)))
+    return NextResponse.json({ error: "not found" }, { status: 404 });
 
   const isHost = viewerId === event.hostId;
   const guests = event.rsvps.filter((r) => r.userId !== event.hostId);
