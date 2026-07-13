@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { canViewShot } from "@/lib/services";
 import { getUserId } from "@/lib/session";
 import { db } from "@/lib/db";
+import { readMedia } from "@/lib/storage";
 
 /** Serve a one shot — only if you were at that night too (or it's yours). */
 export async function GET(
@@ -17,11 +18,16 @@ export async function GET(
   if (!r?.shotData)
     return NextResponse.json({ error: "not found" }, { status: 404 });
 
-  const b64 = r.shotData.split(",")[1];
-  return new NextResponse(Buffer.from(b64, "base64"), {
-    headers: {
-      "Content-Type": "image/jpeg",
-      "Cache-Control": "private, max-age=60",
-    },
-  });
+  try {
+    // handles both legacy inline data-urls and media-store refs
+    const { buf, mime } = await readMedia(r.shotData);
+    return new NextResponse(new Uint8Array(buf), {
+      headers: {
+        "Content-Type": mime,
+        "Cache-Control": "private, max-age=60",
+      },
+    });
+  } catch {
+    return NextResponse.json({ error: "not found" }, { status: 404 });
+  }
 }

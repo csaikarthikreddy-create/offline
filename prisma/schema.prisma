@@ -19,8 +19,10 @@ model User {
   name         String   @unique // the username — one word, one person
   showPhone    Boolean  @default(false) // show own number on the profile page
   networkOpen  Boolean  @default(false) // open to network taps at the reveal
+  crushOpen    Boolean  @default(true) // open to crush taps — the romantic opt-out
   linkedin     String? // required when networkOpen — shared on a double yes
-  avatarRsvpId String? // the one shot they chose as their face — earned, never uploaded
+  avatarRsvpId String? // the one shot wearing as their face — earned, never uploaded
+  avatarPinned Boolean  @default(false) // true = hand-picked; false = follows the latest shot
   createdAt    DateTime @default(now())
 
   events            Event[]

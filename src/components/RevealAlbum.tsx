@@ -15,6 +15,8 @@ interface Shot {
   guestNumber: number;
   shotData: string;
   shotNote?: string | null;
+  /** they flipped crushes off — the 💘 doesn't render on their print */
+  crushOpen?: boolean;
 }
 interface Match {
   id: string;
@@ -45,6 +47,7 @@ export default function RevealAlbum({
   tapsCloseLabel,
   tapsOpen,
   networkOpen,
+  crushOpen,
   isHost,
   toast,
 }: {
@@ -57,11 +60,15 @@ export default function RevealAlbum({
   tapsCloseLabel: string;
   tapsOpen: boolean;
   networkOpen: boolean;
+  /** viewer's own crush toggle — off hides every 💘 for them */
+  crushOpen: boolean;
   isHost: boolean;
   toast: string | null;
 }) {
   const reduced = useReducedMotion();
   const [matches, setMatches] = useState(initialMatches);
+  const matchesRef = useRef(initialMatches);
+  matchesRef.current = matches;
   const [tapped, setTapped] = useState(myTapped);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -94,8 +101,26 @@ export default function RevealAlbum({
     const name = shots.find((s) => s.userId === toUserId)?.name ?? "them";
     const match = res.data;
     if (match?.matched && match.connectionId) {
-      // mutual — surface the agent's private ask right here, no reload
       const id = match.connectionId;
+      if (match.connected) {
+        // 💼/🫶 — a mutual tap is both yeses; contact lands immediately
+        setMatches((ms) => [
+          ...ms.filter((m) => m.id !== id),
+          {
+            id,
+            kind,
+            otherName: name,
+            otherPhone: match.otherPhone ?? null,
+            otherLinkedin: match.otherLinkedin ?? null,
+            myConsent: true,
+            theirConsent: true,
+          },
+        ]);
+        setZoom(null);
+        say(`♥ it's mutual — you and @${name} are connected. see the list up top.`);
+        return;
+      }
+      // 💘 — mutual, but the agent still asks both sides before sharing
       setMatches((ms) =>
         ms.some((m) => m.id === id)
           ? ms
@@ -150,6 +175,10 @@ export default function RevealAlbum({
       <div className="absolute bottom-1.5 right-1.5 flex gap-1.5">
         {KINDS.map((k, j) => {
           const done = myTaps.includes(k);
+          // crush: hidden outright when either side opted out — a greyed
+          // heart on one person's print would out their setting
+          if (k === "crush" && (!crushOpen || shot.crushOpen === false))
+            return null;
           const locked = k === "network" && !networkOpen;
           return (
             <button
@@ -189,6 +218,45 @@ export default function RevealAlbum({
       Math.max(0, Math.round((+new Date(tapsClose) - Date.now()) / 3600000)),
     );
   }, [tapsClose]);
+
+  // live matches — the first tapper (and the first yes) shouldn't need a
+  // reload to hear back. viewer-scoped poll, paused while the tab is hidden.
+  useEffect(() => {
+    let stopped = false;
+    const pull = async () => {
+      if (stopped || document.visibilityState === "hidden") return;
+      try {
+        const res = await fetch(`/api/events/${slug}/matches`);
+        if (!res.ok) return;
+        const { matches: fresh } = (await res.json()) as { matches: Match[] };
+        if (stopped || !Array.isArray(fresh)) return;
+        const prev = matchesRef.current;
+        for (const m of fresh) {
+          const old = prev.find((p) => p.id === m.id);
+          if (!old && m.myConsent === null) {
+            say(`♥ it's mutual — @${m.otherName} tapped you too. answer the ask up top.`);
+          } else if (
+            old &&
+            !(old.otherPhone || old.otherLinkedin) &&
+            (m.otherPhone || m.otherLinkedin)
+          ) {
+            say(`connected ♥ @${m.otherName} said yes — they're in the connected list`);
+          }
+        }
+        setMatches(fresh);
+      } catch {
+        // offline blip — next tick will catch up
+      }
+    };
+    const timer = setInterval(pull, 8000);
+    document.addEventListener("visibilitychange", pull);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", pull);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slug]);
 
   return (
     <div className="flex flex-col gap-10">
@@ -277,6 +345,31 @@ export default function RevealAlbum({
         </section>
       )}
 
+      {/* your taps, one row — jump straight back to the people you chose */}
+      {Object.keys(tapped).length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="font-mono text-[10px] tracking-widest text-smoke">
+            you tapped
+          </span>
+          {shots
+            .filter((s) => (tapped[s.userId] ?? []).length > 0)
+            .map((s) => (
+              <button
+                key={s.userId}
+                onClick={() => setZoom(s)}
+                className="flex items-center gap-1 border-2 border-ink bg-paper px-2 py-0.5 font-mono text-[11px] lowercase transition-colors hover:bg-ink hover:text-paper"
+              >
+                @{s.name}
+                <span aria-hidden>
+                  {(tapped[s.userId] ?? [])
+                    .map((k) => KIND_EMOJI[k as (typeof KINDS)[number]])
+                    .join("")}
+                </span>
+              </button>
+            ))}
+        </div>
+      )}
+
       {/* big rooms need a finder — small ones don't */}
       {shots.length > CROWD_SHEET_MIN && (
         <input
@@ -319,7 +412,9 @@ export default function RevealAlbum({
                   ? false
                   : { opacity: 0, filter: "grayscale(1) blur(6px) contrast(1.4)" }
               }
-              animate={{ opacity: 1, filter: "grayscale(0.1) blur(0px) contrast(1.02)" }}
+              /* settle at full color — the film grade is already baked into
+                 the jpeg; a lingering grayscale just reads as faded */
+              animate={{ opacity: 1, filter: "grayscale(0) blur(0px) contrast(1)" }}
               transition={{
                 duration: 1.1,
                 delay: reduced ? 0 : Math.min(i * 0.04, 1),

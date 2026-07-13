@@ -7,6 +7,7 @@ import {
   userFace,
   ensureAvatar,
   remintUsernameIfNeeded,
+  liveNow,
 } from "@/lib/services";
 import { faceSeed } from "@/lib/faces";
 import { personalInk } from "@/lib/design-spec";
@@ -16,6 +17,7 @@ import Polaroid from "@/components/Polaroid";
 import FaceStamp from "@/components/FaceStamp";
 import FacePicker from "@/components/FacePicker";
 import ProfileNavLink from "@/components/ProfileNavLink";
+import LiveNowStrip from "@/components/LiveNowStrip";
 import Link from "next/link";
 
 export const dynamic = "force-dynamic";
@@ -33,11 +35,12 @@ export default async function MePage() {
   user = (await remintUsernameIfNeeded(user.id)) ?? user;
   await ensureAvatar(user.id);
 
-  const [events, connections, shots, face] = await Promise.all([
+  const [events, connections, shots, face, live] = await Promise.all([
     myEvents(user.id),
     myConnections(user.id),
     visibleShots(user.id, user.id),
     userFace(user.id),
+    liveNow(user.id),
   ]);
   const hosted = events.filter((e) => e.hostId === user.id).length;
   // the stamp wall: every past night you actually walked into (or ran)
@@ -91,10 +94,17 @@ export default async function MePage() {
           <div className="shrink-0">
             <ProfileSettings
               networkOpen={user.networkOpen}
+              crushOpen={user.crushOpen}
               linkedin={user.linkedin}
             />
           </div>
         </div>
+        {/* happening now ✶ every clock that's running for you, one strip */}
+        {live.length > 0 && (
+          <div className="mt-6">
+            <LiveNowStrip items={live} />
+          </div>
+        )}
         <div className="mt-8 flex flex-1 flex-col lg:mt-12 lg:grid lg:grid-cols-[minmax(0,30rem)_minmax(0,1fr)] lg:items-start lg:gap-x-16">
           {/* left column on laptop: who you are + the doors */}
           <div className="flex flex-col lg:sticky lg:top-24">

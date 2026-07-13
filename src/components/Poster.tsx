@@ -98,6 +98,34 @@ export default function Poster(p: PosterProps) {
   }, []);
 
   const pack = packFor(p.stylePack);
+
+  // big single words ("graduation") must never break mid-word: measure the
+  // longest word in the real face and cap the size so it fits one line
+  const [wordCap, setWordCap] = useState<number | null>(null);
+  const fontIdForFit =
+    p.titleFont ??
+    TITLE_FONT_IDS[Math.floor(motifPhase(p.title, 7) * TITLE_FONT_IDS.length)];
+  const fitFamily = TITLE_FONTS[fontIdForFit].family;
+  useLayoutEffect(() => {
+    let live = true;
+    const compute = () => {
+      const ctx = document.createElement("canvas").getContext("2d");
+      if (!ctx) return;
+      ctx.font = `100px ${fitFamily}`;
+      const longest = Math.max(
+        ...p.title.trim().split(/\s+/).map((w) => ctx.measureText(w).width),
+        1,
+      );
+      if (live) setWordCap(Math.floor(((SIZE - 24) * 100) / (longest * 1.03)));
+    };
+    compute();
+    // remeasure once the webfont lands — fallback metrics run wider/narrower
+    document.fonts?.load(`100px ${fitFamily}`).then(() => live && compute());
+    return () => {
+      live = false;
+    };
+  }, [p.title, fitFamily]);
+
   const motifs = posterMotifs(p.title, p.vibe, p.address);
   const venue = shortVenue(p.address);
   const city = motifs.place?.label;
@@ -374,7 +402,10 @@ export default function Poster(p: PosterProps) {
           className="poster-type-title poster-title-live"
           style={{
             ...layer(pad, 70, innerW),
-            fontSize: Math.round(titleSize * font.sizeFactor),
+            fontSize: Math.min(
+              Math.round(titleSize * font.sizeFactor),
+              wordCap ?? Number.MAX_SAFE_INTEGER,
+            ),
             fontFamily: font.family,
             lineHeight: 0.92,
             letterSpacing: "-0.02em",

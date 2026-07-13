@@ -64,25 +64,30 @@ export async function GET(
         }
       : null,
     lineupHidden: !canSeeLineup,
+    // your own face never sits in the crowd — the lineup is who ELSE is coming
     lineup: canSeeLineup
       ? guests
-          .filter((r) => r.status !== "not_perceived")
+          .filter((r) => r.status !== "not_perceived" && r.userId !== viewerId)
           .map((r) => ({
             name: r.user.name,
             userId: r.userId,
-            hasAvatar: !!event.revealedAt && !!r.shotData,
+            hasAvatar:
+              !!r.user.avatarRsvpId || (!!event.revealedAt && !!r.shotData),
             guestNumber: r.guestNumber,
             status: r.status,
             checkedIn: !!r.checkedInAt,
           }))
       : [],
-    messages: event.messages.map((m) => ({
-      id: m.id,
-      from: m.user?.name ?? "offline (agent)",
-      isAgent: !m.userId,
-      kind: m.kind,
-      body: m.body,
-      at: m.createdAt,
-    })),
+    // the chat is for guests too: sign in to read, rsvp to speak
+    messages: canSeeLineup
+      ? event.messages.map((m) => ({
+          id: m.id,
+          from: m.user?.name ?? "offline (agent)",
+          isAgent: !m.userId,
+          kind: m.kind,
+          body: m.body,
+          at: m.createdAt,
+        }))
+      : [],
   });
 }

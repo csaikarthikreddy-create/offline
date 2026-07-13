@@ -1,5 +1,6 @@
 import { getUser } from "@/lib/session";
-import { myEvents, splitEventsByDate } from "@/lib/services";
+import { myEvents, splitEventsByDate, liveNow } from "@/lib/services";
+import LiveNowStrip from "@/components/LiveNowStrip";
 import AgentChat from "@/components/AgentChat";
 import DiscoverList from "@/components/DiscoverList";
 import Landing from "@/components/Landing";
@@ -17,7 +18,7 @@ export default async function Home() {
   // cold visitors get the pitch; members get the agent
   if (!user) return <Landing />;
   const history = user ? await agentHistory() : [];
-  const mine = await myEvents(user.id);
+  const [mine, live] = await Promise.all([myEvents(user.id), liveNow(user.id)]);
   const { upcoming: myUpcoming, past: myPast } = user
     ? splitEventsByDate(mine)
     : { upcoming: [], past: [] };
@@ -39,6 +40,10 @@ export default async function Home() {
               <Mission compact />
             </div>
           </header>
+
+          {/* the clocks running for you — reveal/taps never hide behind
+              the event page; the latest night is always one tap away */}
+          <LiveNowStrip items={live} />
 
           <AgentChat
             joined={!!user}

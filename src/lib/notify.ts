@@ -127,6 +127,28 @@ export async function notify(e: DomainEvent) {
     });
   }
 
+  // matches are private — never the group chat. whatsapp goes to the person
+  // who ISN'T on the page (the actor just saw the in-app toast).
+  if (e.verb === "connection.matched" || e.verb === "connection.made") {
+    const { aId, bId, kind, slug } = (e.meta ?? {}) as Record<string, string>;
+    const otherId = [aId, bId].find((id) => id && id !== e.actorId);
+    if (!otherId || !e.actorId) return;
+    const [other, actor] = await Promise.all([
+      db.user.findUnique({ where: { id: otherId } }),
+      db.user.findUnique({ where: { id: e.actorId } }),
+    ]);
+    if (!other?.phone || !actor) return;
+    const link = `${appUrl()}/e/${slug}/reveal`;
+    const body =
+      e.verb === "connection.matched"
+        ? `♥ it's mutual — @${actor.name} tapped ${kind} back. answer the private ask on the reveal page.\n${link}`
+        : `connected ♥ you and @${actor.name} matched on ${kind}. ${
+            kind === "network" ? "their linkedin" : "their number"
+          } is in the connected list.\n${link}`;
+    await sendWhatsApp(other.phone, body);
+    return;
+  }
+
   // the reminder already speaks in the group chat (sendDayOfReminder) —
   // this rule only carries it outward
   if (e.verb === "reminder.sent") {

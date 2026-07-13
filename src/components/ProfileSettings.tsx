@@ -1,32 +1,55 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { updateSettingsAction } from "@/app/actions";
 import SignOutButton from "./SignOutButton";
 import ThemeToggle from "./ThemeToggle";
 
-/** Settings live behind a gear — network taps + linkedin. */
+/** Settings live behind a gear — tap consent (network, crushes) + linkedin.
+ *  bff has no switch: it's the point of the product, and an unreciprocated
+ *  tap is invisible anyway. */
 export default function ProfileSettings({
   networkOpen,
+  crushOpen,
   linkedin,
 }: {
   networkOpen: boolean;
+  crushOpen: boolean;
   linkedin: string | null;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [netOn, setNetOn] = useState(networkOpen);
+  const [crushOn, setCrushOn] = useState(crushOpen);
   const [li, setLi] = useState(linkedin ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState<string | null>(null);
+
+  // open panel = the page holds still; esc closes, so does tapping outside
+  useEffect(() => {
+    if (!open) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prev;
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
 
   const save = async (patch: {
     networkOpen?: boolean;
+    crushOpen?: boolean;
     linkedin?: string | null;
   }) => {
     setBusy(true);
     setError(null);
+    setSaved(null);
     const res = await updateSettingsAction(patch);
     setBusy(false);
     if (!res.ok) {
@@ -49,12 +72,26 @@ export default function ProfileSettings({
     }
   };
 
+  const toggleCrush = async () => {
+    const next = !crushOn;
+    setCrushOn(next);
+    if (!(await save({ crushOpen: next }))) setCrushOn(!next);
+  };
+
   const saveLinkedin = async () => {
     const ok = await save({
       linkedin: li.trim() || null,
       ...(netOn && !li.trim() ? { networkOpen: false } : {}),
     });
-    if (ok && netOn && !li.trim()) setNetOn(false);
+    if (!ok) return;
+    if (netOn && !li.trim()) setNetOn(false);
+    setSaved(
+      !li.trim()
+        ? "linkedin cleared ✓"
+        : netOn
+          ? "saved ✓"
+          : "saved ✓ now flip network taps on to use it",
+    );
   };
 
   return (
@@ -80,7 +117,14 @@ export default function ProfileSettings({
       </button>
 
       {open && (
-        <div className="absolute right-0 top-11 z-30 w-80 border-2 border-ink bg-paper p-4 shadow-[5px_5px_0_var(--color-butter)]">
+        <button
+          aria-label="close settings"
+          onClick={() => setOpen(false)}
+          className="fixed inset-0 z-20 cursor-default bg-ink/10"
+        />
+      )}
+      {open && (
+        <div className="absolute right-0 top-11 z-30 max-h-[calc(100dvh-6rem)] w-80 overflow-y-auto border-2 border-ink bg-paper p-4 shadow-[5px_5px_0_var(--color-butter)]">
           <p className="mb-3 font-mono text-[10px] tracking-[0.25em] text-smoke">
             <span className="text-ink">✶</span> settings
           </p>
@@ -126,15 +170,46 @@ export default function ProfileSettings({
                   type="button"
                   disabled={busy}
                   onClick={saveLinkedin}
-                  className="shrink-0 border-2 border-ink px-2 py-2 font-mono text-[10px] hover:bg-ink hover:text-paper"
+                  className="shrink-0 border-2 border-ink px-2 py-2 font-mono text-[10px] hover:bg-ink hover:text-paper disabled:opacity-50"
                 >
-                  save
+                  {busy ? "…" : "save"}
                 </button>
               </div>
             </label>
 
+            <label className="mt-4 flex cursor-pointer items-center justify-between gap-4">
+              <span>
+                <span className="block text-sm font-semibold">
+                  open to crushes 💘
+                </span>
+                <span className="block font-quote text-xs italic text-smoke">
+                  off = the heart never shows on your prints. bffs always on.
+                </span>
+              </span>
+              <button
+                role="switch"
+                aria-checked={crushOn}
+                disabled={busy}
+                onClick={toggleCrush}
+                className={`relative h-7 w-12 shrink-0 border-2 border-ink transition-colors ${
+                  crushOn ? "bg-flash" : "bg-paper"
+                }`}
+              >
+                <span
+                  className={`absolute top-0.5 h-5 w-5 bg-ink transition-all ${
+                    crushOn ? "left-6" : "left-0.5"
+                  }`}
+                />
+              </button>
+            </label>
+
           {error && (
             <p className="mt-3 text-sm text-flash">{error}</p>
+          )}
+          {saved && !error && (
+            <p className="mt-3 font-mono text-xs text-ink" role="status">
+              {saved}
+            </p>
           )}
 
           <div className="mt-4 border-t border-hairline pt-3">

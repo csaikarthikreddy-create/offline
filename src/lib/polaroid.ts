@@ -26,7 +26,7 @@ export function applyDigicamGrade(
   graded.height = height;
   const g = graded.getContext("2d")!;
   g.filter =
-    "saturate(0.84) contrast(0.9) brightness(1.12) hue-rotate(14deg) sepia(0.14)";
+    "saturate(0.94) contrast(0.97) brightness(1.05) hue-rotate(12deg) sepia(0.1)";
   g.drawImage(canvas, 0, 0);
   ctx.clearRect(0, 0, width, height);
   ctx.drawImage(graded, 0, 0);
@@ -38,9 +38,9 @@ export function applyDigicamGrade(
     const gCh = d[i + 1];
     const b = d[i + 2];
     const lum = (r + gCh + b) / 765;
-    d[i] = Math.min(255, r * 0.9 + 22 + (lum < 0.35 ? 8 : 0));
-    d[i + 1] = Math.min(255, gCh * 0.9 + 20 + (lum < 0.35 ? 10 : 0));
-    d[i + 2] = Math.min(255, b * 0.92 + 26 + (lum < 0.35 ? 14 : 0));
+    d[i] = Math.min(255, r * 0.95 + 12 + (lum < 0.35 ? 6 : 0));
+    d[i + 1] = Math.min(255, gCh * 0.95 + 11 + (lum < 0.35 ? 7 : 0));
+    d[i + 2] = Math.min(255, b * 0.96 + 15 + (lum < 0.35 ? 10 : 0));
     const n = (Math.random() - 0.5) * 10;
     d[i] = Math.min(255, Math.max(0, d[i] + n));
     d[i + 1] = Math.min(255, Math.max(0, d[i + 1] + n * 0.95));
@@ -49,7 +49,7 @@ export function applyDigicamGrade(
   ctx.putImageData(img, 0, 0);
 
   ctx.globalCompositeOperation = "screen";
-  ctx.fillStyle = "rgba(255, 248, 236, 0.14)";
+  ctx.fillStyle = "rgba(255, 248, 236, 0.07)";
   ctx.fillRect(0, 0, width, height);
 
   const pastel = ctx.createLinearGradient(0, 0, width, height);

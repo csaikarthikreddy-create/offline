@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { paletteFor, parseDesignSpec } from "@/lib/design-spec";
+import Poster from "./Poster";
 
 const fmtDate = (d: Date) =>
   d
@@ -23,6 +25,11 @@ export type EventCardData = {
   capacity: number;
   vibe: string;
   revealedAt: Date | null;
+  posterCardRef?: string | null;
+  stylePack: string;
+  address?: string | null;
+  byob?: boolean;
+  designSpec?: string | null;
   host: { id: string; name: string };
   rsvps: { userId: string; status: string; checkedInAt: Date | null }[];
 };
@@ -68,10 +75,48 @@ export default function DiscoverList({
           <li key={e.id}>
             <Link
               href={`/e/${e.slug}`}
-              className={`stamp group flex flex-col gap-0.5 px-3 py-2.5 text-ink transition-transform hover:-translate-y-0.5 active:scale-[0.99] ${
+              className={`stamp group flex items-center gap-3 px-3 py-2.5 text-ink transition-transform hover:-translate-y-0.5 active:scale-[0.99] ${
                 past ? "opacity-80" : ""
               }`}
             >
+              {/* the poster, stamp-sized — the real one, captured or live */}
+              <span
+                aria-hidden
+                className="pointer-events-none h-12 w-12 shrink-0 overflow-hidden border-2 border-ink bg-paper"
+              >
+                {e.posterCardRef ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={`/api/poster-card/${e.slug}`}
+                    alt=""
+                    loading="lazy"
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  (() => {
+                    const spec = parseDesignSpec(e.designSpec);
+                    return (
+                      <Poster
+                        title={e.title}
+                        startsAt={e.startsAt}
+                        stylePack={e.stylePack}
+                        vibe={e.vibe}
+                        address={e.address ?? undefined}
+                        byob={e.byob}
+                        spotsLeft={spotsLeft}
+                        capacity={e.capacity}
+                        palette={paletteFor(spec) ?? undefined}
+                        layoutHint={spec?.layout}
+                        titleFont={spec?.titleFont}
+                        textEffect={spec?.textEffect}
+                        paperTint={spec?.paperTint}
+                        flair={spec?.flair}
+                      />
+                    );
+                  })()
+                )}
+              </span>
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="flex items-baseline justify-between gap-3">
                 <span className="min-w-0 truncate font-bold">{e.title}</span>
                 <span className="tnum shrink-0 font-mono text-xs text-smoke">
@@ -109,6 +154,7 @@ export default function DiscoverList({
                   {e.vibe}
                 </span>
               ) : null}
+              </span>
             </Link>
           </li>
         );

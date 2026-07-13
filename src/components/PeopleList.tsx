@@ -26,6 +26,9 @@ export default function PeopleList({
     linkedin: string | null;
     phone: string | null;
     eventTitle?: string;
+    eventSlug?: string;
+    pending?: boolean;
+    awaitingMe?: boolean;
     nightsTogether?: number;
   }[];
 }) {
@@ -79,6 +82,11 @@ export default function PeopleList({
               <span className="whitespace-nowrap bg-powder px-1.5 py-0.5 text-ink">
                 {KIND_CHIP[c.kind] ?? c.kind}
               </span>
+              {c.pending && (
+                <span className="whitespace-nowrap bg-flash/15 px-1.5 py-0.5 text-flash">
+                  ♥ mutual · pending
+                </span>
+              )}
               {(c.nightsTogether ?? 1) > 1 && (
                 <span className="whitespace-nowrap bg-butter px-1.5 py-0.5 text-night">
                   met at {c.nightsTogether} nights ♥
@@ -90,7 +98,20 @@ export default function PeopleList({
             </span>
           </span>
 
-          {c.linkedin ? (
+          {c.pending ? (
+            c.awaitingMe && c.eventSlug ? (
+              <Link
+                href={`/e/${c.eventSlug}/reveal`}
+                className="shrink-0 border-2 border-flash bg-flash/10 px-3 py-2 font-mono text-xs text-flash transition-colors hover:bg-flash hover:text-paper"
+              >
+                answer →
+              </Link>
+            ) : (
+              <span className="shrink-0 px-1 font-mono text-[10px] text-smoke">
+                waiting on them
+              </span>
+            )
+          ) : c.linkedin ? (
             <a
               href={c.linkedin}
               target="_blank"

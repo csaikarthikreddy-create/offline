@@ -13,7 +13,11 @@ import CrowdContactSheet from "./CrowdContactSheet";
 import SectionLabel from "./SectionLabel";
 import Logo from "./Logo";
 import { CROWD_SHEET_MIN, CROWD_SHEET_COLS } from "@/lib/crowd-sheet";
-import { DOORS_OPEN_BEFORE_MS, DOORS_CLOSE_AFTER_MS } from "@/lib/event-window";
+import {
+  DOORS_OPEN_BEFORE_MS,
+  DOORS_CLOSE_AFTER_MS,
+  RSVP_CLOSE_AFTER_MS,
+} from "@/lib/event-window";
 import {
   rsvpAction,
   chatSendAction,
@@ -575,6 +579,7 @@ export default function EventLive({
   const [pendingStatus, setPendingStatus] = useState<Status | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [chatInput, setChatInput] = useState("");
+  const [revealGate, setRevealGate] = useState(false);
   const reduced = useReducedMotion();
   const chatEnd = useRef<HTMLDivElement>(null);
   const chatScroll = useRef<HTMLDivElement>(null);
@@ -648,8 +653,11 @@ export default function EventLive({
   const me = state.me;
   const declined = me?.status === "not_perceived";
   const started = new Date(state.startsAt) < new Date();
-  // the door clock: rsvp, check-in, and the one shot all close together
+  // two clocks: remote rsvps freeze 15 min in; the door (check-in + one
+  // shot) stays open 6h for the actually-present
   const over = Date.now() > +new Date(state.startsAt) + DOORS_CLOSE_AFTER_MS;
+  const rsvpClosed =
+    Date.now() > +new Date(state.startsAt) + RSVP_CLOSE_AFTER_MS;
 
   return (
     <div className="flex flex-1 flex-col gap-10">
@@ -684,6 +692,19 @@ export default function EventLive({
             <p className="font-quote italic text-smoke">
               this night already happened. catch the next one ✶
             </p>
+          ) : rsvpClosed ? (
+            /* rsvps froze 15 min in — but the door itself still works */
+            <div className="flex flex-col gap-2">
+              <p className="font-quote italic text-smoke">
+                the list closed when the night started.
+              </p>
+              <Link
+                href={`/e/${slug}/checkin`}
+                className="cta-underline w-fit font-mono text-sm"
+              >
+                actually there? check in at the door →
+              </Link>
+            </div>
           ) : (
           /* rsvp — three honest options */
           <div className="flex flex-col gap-3">
@@ -787,7 +808,8 @@ export default function EventLive({
                   </p>
                 )}
                 <div className="flex flex-wrap items-baseline gap-x-5 gap-y-2 font-mono text-sm">
-                  {me.status !== "in" && (
+                  {/* status changes freeze with the list; the door outlives it */}
+                  {!rsvpClosed && me.status !== "in" && (
                     <button onClick={() => doRsvp("in")} className="cta-underline">
                       make it a yes
                     </button>
@@ -798,7 +820,7 @@ export default function EventLive({
                       at the door? check in →
                     </Link>
                   )}
-                  {me.status === "in" && (
+                  {!rsvpClosed && me.status === "in" && (
                     <button
                       onClick={() => doRsvp("manifesting")}
                       className="text-smoke transition-colors hover:text-ink"
@@ -806,12 +828,14 @@ export default function EventLive({
                       actually, maybe
                     </button>
                   )}
-                  <button
-                    onClick={() => doRsvp("not_perceived")}
-                    className="text-smoke transition-colors hover:text-ink"
-                  >
-                    actually, no
-                  </button>
+                  {!rsvpClosed && (
+                    <button
+                      onClick={() => doRsvp("not_perceived")}
+                      className="text-smoke transition-colors hover:text-ink"
+                    >
+                      actually, no
+                    </button>
+                  )}
                 </div>
               </>
             )}
@@ -819,14 +843,40 @@ export default function EventLive({
           </div>
         ))}
 
-      {state.revealed && (
-        <Link
-          href={`/e/${slug}/reveal`}
-          className="border-2 border-vermilion px-4 py-4 text-center font-bold text-vermilion transition-colors hover:bg-vermilion hover:text-paper"
-        >
-          the night has developed → see the reveal
-        </Link>
-      )}
+      {state.revealed &&
+        (isJoined ? (
+          <Link
+            href={`/e/${slug}/reveal`}
+            className="border-2 border-vermilion px-4 py-4 text-center font-bold text-vermilion transition-colors hover:bg-vermilion hover:text-paper"
+          >
+            the night has developed → see the reveal
+          </Link>
+        ) : (
+          /* signed out: the reveal exists, but it takes a name to knock */
+          <div className="border-2 border-ink p-4">
+            {revealGate ? (
+              <>
+                <p className="mb-3 font-mono text-xs tracking-widest text-smoke">
+                  the reveal is for people, not passersby ✶ who are you?
+                </p>
+                <IdentityGate
+                  cta="that's me — show me the night"
+                  onIdentified={async () => {
+                    setIsJoined(true);
+                    await refresh();
+                  }}
+                />
+              </>
+            ) : (
+              <button
+                onClick={() => setRevealGate(true)}
+                className="w-full py-1 text-center font-bold text-vermilion"
+              >
+                the night has developed ✶ sign in to see the reveal
+              </button>
+            )}
+          </div>
+        ))}
 
       {/* the crowd — faces, not a list of names */}
       <section>
@@ -851,6 +901,12 @@ export default function EventLive({
           bottom-align with the poster column and soak up the whitespace */}
       <section className="flex flex-col border-t-2 border-ink pt-6 lg:min-h-0 lg:flex-1">
         <SectionLabel className="mb-3">the group chat</SectionLabel>
+        {state.lineupHidden ? (
+          /* signed out: the room is talking, but you can't hear it yet */
+          <p className="font-quote italic text-smoke">
+            the group chat is for guests. sign in to read it.
+          </p>
+        ) : (
         <div
           ref={chatScroll}
           className="flex h-64 flex-col gap-2 overflow-y-auto lg:h-auto lg:min-h-56 lg:flex-1 lg:basis-0"
@@ -887,7 +943,9 @@ export default function EventLive({
           </AnimatePresence>
           <div ref={chatEnd} />
         </div>
-        {isJoined ? (
+        )}
+        {/* speaking is for the list — host or anyone holding a ticket */}
+        {state.isHost || state.me ? (
           <form onSubmit={sendChat} className="mt-3 flex gap-2">
             <input
               value={chatInput}
@@ -900,7 +958,11 @@ export default function EventLive({
             </button>
           </form>
         ) : (
-          <p className="mt-3 font-mono text-xs text-smoke">rsvp to join the chat.</p>
+          !state.lineupHidden && (
+            <p className="mt-3 font-mono text-xs text-smoke">
+              rsvp to join the chat.
+            </p>
+          )
         )}
       </section>
     </div>

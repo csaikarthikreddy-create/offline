@@ -2,6 +2,34 @@ import { NextResponse } from "next/server";
 import { getUserId } from "@/lib/session";
 import { savePosterCard } from "@/lib/services";
 import { rateLimit } from "@/lib/ratelimit";
+import { db } from "@/lib/db";
+import { readMedia } from "@/lib/storage";
+
+/** The captured poster, served small — thumbnails for discover/nights.
+ *  Same exposure as the og link preview, so no auth gate. */
+export async function GET(
+  _req: Request,
+  { params }: { params: Promise<{ slug: string }> },
+) {
+  const { slug } = await params;
+  const event = await db.event.findUnique({
+    where: { slug },
+    select: { posterCardRef: true },
+  });
+  if (!event?.posterCardRef)
+    return NextResponse.json({ error: "no poster" }, { status: 404 });
+  try {
+    const { buf, mime } = await readMedia(event.posterCardRef);
+    return new NextResponse(new Uint8Array(buf), {
+      headers: {
+        "Content-Type": mime,
+        "Cache-Control": "public, max-age=300",
+      },
+    });
+  } catch {
+    return NextResponse.json({ error: "no poster" }, { status: 404 });
+  }
+}
 
 /** Host-only: receives the browser-rendered poster capture as a raw blob
  *  (a megabyte of base64 through a server action trips React's flight

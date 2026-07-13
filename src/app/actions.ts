@@ -69,6 +69,7 @@ export async function signOutAction() {
 export async function updateSettingsAction(patch: {
   showPhone?: boolean;
   networkOpen?: boolean;
+  crushOpen?: boolean;
   linkedin?: string | null;
 }) {
   return attempt(async () => {

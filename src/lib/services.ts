@@ -1,5 +1,9 @@
 import { db } from "./db";
-import { DOORS_OPEN_BEFORE_MS, DOORS_CLOSE_AFTER_MS } from "./event-window";
+import {
+  DOORS_OPEN_BEFORE_MS,
+  DOORS_CLOSE_AFTER_MS,
+  RSVP_CLOSE_AFTER_MS,
+} from "./event-window";
 import { emit } from "./events";
 import { verifyDoorToken } from "./door";
 import { mediaUrl } from "./storage";
@@ -547,9 +551,10 @@ export async function rsvp(
   if (!(await hasEventAccess(event, userId, inviteKey)))
     throw new Error("this night is private — you need the invite link");
   if (event.canceledAt) throw new Error("this night was called off");
-  // the list freezes when the door closes — no rsvps to history
-  if (eventPhase(event) === "over")
-    throw new Error("that night already happened ✶ the list is closed");
+  // the list freezes 15 min into the night — from then on the only way in
+  // is the door itself (checkInAtDoor creates walk-in rsvps with proof)
+  if (Date.now() > +event.startsAt + RSVP_CLOSE_AFTER_MS)
+    throw new Error("rsvps closed when the night started ✶ at the door? the code still gets you in");
   if (event.hostId === userId)
     throw new Error("you're the host. you don't rsvp to your own party");
 
@@ -655,6 +660,14 @@ export async function sendMessage(
   // userId null = the agent — always allowed to speak
   if (userId && !(await hasEventAccess(event, userId, inviteKey)))
     throw new Error("this night is private — you need the invite link");
+  // the chat is for the list — host or anyone with an rsvp, not passersby
+  if (userId && userId !== event.hostId) {
+    const onList = await db.rsvp.findUnique({
+      where: { eventId_userId: { eventId: event.id, userId } },
+      select: { id: true },
+    });
+    if (!onList) throw new Error("rsvp to join the chat");
+  }
   const clean = body.trim();
   if (!clean) throw new Error("empty message");
   return db.chatMessage.create({
@@ -854,14 +867,15 @@ export async function publishReveal(eventSlug: string, force = false) {
     data: { revealedAt: new Date() },
   });
 
-  // faces develop with the album — not when the shutter fires
+  // faces develop with the album — not when the shutter fires.
+  // the default face follows the latest shot; a hand-picked one stays put.
   const shots = await db.rsvp.findMany({
     where: { eventId: event.id, shotData: { not: null } },
     select: { id: true, userId: true },
   });
   for (const r of shots) {
-    await db.user.update({
-      where: { id: r.userId },
+    await db.user.updateMany({
+      where: { id: r.userId, avatarPinned: false },
       data: { avatarRsvpId: r.id },
     });
   }
@@ -969,14 +983,45 @@ async function sendHostWhatsApp(hostId: string, body: string) {
 
 export type TapKind = "network" | "crush" | "bff";
 
+/** Vanity slugs are 3–100 chars: letters, digits, hyphens (incl. localized). */
+const LINKEDIN_SLUG = /^[\p{L}\p{N}][\p{L}\p{N}-]{1,98}[\p{L}\p{N}]$/u;
+
+/** Extract the profile slug from a url/handle, or null if it isn't one. */
+const linkedinSlug = (s: string): string | null => {
+  if (/\s/.test(s)) return null;
+  if (/^https?:\/\//i.test(s) || /linkedin\.com\//i.test(s)) {
+    let url: URL | null = null;
+    try {
+      url = new URL(
+        /^https?:\/\//i.test(s) ? s : `https://${s.replace(/^\/\//, "")}`,
+      );
+    } catch {
+      return null;
+    }
+    // only linkedin.com (any subdomain) and only /in/<slug> profile paths
+    if (!/(^|\.)linkedin\.com$/i.test(url.hostname)) return null;
+    const m = url.pathname.match(/^\/in\/([^/]+)\/?$/);
+    if (!m) return null;
+    try {
+      s = decodeURIComponent(m[1]);
+    } catch {
+      return null;
+    }
+  } else {
+    s = s.replace(/^in\//i, "");
+  }
+  return LINKEDIN_SLUG.test(s) ? s : null;
+};
+
 const normalizeLinkedin = (raw: string) => {
   const s = raw.trim().replace(/^@/, "");
   if (!s) return null;
-  if (/^https?:\/\//i.test(s)) return s;
-  if (/linkedin\.com\//i.test(s)) return `https://${s.replace(/^\/\//, "")}`;
-  // bare handle /in/slug or just slug
-  const slug = s.replace(/^in\//i, "");
-  return `https://www.linkedin.com/in/${slug}`;
+  const slug = linkedinSlug(s);
+  if (!slug)
+    throw new Error(
+      "that doesn't look like a linkedin profile ✶ paste your linkedin.com/in/… link",
+    );
+  return `https://www.linkedin.com/in/${encodeURIComponent(slug)}`;
 };
 
 export async function updateUserSettings(
@@ -984,6 +1029,7 @@ export async function updateUserSettings(
   patch: {
     showPhone?: boolean;
     networkOpen?: boolean;
+    crushOpen?: boolean;
     linkedin?: string | null;
   },
 ) {
@@ -1006,6 +1052,7 @@ export async function updateUserSettings(
       where: { id: userId },
       data: {
         ...(patch.showPhone !== undefined ? { showPhone: patch.showPhone } : {}),
+        ...(patch.crushOpen !== undefined ? { crushOpen: patch.crushOpen } : {}),
         linkedin: null,
         networkOpen: false,
       },
@@ -1017,6 +1064,7 @@ export async function updateUserSettings(
     data: {
       ...(patch.showPhone !== undefined ? { showPhone: patch.showPhone } : {}),
       ...(patch.networkOpen !== undefined ? { networkOpen: patch.networkOpen } : {}),
+      ...(patch.crushOpen !== undefined ? { crushOpen: patch.crushOpen } : {}),
       ...(linkedin !== undefined ? { linkedin } : {}),
     },
   });
@@ -1052,6 +1100,18 @@ export async function tap(
       );
   }
 
+  // crushes are the one tap with a romantic opt-out — both ends must be open
+  if (kind === "crush") {
+    const [me, them] = await Promise.all([
+      db.user.findUniqueOrThrow({ where: { id: fromId } }),
+      db.user.findUniqueOrThrow({ where: { id: toId } }),
+    ]);
+    if (!me.crushOpen)
+      throw new Error("you turned crushes off in settings");
+    if (!them.crushOpen)
+      throw new Error("they're not doing crushes ✶ bff is right there");
+  }
+
   await db.tap.upsert({
     where: {
       eventId_fromId_toId_kind: { eventId: event.id, fromId, toId, kind },
@@ -1081,21 +1141,161 @@ export async function tap(
   });
   if (reciprocal) {
     const [aId, bId] = [fromId, toId].sort();
+    // a mutual tap already IS two yeses — 💼 and 🫶 connect on the spot.
+    // only 💘 keeps the agent's extra consent beat (romance + a number).
+    const instant = kind !== "crush";
+    const stamp = instant
+      ? { aConsent: true, bConsent: true, connectedAt: new Date() }
+      : {};
+    const existing = await db.connection.findUnique({
+      where: { eventId_aId_bId_kind: { eventId: event.id, aId, bId, kind } },
+    });
     const conn = await db.connection.upsert({
       where: { eventId_aId_bId_kind: { eventId: event.id, aId, bId, kind } },
-      update: {},
-      create: { eventId: event.id, aId, bId, kind },
+      update: existing?.connectedAt ? {} : stamp,
+      create: { eventId: event.id, aId, bId, kind, ...stamp },
     });
-    await emit({
-      verb: "connection.matched",
-      objectType: "connection",
-      objectId: `${aId}~${bId}`,
-      eventId: event.id,
-      meta: { kind },
-    });
-    return { matched: true as const, connectionId: conn.id };
+    if (!existing?.connectedAt) {
+      await emit({
+        actorId: fromId,
+        verb: instant ? "connection.made" : "connection.matched",
+        objectType: "connection",
+        objectId: instant ? conn.id : `${aId}~${bId}`,
+        eventId: event.id,
+        meta: { kind, aId, bId, slug: event.slug },
+      });
+    }
+    if (instant) {
+      const other = await db.user.findUniqueOrThrow({ where: { id: toId } });
+      return {
+        matched: true as const,
+        connectionId: conn.id,
+        connected: true as const,
+        otherPhone: kind === "bff" ? other.phone : null,
+        otherLinkedin: kind === "network" ? other.linkedin : null,
+      };
+    }
+    return {
+      matched: true as const,
+      connectionId: conn.id,
+      connected: false as const,
+      otherPhone: null,
+      otherLinkedin: null,
+    };
   }
-  return { matched: false as const, connectionId: null };
+  return {
+    matched: false as const,
+    connectionId: null,
+    connected: false as const,
+    otherPhone: null,
+    otherLinkedin: null,
+  };
+}
+
+/** The profile's "happening now" strip — every time-based thing that's
+ *  live for this user, most actionable first:
+ *  tonight (doors) → asks waiting → taps open → albums developing. */
+export type LiveItem =
+  | { type: "tonight"; slug: string; title: string; startsAt: Date; checkedIn: boolean; tookShot: boolean }
+  | { type: "ask"; slug: string; title: string; kind: string; otherName: string }
+  | { type: "taps"; slug: string; title: string; tapsClose: Date; myTaps: number }
+  | { type: "developing"; slug: string; title: string; developsAt: Date };
+
+export async function liveNow(userId: string): Promise<LiveItem[]> {
+  const now = Date.now();
+
+  // one sweep: every night of mine that's recent enough to matter
+  const events = await db.event.findMany({
+    where: {
+      canceledAt: null,
+      startsAt: { gt: new Date(now - 5 * 24 * 3600 * 1000), lt: new Date(now + 12 * 3600 * 1000) },
+      OR: [
+        { hostId: userId },
+        { rsvps: { some: { userId, status: "in" } } },
+      ],
+    },
+    include: { rsvps: { where: { userId } } },
+    orderBy: { startsAt: "desc" },
+  });
+
+  const tonight: LiveItem[] = [];
+  const taps: LiveItem[] = [];
+  const developing: LiveItem[] = [];
+
+  const tapCounts = await db.tap.groupBy({
+    by: ["eventId"],
+    where: { fromId: userId, eventId: { in: events.map((e) => e.id) } },
+    _count: true,
+  });
+  const myTaps = new Map(tapCounts.map((t) => [t.eventId, t._count]));
+
+  for (const e of events) {
+    const mine = e.rsvps[0];
+    const isHost = e.hostId === userId;
+    const doorsOpen = now >= +e.startsAt - DOORS_OPEN_BEFORE_MS;
+    const doorsClosed = now > +e.startsAt + DOORS_CLOSE_AFTER_MS;
+
+    if (!doorsClosed && !e.revealedAt) {
+      // upcoming within 12h, or doors currently open
+      tonight.push({
+        type: "tonight",
+        slug: e.slug,
+        title: e.title,
+        startsAt: e.startsAt,
+        checkedIn: isHost || !!mine?.checkedInAt,
+        tookShot: !!mine?.shotData || (isHost && doorsOpen),
+      });
+    } else if (e.revealedAt && now < +e.revealedAt + TAPS_WINDOW_MS) {
+      if (isHost || mine?.checkedInAt)
+        taps.push({
+          type: "taps",
+          slug: e.slug,
+          title: e.title,
+          tapsClose: new Date(+e.revealedAt + TAPS_WINDOW_MS),
+          myTaps: myTaps.get(e.id) ?? 0,
+        });
+    } else if (!e.revealedAt && doorsClosed) {
+      if (isHost || mine?.checkedInAt)
+        developing.push({
+          type: "developing",
+          slug: e.slug,
+          title: e.title,
+          developsAt: developAt(e.startsAt),
+        });
+    }
+  }
+
+  // asks waiting on my yes — the most perishable thing on the page
+  const openAsks = await db.connection.findMany({
+    where: {
+      connectedAt: null,
+      OR: [
+        { aId: userId, aConsent: null },
+        { bId: userId, bConsent: null },
+      ],
+    },
+    include: { event: { select: { slug: true, title: true } } },
+    orderBy: { createdAt: "desc" },
+  });
+  // drop asks the other side already declined — nothing left to answer into
+  const answerable = openAsks.filter((c) =>
+    (c.aId === userId ? c.bConsent : c.aConsent) !== false,
+  );
+  const askOtherIds = answerable.map((c) => (c.aId === userId ? c.bId : c.aId));
+  const askUsers = new Map(
+    (await db.user.findMany({ where: { id: { in: askOtherIds } } })).map(
+      (u) => [u.id, u],
+    ),
+  );
+  const asks: LiveItem[] = answerable.map((c) => ({
+    type: "ask",
+    slug: c.event.slug,
+    title: c.event.title,
+    kind: c.kind,
+    otherName: askUsers.get(c.aId === userId ? c.bId : c.aId)?.name ?? "someone",
+  }));
+
+  return [...tonight, ...asks, ...taps, ...developing].slice(0, 5);
 }
 
 /** The agent's private consent ask: nothing is shared without two yeses. */
@@ -1104,7 +1304,10 @@ export async function answerConsent(
   userId: string,
   yes: boolean,
 ) {
-  const c = await db.connection.findUnique({ where: { id: connectionId } });
+  const c = await db.connection.findUnique({
+    where: { id: connectionId },
+    include: { event: { select: { slug: true } } },
+  });
   if (!c) throw new Error("no such match");
   if (userId !== c.aId && userId !== c.bId) throw new Error("not your match");
 
@@ -1117,11 +1320,12 @@ export async function answerConsent(
       data: { connectedAt: new Date() },
     });
     await emit({
+      actorId: userId,
       verb: "connection.made",
       objectType: "connection",
       objectId: c.id,
       eventId: c.eventId,
-      meta: { kind: c.kind },
+      meta: { kind: c.kind, aId: c.aId, bId: c.bId, slug: c.event.slug },
     });
   }
 
@@ -1186,6 +1390,37 @@ export async function hostToast(hostId: string, eventSlug: string, body: string)
   });
 }
 
+/** This viewer's mutual matches for one event, with consent state and
+ *  contacts (only once both said yes). Safe to poll — it's viewer-scoped. */
+export async function matchesFor(eventId: string, userId: string) {
+  const matches = await db.connection.findMany({
+    where: { eventId, OR: [{ aId: userId }, { bId: userId }] },
+  });
+  const otherIds = matches.map((m) => (m.aId === userId ? m.bId : m.aId));
+  const others = await db.user.findMany({ where: { id: { in: otherIds } } });
+  const users = new Map(others.map((u) => [u.id, u]));
+
+  return matches.map((m) => {
+    const otherId = m.aId === userId ? m.bId : m.aId;
+    const other = users.get(otherId);
+    const myConsent = m.aId === userId ? m.aConsent : m.bConsent;
+    const theirConsent = m.aId === userId ? m.bConsent : m.aConsent;
+    return {
+      id: m.id,
+      kind: m.kind,
+      otherName: other?.name ?? "someone",
+      // phone for crush/bff · linkedin for network — only after both yeses
+      otherPhone:
+        m.connectedAt && m.kind !== "network" ? other?.phone ?? null : null,
+      otherLinkedin:
+        m.connectedAt && m.kind === "network" ? other?.linkedin ?? null : null,
+      myConsent,
+      theirConsent,
+      connected: !!m.connectedAt,
+    };
+  });
+}
+
 export async function revealFor(eventSlug: string, userId: string) {
   const event = await db.event.findUnique({
     where: { slug: eventSlug },
@@ -1208,43 +1443,19 @@ export async function revealFor(eventSlug: string, userId: string) {
       shotData: mediaUrl(r.shotData!),
       shotNote: r.shotNote,
       shotAt: r.shotAt,
+      crushOpen: r.user.crushOpen, // the 💘 button hides on opted-out prints
     }));
 
   const myTaps = await db.tap.findMany({
     where: { eventId: event.id, fromId: userId },
   });
 
-  const matches = await db.connection.findMany({
-    where: { eventId: event.id, OR: [{ aId: userId }, { bId: userId }] },
-  });
-
-  const users = new Map(event.rsvps.map((r) => [r.userId, r.user]));
   return {
     event,
     shots,
     myTaps,
     tapsClose: new Date(+event.revealedAt + TAPS_WINDOW_MS),
-    matches: matches.map((m) => {
-      const otherId = m.aId === userId ? m.bId : m.aId;
-      const other = users.get(otherId);
-      const myConsent = m.aId === userId ? m.aConsent : m.bConsent;
-      const theirConsent = m.aId === userId ? m.bConsent : m.aConsent;
-      return {
-        id: m.id,
-        kind: m.kind,
-        otherName: other?.name ?? "someone",
-        // phone for crush/bff · linkedin for network — only after both yeses
-        otherPhone:
-          m.connectedAt && m.kind !== "network" ? other?.phone ?? null : null,
-        otherLinkedin:
-          m.connectedAt && m.kind === "network"
-            ? other?.linkedin ?? null
-            : null,
-        myConsent,
-        theirConsent,
-        connected: !!m.connectedAt,
-      };
-    }),
+    matches: await matchesFor(event.id, userId),
   };
 }
 
@@ -1368,12 +1579,45 @@ export async function ensureAvatar(userId: string) {
 
   await db.user.update({
     where: { id: userId },
-    data: { avatarRsvpId: latest.id },
+    data: { avatarRsvpId: latest.id, avatarPinned: false },
   });
   return latest;
 }
 
-/** Wear a specific one shot as your face. */
+/** The chosen face's file vanished (moved disks, lost volume): walk back
+ *  through their shots until one still reads, unpin, repoint. */
+export async function repairAvatar(userId: string) {
+  const { readMedia } = await import("./storage");
+  const shots = await db.rsvp.findMany({
+    where: {
+      userId,
+      shotData: { not: null },
+      event: { revealedAt: { not: null } },
+    },
+    orderBy: { shotAt: "desc" },
+  });
+  for (const r of shots) {
+    try {
+      await readMedia(r.selfieData ?? r.shotData!);
+      await db.user.update({
+        where: { id: userId },
+        data: { avatarRsvpId: r.id, avatarPinned: false },
+      });
+      return r;
+    } catch {
+      // that one's gone too — keep walking back
+    }
+  }
+  // nothing readable left: back to the doodle, cleanly
+  await db.user.update({
+    where: { id: userId },
+    data: { avatarRsvpId: null, avatarPinned: false },
+  });
+  return null;
+}
+
+/** Wear a specific one shot as your face (pins it); null returns to
+ *  the default — always the latest one shot. */
 export async function setAvatar(userId: string, rsvpId: string | null) {
   if (rsvpId) {
     const r = await db.rsvp.findUnique({
@@ -1388,10 +1632,12 @@ export async function setAvatar(userId: string, rsvpId: string | null) {
     )
       throw new Error("that shot isn't yours to wear");
   }
-  return db.user.update({
+  const user = await db.user.update({
     where: { id: userId },
-    data: { avatarRsvpId: rsvpId },
+    data: { avatarRsvpId: rsvpId, avatarPinned: !!rsvpId },
   });
+  if (!rsvpId) await ensureAvatar(userId); // default = latest shot, now
+  return user;
 }
 
 /** Remint once if the handle is long, dotted, or otherwise illegal. */
@@ -1546,16 +1792,20 @@ export async function publicProfile(username: string, viewerId: string) {
   };
 }
 
-/** Everyone this user double-yes connected with, newest first. */
+/** Everyone this user matched with, newest first — connected people plus
+ *  still-pending mutuals (💘 awaiting a yes), so a match is never invisible.
+ *  Declined matches stay buried. */
 export async function myConnections(userId: string) {
-  const rows = await db.connection.findMany({
-    where: {
-      connectedAt: { not: null },
-      OR: [{ aId: userId }, { bId: userId }],
-    },
+  const all = await db.connection.findMany({
+    where: { OR: [{ aId: userId }, { bId: userId }] },
     include: { event: true },
-    orderBy: { connectedAt: "desc" },
+    orderBy: { createdAt: "desc" },
   });
+  const rows = all
+    .filter(
+      (c) => c.connectedAt || (c.aConsent !== false && c.bConsent !== false),
+    )
+    .sort((a, b) => +(b.connectedAt ?? b.createdAt) - +(a.connectedAt ?? a.createdAt));
   const otherIds = rows.map((c) => (c.aId === userId ? c.bId : c.aId));
   const others = await db.user.findMany({ where: { id: { in: otherIds } } });
   const byId = new Map(others.map((u) => [u.id, u]));
@@ -1582,16 +1832,22 @@ export async function myConnections(userId: string) {
   return rows.map((c) => {
     const otherId = c.aId === userId ? c.bId : c.aId;
     const other = byId.get(otherId);
+    const connected = !!c.connectedAt;
+    const myConsent = c.aId === userId ? c.aConsent : c.bConsent;
     return {
       id: c.id,
       kind: c.kind,
       otherId,
       hasAvatar: !!other?.avatarRsvpId,
       name: other?.name ?? "someone",
-      phone: c.kind === "network" ? null : other?.phone ?? null,
-      linkedin: c.kind === "network" ? other?.linkedin ?? null : null,
+      // contact only travels once the connection is real
+      phone: connected && c.kind !== "network" ? other?.phone ?? null : null,
+      linkedin: connected && c.kind === "network" ? other?.linkedin ?? null : null,
       eventTitle: c.event.title,
-      connectedAt: c.connectedAt!,
+      eventSlug: c.event.slug,
+      connectedAt: c.connectedAt ?? c.createdAt,
+      pending: !connected,
+      awaitingMe: !connected && myConsent === null,
       nightsTogether: nightsWith.get(otherId) ?? 1,
     };
   });

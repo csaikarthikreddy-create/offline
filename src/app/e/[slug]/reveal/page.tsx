@@ -101,6 +101,7 @@ export default async function RevealPage({
           name: s.name,
           guestNumber: s.guestNumber,
           shotData: s.shotData,
+          crushOpen: s.crushOpen,
         }))}
         initialMatches={data.matches}
         myTapped={myTapped}
@@ -108,6 +109,7 @@ export default async function RevealPage({
         tapsCloseLabel={formatTapsClose(data.tapsClose)}
         tapsOpen={tapsOpen}
         networkOpen={!!viewer?.networkOpen && !!viewer.linkedin}
+        crushOpen={!!viewer?.crushOpen}
         isHost={viewerId === event.hostId}
         toast={toastMsg?.body ?? null}
       />
