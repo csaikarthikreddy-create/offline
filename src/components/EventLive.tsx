@@ -660,14 +660,18 @@ export default function EventLive({
 
       {/* ---------------- host view ---------------- */}
       {state.isHost && (
-        <HostConsole
-          slug={slug}
-          state={state}
-          onReveal={async () => {
-            await revealNowAction(slug);
-            await refresh();
-          }}
-        />
+        <>
+          <HostConsole
+            slug={slug}
+            state={state}
+            onReveal={async () => {
+              const res = await revealNowAction(slug);
+              if (!res.ok) setError(res.error);
+              await refresh();
+            }}
+          />
+          {error && <p className="text-sm text-vermilion">{error}</p>}
+        </>
       )}
 
       {/* ---------------- guest view ---------------- */}

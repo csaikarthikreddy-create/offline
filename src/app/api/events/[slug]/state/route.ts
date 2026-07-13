@@ -31,7 +31,8 @@ export async function GET(
   const guests = event.rsvps.filter((r) => r.userId !== event.hostId);
   const inCount = guests.filter((r) => r.status === "in").length;
   const checkedInCount = guests.filter((r) => r.checkedInAt).length;
-  const shotCount = guests.filter((r) => r.shotData).length;
+  // the album shows every shot incl. the host's — the counter must agree
+  const shotCount = event.rsvps.filter((r) => r.shotData).length;
   const mine =
     viewerId && !isHost ? guests.find((r) => r.userId === viewerId) : null;
   // the guest list is for guests: sign in (or host it) to see who's coming
