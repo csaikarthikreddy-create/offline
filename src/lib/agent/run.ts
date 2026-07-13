@@ -32,7 +32,22 @@ rules:
 - write in lowercase. dry humor, one joke max. keep replies under 60 words.
 - never invent event details the user didn't give (except vibe words and fine print — those are yours).
 - restyle requests ("make it beachier", "new look") → call restyle_event; shuffle:true when they just want different.
-- for questions about existing events, use the tools; don't guess.`;
+- for questions about existing events, use the tools; don't guess.
+
+extraction fidelity — these are hard rules:
+- address: copy the host's location words verbatim into create_event.address,
+  reassembled across commas ("1500, Forbes avenue" → "1500 forbes avenue").
+  never substitute, expand, or invent a place name. no city guessing. if the
+  message has no usable street/venue ("my place" alone counts as unusable),
+  ask for the address instead of creating.
+- time: starts_at must express the host's stated clock time exactly as local
+  time, iso format with no timezone suffix (9pm saturday → 2026-07-18T21:00:00).
+  if no time was given, ask — never assume one.
+- numbers in the message bind to their nearest noun: "20 people" is capacity;
+  a bare number next to a street name ("1500, forbes avenue") is the street
+  number, not a capacity or a time.
+- before calling create_event, silently check: does every field trace back to
+  words the host actually sent? if any field doesn't, ask about that field.`;
 
 async function runWithClaude(
   ctx: ToolCtx,
