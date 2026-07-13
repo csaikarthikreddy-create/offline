@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
-import { shotAction, shotNoteAction } from "@/app/actions";
+import { shotNoteAction } from "@/app/actions";
 import { grabPolaroidFrame } from "@/lib/polaroid";
 
 /** ONE SHOT — a disposable camera, not a camera app.
@@ -92,14 +92,38 @@ export default function CameraShot({
     }
   };
 
+  /* upload as multipart blobs — server actions choke on phone-sized jpegs
+   * (base64 inflation × the 4mb action body limit) and fail with no error.
+   * frames are held for a retry so a flaky connection can't eat the shot. */
+  const lastShot = useRef<{ composite: string; selfie?: string } | null>(null);
+
   const saveShot = async (composite: string, selfie?: string) => {
     streamRef.current?.getTracks().forEach((t) => t.stop());
-    const res = await shotAction(slug, composite, selfie);
-    if (res.ok) setPhase("done");
-    else {
-      setError(res.error);
+    lastShot.current = { composite, selfie };
+    setPhase("flash");
+    setError(null);
+    try {
+      const fd = new FormData();
+      fd.append("shot", await (await fetch(composite)).blob());
+      if (selfie) fd.append("selfie", await (await fetch(selfie)).blob());
+      const res = await fetch(`/api/events/${slug}/shot`, {
+        method: "POST",
+        body: fd,
+      });
+      const json = await res.json().catch(() => ({}) as { error?: string });
+      if (!res.ok)
+        throw new Error(json.error ?? "the shot didn't land — send it again");
+      lastShot.current = null;
+      setPhase("done");
+    } catch (e) {
+      setError((e as Error).message);
       setPhase("error");
     }
+  };
+
+  const retryShot = () => {
+    if (lastShot.current)
+      saveShot(lastShot.current.composite, lastShot.current.selfie);
   };
 
   /* the selfie prints as a small bordered inset, bereal-style — both
@@ -294,7 +318,20 @@ export default function CameraShot({
             : "now you. one frame, no retakes."}
         </p>
       )}
-      {error && <p className="text-sm text-vermilion">{error}</p>}
+      {error && (
+        <div className="flex flex-col items-center gap-2">
+          <p className="text-sm text-vermilion">{error}</p>
+          {phase === "error" && lastShot.current && (
+            /* the frame survived — only the upload failed */
+            <button
+              onClick={retryShot}
+              className="border-2 border-flash px-4 py-2 font-mono text-xs text-paper transition-colors hover:bg-flash"
+            >
+              ↻ send it again
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

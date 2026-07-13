@@ -145,18 +145,6 @@ export async function knockAction(
   return checkinAction(slug, proof);
 }
 
-export async function shotAction(
-  slug: string,
-  dataUrl: string,
-  selfieDataUrl?: string,
-) {
-  return attempt(async () => {
-    const user = await requireUser();
-    await svc.saveShot(slug, user.id, dataUrl, selfieDataUrl);
-    revalidatePath("/me");
-  });
-}
-
 /** sign your one shot ✶ one line, revealed with the album */
 export async function shotNoteAction(slug: string, note: string) {
   return attempt(async () => {
