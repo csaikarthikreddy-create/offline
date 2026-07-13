@@ -1,6 +1,6 @@
 import { db } from "./db";
 import type { DomainEvent } from "./events";
-import { sendWhatsApp } from "./whatsapp";
+import { appOrigin, sendWhatsApp } from "./whatsapp";
 
 /** Notifications module — isolated on purpose.
  *  Triggers map domain events → notification intents; adapters deliver them.
@@ -28,7 +28,7 @@ const inAppChat: Adapter = async ({ eventId, body, kind }) => {
   });
 };
 
-const appUrl = () => process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+const appUrl = () => appOrigin() || "http://localhost:3000";
 
 /** Outbound WhatsApp to the intent's audience. No creds → no-op per send. */
 const whatsapp: Adapter = async ({ eventId, body, blast, path }) => {
@@ -48,7 +48,8 @@ const whatsapp: Adapter = async ({ eventId, body, blast, path }) => {
           )
           .map((r) => r.user.phone);
 
-  const text = path ? `${body}\n→ ${appUrl()}${path}` : body;
+  const link = path ? `${appUrl()}${path}` : null;
+  const text = link ? `${body}\n${link}` : body;
   await Promise.allSettled(phones.map((p) => sendWhatsApp(p, text)));
 };
 

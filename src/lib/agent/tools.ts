@@ -25,8 +25,11 @@ const tool = <S extends z.ZodObject<any>>(t: AgentTool<S>) => t;
 
 /** Absolute when the public origin is known — chat channels (whatsapp) need
  *  real links, and models must never be left to invent a domain. */
-const eventUrl = (slug: string) =>
-  `${process.env.NEXT_PUBLIC_APP_URL ?? ""}/e/${slug}`;
+const eventUrl = (slug: string) => {
+  const base = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "") ?? "";
+  if (!base) return `/e/${slug}`;
+  return /^https?:\/\//i.test(base) ? `${base}/e/${slug}` : `https://${base}/e/${slug}`;
+};
 
 export const TOOLS = [
   tool({

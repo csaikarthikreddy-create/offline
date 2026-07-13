@@ -79,19 +79,63 @@ export async function findOrCreateUserByPhone(phone: string, nameHint?: string) 
   return db.user.create({ data: { phone: canon, name } });
 }
 
+/** Public app origin for absolute links in chat channels. */
+export const appOrigin = () => {
+  const raw = process.env.NEXT_PUBLIC_APP_URL?.trim();
+  if (!raw) return "";
+  return raw.replace(/\/$/, "");
+};
+
 /** Relative event links don't survive a chat app — absolutize them. */
 export function absolutizeLinks(text: string, origin: string) {
-  return text.replace(/(^|[\s(])\/e\//g, `$1${origin}/e/`);
+  return formatWhatsAppBody(text, origin);
+}
+
+/** WhatsApp mobile only autolinks full https URLs — not `/e/slug` and not
+ *  `→ https://…`. Normalize every outbound message. */
+export function formatWhatsAppBody(text: string, origin?: string): string {
+  const base = (origin ?? appOrigin()).replace(/\/$/, "");
+  let out = text;
+
+  if (base) {
+    const withProto = /^https?:\/\//i.test(base) ? base : `https://${base}`;
+    // decoration immediately before a link breaks tap-to-open on mobile
+    out = out.replace(/[→➜•·]\s*(?=\/e\/|https?:\/\/)/g, "");
+    // /e/slug → https://host/e/slug
+    out = out.replace(/(^|[\s([{"'])((?:\/e\/)[^\s)\]>,"']+)/g, (_, pre, path) => {
+      return `${pre}${withProto}${path}`;
+    });
+    // host/e/slug without scheme
+    const host = withProto.replace(/^https?:\/\//i, "");
+    out = out.replace(
+      new RegExp(`(^|[\\s(])(${host.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/e/[^\\s)>,"']+)`, "gi"),
+      (_, pre, url) => `${pre}https://${url}`,
+    );
+  }
+
+  // ensure a line break before the link so mobile parses it cleanly
+  out = out.replace(/([^\n])(https?:\/\/[^\s<>"']+)/g, (_, pre, url) => {
+    const clean = url.replace(/[.,;:!?)]+$/, "");
+    return `${pre}\n${clean}`;
+  });
+
+  return out.replace(/\n{3,}/g, "\n\n").trim();
 }
 
 /** Send a text via the Cloud API. No-op (returns false) without credentials.
  *  Meta's inbound wa_id is often 10 digits — outbound needs E.164 (e.g. 1…). */
-export async function sendWhatsApp(to: string, text: string): Promise<boolean> {
+export async function sendWhatsApp(
+  to: string,
+  text: string,
+  origin?: string,
+): Promise<boolean> {
   const token = process.env.WHATSAPP_TOKEN;
   const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID;
   if (!token || !phoneNumberId) return false;
 
   const recipient = canonicalPhone(to);
+  const body = formatWhatsAppBody(text, origin);
+  const hasUrl = /https?:\/\//i.test(body);
 
   const res = await fetch(
     `https://graph.facebook.com/v20.0/${phoneNumberId}/messages`,
@@ -105,7 +149,7 @@ export async function sendWhatsApp(to: string, text: string): Promise<boolean> {
         messaging_product: "whatsapp",
         to: recipient,
         type: "text",
-        text: { body: text, preview_url: true },
+        text: { body, preview_url: hasUrl },
       }),
       signal: AbortSignal.timeout(10000),
     },

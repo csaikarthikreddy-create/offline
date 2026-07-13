@@ -2,9 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { runAgent, type ChatTurn } from "@/lib/agent/run";
 import {
-  absolutizeLinks,
   describeWebhookPayload,
   findOrCreateUserByPhone,
+  formatWhatsAppBody,
   parseInbound,
   sendWhatsApp,
   type InboundMessage,
@@ -69,8 +69,8 @@ async function handleInbound(inbound: InboundMessage, origin: string) {
       data: { userId: user.id, role: "agent", body: raw },
     });
 
-    const reply = absolutizeLinks(raw, origin);
-    const sent = await sendWhatsApp(inbound.from, reply).catch(() => false);
+    const reply = formatWhatsAppBody(raw, origin);
+    const sent = await sendWhatsApp(inbound.from, raw, origin).catch(() => false);
     console.log(
       `[whatsapp] agent out ${tag} sent=${sent} reply="${reply.slice(0, 80)}${reply.length > 80 ? "…" : ""}"`,
     );

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
 import { shotAction, shotNoteAction } from "@/app/actions";
@@ -45,10 +46,23 @@ export default function CameraShot({
   const [note, setNote] = useState("");
   const [noteState, setNoteState] = useState<"idle" | "saving" | "signed">("idle");
   const reduced = useReducedMotion();
+  const router = useRouter();
 
   useEffect(() => {
     return () => streamRef.current?.getTracks().forEach((t) => t.stop());
   }, []);
+
+  // shot's in the can → walk them back to the party on their own. the door
+  // holds while they're writing the dedication; signing leaves right away.
+  useEffect(() => {
+    if (phase !== "done" || noteState === "saving") return;
+    if (noteState !== "signed" && note.trim()) return; // mid-dedication
+    const t = setTimeout(
+      () => router.push(`/e/${slug}`),
+      noteState === "signed" ? 1600 : 5000,
+    );
+    return () => clearTimeout(t);
+  }, [phase, noteState, note, router, slug]);
 
   const openCamera = async (facing: "environment" | "user") => {
     streamRef.current?.getTracks().forEach((t) => t.stop());
@@ -194,7 +208,9 @@ export default function CameraShot({
           href={`/e/${slug}`}
           className="cta-underline w-fit font-mono text-sm text-paper"
         >
-          back to the party →
+          {phase === "done"
+            ? "taking you back to the party →"
+            : "back to the party →"}
         </Link>
       </div>
     );

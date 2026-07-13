@@ -103,7 +103,7 @@ export default function SharePoster({
 
   /** 1080×1920 story card: the poster pinned to a paper wall, link below.
    *  Opens the native share sheet (instagram stories is a target on
-   *  ios/android); desktop just downloads the png. */
+   *  ios/android). No download fallback — "rip poster" is for that. */
   const makeStoryBlob = async () => {
     const img = new Image();
     const png = await makePng();
@@ -173,19 +173,12 @@ export default function SharePoster({
     try {
       const blob = await makeStoryBlob();
       const file = new File([blob], `${slug}-story.png`, { type: "image/png" });
-      if (navigator.canShare?.({ files: [file] })) {
-        try {
-          await navigator.share({ files: [file] });
-          return;
-        } catch {
-          /* sheet dismissed — fall through to download */
-        }
+      if (!navigator.canShare?.({ files: [file] })) return;
+      try {
+        await navigator.share({ files: [file] });
+      } catch {
+        /* sheet dismissed — that's fine, no download */
       }
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = file.name;
-      a.click();
-      URL.revokeObjectURL(a.href);
     } finally {
       setStorying(false);
     }

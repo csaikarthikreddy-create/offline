@@ -159,12 +159,13 @@ export default function PosterPanel({
             ✶ host tools — only you see this
           </p>
           {preview ? (
-            /* previewing — nothing is saved until "keep it" */
-            <div className="flex flex-wrap items-center gap-2">
+            /* previewing — one row; the hold note above already says
+               "just a preview", so no trailing label to wrap the line */
+            <div className="flex flex-wrap items-stretch gap-2">
               <button
                 onClick={() => commit("keep", preview)}
                 disabled={busy !== null}
-                className={`border-2 border-ink bg-butter px-4 py-2 font-mono text-xs tracking-wide transition-colors hover:bg-ink hover:text-paper ${
+                className={`flex-1 whitespace-nowrap border-2 border-ink bg-butter px-2 py-2 font-mono text-[10px] tracking-wide transition-colors hover:bg-ink hover:text-paper sm:px-3 sm:text-xs ${
                   busy === "keep" ? "animate-pulse" : ""
                 }`}
               >
@@ -173,35 +174,33 @@ export default function PosterPanel({
               <button
                 onClick={() => setPreview(rollLook())}
                 disabled={busy !== null}
-                className="border-2 border-ink px-4 py-2 font-mono text-xs tracking-wide transition-colors hover:bg-ink hover:text-paper"
+                className="flex-1 whitespace-nowrap border-2 border-ink px-2 py-2 font-mono text-[10px] tracking-wide transition-colors hover:bg-ink hover:text-paper sm:px-3 sm:text-xs"
               >
                 ↻ roll again
               </button>
               <button
                 onClick={() => setPreview(null)}
                 disabled={busy !== null}
-                className="border-2 border-ink/40 px-4 py-2 font-mono text-xs tracking-wide text-smoke transition-colors hover:border-ink hover:text-ink"
+                className="flex-1 whitespace-nowrap border-2 border-ink/40 px-2 py-2 font-mono text-[10px] tracking-wide text-smoke transition-colors hover:border-ink hover:text-ink sm:px-3 sm:text-xs"
               >
                 ✕ never mind
               </button>
-              <span className="font-mono text-[10px] tracking-widest text-smoke">
-                just a preview
-              </span>
             </div>
           ) : (
-            /* the host toolbar ✶ one row, matching buttons */
-            <div className="flex flex-wrap items-center gap-2">
+            /* the host toolbar ✶ ONE row at every width — short labels,
+               buttons flex to share the line instead of wrapping */
+            <div className="flex flex-wrap items-stretch gap-2">
               <button
                 onClick={() => setPreview(rollLook())}
                 disabled={busy !== null}
-                className="border-2 border-ink bg-butter px-4 py-2 font-mono text-xs tracking-wide transition-colors hover:bg-ink hover:text-paper"
+                className="flex-1 whitespace-nowrap border-2 border-ink bg-butter px-2 py-2 font-mono text-[10px] tracking-wide transition-colors hover:bg-ink hover:text-paper sm:px-3 sm:text-xs"
               >
-                ↻ shuffle the look
+                ↻ shuffle
               </button>
               <button
                 onClick={() => setOpen((o) => !o)}
                 aria-expanded={open}
-                className={`border-2 px-4 py-2 font-mono text-xs tracking-wide transition-colors hover:bg-ink hover:text-paper ${
+                className={`flex-1 whitespace-nowrap border-2 px-2 py-2 font-mono text-[10px] tracking-wide transition-colors hover:bg-ink hover:text-paper sm:px-3 sm:text-xs ${
                   open ? "border-ink bg-ink text-paper" : "border-ink"
                 }`}
               >

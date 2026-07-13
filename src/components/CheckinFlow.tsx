@@ -28,7 +28,18 @@ export default function CheckinFlow({
     alreadyCheckedIn ? "in" : "idle",
   );
   const [error, setError] = useState<string | null>(null);
+  const [scanning, setScanning] = useState(false);
   const autoTried = useRef(alreadyCheckedIn);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+
+  const stopScan = useCallback(() => {
+    streamRef.current?.getTracks().forEach((t) => t.stop());
+    streamRef.current = null;
+    setScanning(false);
+  }, []);
+
+  useEffect(() => () => streamRef.current?.getTracks().forEach((t) => t.stop()), []);
 
   const doorToken = useCallback(() => {
     const fromUrl = searchParams.get("t");
@@ -66,6 +77,63 @@ export default function CheckinFlow({
     attempt({ token });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isJoined, doorToken]);
+
+  /* in-app scanner: point this phone at the host's screen. we only read the
+   * ?t= token out of the QR, so it works no matter what host the QR encodes
+   * (localhost in dev, the real domain deployed). jsQR loads lazily. */
+  const startScan = async () => {
+    setError(null);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "environment" },
+        audio: false,
+      });
+      streamRef.current = stream;
+      setScanning(true);
+    } catch {
+      setError("camera said no ✶ type the door code instead.");
+    }
+  };
+
+  useEffect(() => {
+    if (!scanning) return;
+    const video = videoRef.current;
+    if (!video || !streamRef.current) return;
+    video.srcObject = streamRef.current;
+    video.play().catch(() => {});
+
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+    const jsqrModule = import("jsqr");
+    let live = true;
+
+    const id = setInterval(async () => {
+      if (!live || video.readyState < 2) return;
+      // decode at ~480px wide — plenty for a qr, cheap on the main thread
+      const scale = Math.min(1, 480 / (video.videoWidth || 480));
+      canvas.width = Math.round((video.videoWidth || 480) * scale);
+      canvas.height = Math.round((video.videoHeight || 640) * scale);
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const jsQR = (await jsqrModule).default;
+      const hit = jsQR(img.data, img.width, img.height);
+      if (!hit?.data) return;
+      const token =
+        hit.data.match(/[?&]t=([a-f0-9]{16})/i)?.[1] ??
+        (/^[a-f0-9]{16}$/i.test(hit.data.trim()) ? hit.data.trim() : null);
+      if (!token) return;
+      live = false;
+      clearInterval(id);
+      stopScan();
+      attempt({ token });
+    }, 250);
+
+    return () => {
+      live = false;
+      clearInterval(id);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scanning, stopScan]);
 
   if (!isJoined)
     return (
@@ -135,6 +203,63 @@ export default function CheckinFlow({
           )}
         </p>
       )}
+
+      {/* option 1 ✶ scan the qr on the host's phone, right from here */}
+      {scanning ? (
+        <div className="flex flex-col gap-2">
+          <div className="relative overflow-hidden border-2 border-ink bg-ink">
+            <video
+              ref={videoRef}
+              playsInline
+              muted
+              className="aspect-square w-full object-cover"
+            />
+            {/* viewfinder corners */}
+            <div aria-hidden className="pointer-events-none absolute inset-6">
+              <div className="absolute left-0 top-0 h-6 w-6 border-l-4 border-t-4 border-paper" />
+              <div className="absolute right-0 top-0 h-6 w-6 border-r-4 border-t-4 border-paper" />
+              <div className="absolute bottom-0 left-0 h-6 w-6 border-b-4 border-l-4 border-paper" />
+              <div className="absolute bottom-0 right-0 h-6 w-6 border-b-4 border-r-4 border-paper" />
+            </div>
+            <p className="absolute inset-x-0 bottom-2 text-center font-mono text-[10px] tracking-[0.25em] text-paper/80">
+              point at the host&apos;s qr
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={stopScan}
+            className="w-fit font-mono text-xs text-smoke transition-colors hover:text-ink"
+          >
+            ✕ never mind, i&apos;ll type the code
+          </button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={startScan}
+          className="group flex w-full items-center justify-between gap-3 border-2 border-ink bg-ink px-3.5 py-3 text-paper shadow-[3px_3px_0_var(--color-butter)] transition-transform hover:-translate-y-0.5"
+        >
+          <span className="min-w-0 text-left">
+            <span className="block font-mono text-[10px] tracking-[0.3em] text-paper/60">
+              <span className="text-vermilion">✶</span> fastest way in
+            </span>
+            <span className="mt-0.5 block text-lg font-bold">
+              scan the door qr
+            </span>
+          </span>
+          <span
+            aria-hidden
+            className="shrink-0 font-mono text-lg text-vermilion transition-transform group-hover:translate-x-1"
+          >
+            ▣
+          </span>
+        </button>
+      )}
+
+      <p className="text-center font-mono text-[10px] tracking-[0.3em] text-smoke">
+        or
+      </p>
+
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -159,7 +284,7 @@ export default function CheckinFlow({
         </div>
       </form>
       <p className="font-quote text-sm italic text-smoke">
-        or scan the qr on the host&apos;s phone.
+        the qr and code are both on the host&apos;s door screen.
       </p>
     </div>
   );
