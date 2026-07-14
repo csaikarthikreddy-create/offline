@@ -21,7 +21,7 @@ export default function ShotGallery({
   return (
     <div>
       <p className="mb-3 font-quote text-sm italic text-smoke">
-        your film roll. each frame is one night. people only see the nights they
+        your film roll. each frame is one hang. people only see the ones they
         went to too <span className="text-ink">✶</span>
       </p>
       <div className="flex flex-wrap items-start gap-4 pt-1">

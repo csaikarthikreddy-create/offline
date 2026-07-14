@@ -78,7 +78,7 @@ export default function AgentChat({
     return (
       <div className="border-2 border-ink p-5">
         <p className="mb-4 font-quote italic text-smoke">
-          tell me who you are, then text me your party.
+          tell me who you are, then text me your plans.
         </p>
         <IdentityGate
           cta="start texting"

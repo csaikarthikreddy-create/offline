@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { createHmac, timingSafeEqual } from "crypto";
 import { db } from "@/lib/db";
 import { runAgent, type ChatTurn } from "@/lib/agent/run";
 import {
@@ -93,10 +94,29 @@ export async function GET(req: NextRequest) {
   return new NextResponse("verification failed", { status: 403 });
 }
 
+/** Meta signs every webhook POST with the app secret. When the secret is
+ *  set, an unsigned or mis-signed request is an impersonation attempt —
+ *  reject it. Without the secret (local sim), skip. */
+function verifySignature(rawBody: string, header: string | null): boolean {
+  const secret = process.env.WHATSAPP_APP_SECRET;
+  if (!secret) return true;
+  if (!header?.startsWith("sha256=")) return false;
+  const expected = createHmac("sha256", secret).update(rawBody).digest("hex");
+  const given = header.slice("sha256=".length);
+  if (given.length !== expected.length) return false;
+  return timingSafeEqual(Buffer.from(given, "hex"), Buffer.from(expected, "hex"));
+}
+
 export async function POST(req: NextRequest) {
+  const rawBody = await req.text();
+  if (!verifySignature(rawBody, req.headers.get("x-hub-signature-256"))) {
+    console.error("[whatsapp] POST bad signature — dropped");
+    return NextResponse.json({ error: "bad signature" }, { status: 401 });
+  }
+
   let payload: unknown;
   try {
-    payload = await req.json();
+    payload = JSON.parse(rawBody);
   } catch {
     console.error("[whatsapp] POST bad json");
     return NextResponse.json({ error: "bad json" }, { status: 400 });

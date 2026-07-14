@@ -100,7 +100,7 @@ export default function JoinForm({
         type anything ✶ we mint you an @handle and tie it to your number.
         nothing to remember, nothing to curate.{" "}
         <span className="text-ink">✶</span> your face comes later, from a real
-        night.
+        hang.
       </p>
       {error && <p className="text-sm text-vermilion">{error}</p>}
       <button

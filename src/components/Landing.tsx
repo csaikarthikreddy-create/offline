@@ -21,6 +21,14 @@ const VIBE_WORD: Record<Daypart, string> = {
   night: "party",
 };
 
+/** The literal front door: with a business number configured, the CTA is a
+ *  real WhatsApp thread with the agent — no app, no signup form. Without
+ *  one, it falls back to the in-app join flow. */
+const WA_NUMBER = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER?.replace(/\D/g, "");
+const CTA_HREF = WA_NUMBER
+  ? `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent("hey — ")}`
+  : "/join";
+
 /** The riso ink running past — the landing's one loud loop. Decorative:
  *  every word on it also appears in real copy below. */
 function Ticker() {
