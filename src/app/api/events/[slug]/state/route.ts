@@ -1,11 +1,13 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { hasEventAccess } from "@/lib/services";
 import { getUserId } from "@/lib/session";
 
 /** Polling endpoint for the live bits of the event page:
- *  spot counter, lineup, group chat, viewer status. */
+ *  spot counter, lineup, group chat, viewer status.
+ *  The host never counts as a guest; the door code ships only to the host. */
 export async function GET(
-  _req: Request,
+  req: Request,
   { params }: { params: Promise<{ slug: string }> },
 ) {
   const { slug } = await params;
@@ -20,39 +22,76 @@ export async function GET(
   });
   if (!event) return NextResponse.json({ error: "not found" }, { status: 404 });
 
-  const inCount = event.rsvps.filter((r) => r.status === "in").length;
-  const mine = viewerId ? event.rsvps.find((r) => r.userId === viewerId) : null;
+  // private nights answer like they don't exist without the invite key
+  const key = new URL(req.url).searchParams.get("k");
+  if (!(await hasEventAccess(event, viewerId, key)))
+    return NextResponse.json({ error: "not found" }, { status: 404 });
+
+  const isHost = viewerId === event.hostId;
+  const guests = event.rsvps.filter((r) => r.userId !== event.hostId);
+  const inCount = guests.filter((r) => r.status === "in").length;
+  const checkedInCount = guests.filter((r) => r.checkedInAt).length;
+  // the album shows every shot incl. the host's — the counter must agree
+  const shotCount = event.rsvps.filter((r) => r.shotData).length;
+  const mine =
+    viewerId && !isHost ? guests.find((r) => r.userId === viewerId) : null;
+  // the guest list is for guests: sign in (or host it) to see who's coming
+  const canSeeLineup = isHost || !!viewerId;
 
   return NextResponse.json({
     title: event.title,
     startsAt: event.startsAt,
     capacity: event.capacity,
+    stylePack: event.stylePack,
+    vibe: event.vibe,
+    finePrint: event.finePrint,
+    byob: event.byob,
     spotsTaken: inCount,
+    checkedInCount,
+    shotCount,
     revealed: !!event.revealedAt,
-    isHost: viewerId === event.hostId,
+    canceled: !!event.canceledAt,
+    isHost,
+    // the host is in the room too — their one shot rides their own rsvp row
+    hostTookShot: isHost
+      ? !!event.rsvps.find((r) => r.userId === viewerId)?.shotData
+      : false,
+    doorCode: isHost ? event.secretCode : null,
+    // the address prints on the ticket once you're a yes (host always sees it)
+    address: isHost || mine?.status === "in" ? event.address : null,
     me: mine
       ? {
           status: mine.status,
           guestNumber: mine.guestNumber,
-          scratched: !!mine.scratchedAt,
           checkedIn: !!mine.checkedInAt,
           tookShot: !!mine.shotData,
         }
       : null,
-    lineup: event.rsvps
-      .filter((r) => r.status !== "not_perceived")
-      .map((r) => ({
-        name: r.user.name,
-        guestNumber: r.guestNumber,
-        status: r.status,
-      })),
-    messages: event.messages.map((m) => ({
-      id: m.id,
-      from: m.user?.name ?? "offline (agent)",
-      isAgent: !m.userId,
-      kind: m.kind,
-      body: m.body,
-      at: m.createdAt,
-    })),
+    lineupHidden: !canSeeLineup,
+    // your own face never sits in the crowd — the lineup is who ELSE is coming
+    lineup: canSeeLineup
+      ? guests
+          .filter((r) => r.status !== "not_perceived" && r.userId !== viewerId)
+          .map((r) => ({
+            name: r.user.name,
+            userId: r.userId,
+            hasAvatar:
+              !!r.user.avatarRsvpId || (!!event.revealedAt && !!r.shotData),
+            guestNumber: r.guestNumber,
+            status: r.status,
+            checkedIn: !!r.checkedInAt,
+          }))
+      : [],
+    // the chat is for guests too: sign in to read, rsvp to speak
+    messages: canSeeLineup
+      ? event.messages.map((m) => ({
+          id: m.id,
+          from: m.user?.name ?? "offline (agent)",
+          isAgent: !m.userId,
+          kind: m.kind,
+          body: m.body,
+          at: m.createdAt,
+        }))
+      : [],
   });
 }

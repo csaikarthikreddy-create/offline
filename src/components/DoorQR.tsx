@@ -2,8 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-/** Host's door screen: rotating QR (30s windows) + typed-code fallback.
- *  Any phone scans the QR → lands on /checkin with a valid token. */
+/** Host's door screen: rotating QR + fallback code for guests to check in. */
 export default function DoorQR({ slug }: { slug: string }) {
   const [data, setData] = useState<{
     svg: string;
@@ -20,7 +19,7 @@ export default function DoorQR({ slug }: { slug: string }) {
 
   useEffect(() => {
     load();
-    const id = setInterval(load, 5000);
+    const id = setInterval(load, 3000);
     return () => clearInterval(id);
   }, [load]);
 
@@ -38,19 +37,19 @@ export default function DoorQR({ slug }: { slug: string }) {
     );
 
   return (
-    <div className="flex flex-col items-center gap-6">
+    <div className="flex flex-col items-center gap-4">
       <div
         className="w-full max-w-xs border-4 border-ink p-3 [&_svg]:h-auto [&_svg]:w-full"
         dangerouslySetInnerHTML={{ __html: data.svg }}
       />
       <p className="tnum font-mono text-xs tracking-widest text-smoke">
-        rotates in {data.secondsLeft}s — screenshots won&apos;t work for long
+        rotates in {data.secondsLeft}s · scan to check in
       </p>
-      <div className="border-2 border-ink px-6 py-4 text-center">
-        <p className="font-mono text-xs tracking-widest text-smoke">
+      <div className="border-2 border-ink px-4 py-2 text-center">
+        <p className="font-mono text-[9px] tracking-[0.2em] text-smoke">
           no camera? they type this
         </p>
-        <p className="font-mono text-3xl font-bold tracking-widest">
+        <p className="font-mono text-xl font-bold leading-none tracking-widest">
           {data.secretCode}
         </p>
       </div>

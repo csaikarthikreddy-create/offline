@@ -1,15 +1,23 @@
 import { db } from "./db";
 import type { DomainEvent } from "./events";
+import { appOrigin, sendWhatsApp } from "./whatsapp";
 
 /** Notifications module — isolated on purpose.
  *  Triggers map domain events → notification intents; adapters deliver them.
- *  v1 ships one adapter (inAppChat: the agent speaks in the event group chat).
- *  Push/SMS later = one more adapter here, zero changes anywhere else. */
+ *  Adapters: inAppChat (the agent speaks in the event group chat) and
+ *  whatsapp (outbound blast via the Business API — silently skipped without
+ *  credentials). Push later = one more adapter here, zero changes anywhere. */
+
+type Audience = "checked-in" | "going" | "host";
 
 interface Intent {
   eventId: string;
   body: string;
   kind?: string;
+  /** who gets it OUTSIDE the group chat; omit = in-app only */
+  blast?: Audience;
+  /** appended to the whatsapp text as an absolute link, e.g. "/e/slug/reveal" */
+  path?: string;
 }
 
 type Adapter = (intent: Intent) => Promise<void>;
@@ -20,11 +28,35 @@ const inAppChat: Adapter = async ({ eventId, body, kind }) => {
   });
 };
 
-// future: const sms: Adapter = ...; const push: Adapter = ...
-const adapters: Adapter[] = [inAppChat];
+const appUrl = () => appOrigin() || "http://localhost:3000";
 
-const deliver = async (intent: Intent) => {
-  for (const a of adapters) await a(intent);
+/** Outbound WhatsApp to the intent's audience. No creds → no-op per send. */
+const whatsapp: Adapter = async ({ eventId, body, blast, path }) => {
+  if (!blast) return;
+  const event = await db.event.findUnique({
+    where: { id: eventId },
+    include: { host: true, rsvps: { include: { user: true } } },
+  });
+  if (!event) return;
+
+  const phones =
+    blast === "host"
+      ? [event.host.phone]
+      : event.rsvps
+          .filter((r) =>
+            blast === "checked-in" ? !!r.checkedInAt : r.status === "in",
+          )
+          .map((r) => r.user.phone);
+
+  const link = path ? `${appUrl()}${path}` : null;
+  const text = link ? `${body}\n${link}` : body;
+  await Promise.allSettled(phones.map((p) => sendWhatsApp(p, text)));
+};
+
+const adapters: Adapter[] = [inAppChat, whatsapp];
+
+const deliver = async (intent: Intent, via: Adapter[] = adapters) => {
+  for (const a of via) await a(intent);
 };
 
 const pad = (n: number) => String(n).padStart(3, "0");
@@ -34,9 +66,31 @@ export async function notify(e: DomainEvent) {
   if (!e.eventId) return;
 
   if (e.verb === "rsvp.created" && e.meta?.status === "in") {
+    // the room hears every yes in the chat. the host's phone only buzzes
+    // per-yes on intimate ones; big rooms get milestones — first yes,
+    // half full, one left, full — so 150 rsvps ≠ 150 whatsapps.
+    const n = Number(e.meta?.guestNumber ?? 0);
+    const cap =
+      (
+        await db.event.findUnique({
+          where: { id: e.eventId },
+          select: { capacity: true },
+        })
+      )?.capacity ?? 0;
+    const milestones = new Set([1, Math.ceil(cap / 2), cap - 1, cap]);
+    const buzz = cap <= 12 || milestones.has(n);
+    const beat =
+      n === cap
+        ? " that's a full house ♥"
+        : n === cap - 1
+          ? " one spot left."
+          : n === Math.ceil(cap / 2) && cap > 12
+            ? ` half full — ${n}/${cap}.`
+            : "";
     await deliver({
       eventId: e.eventId,
-      body: `№ ${pad(Number(e.meta?.guestNumber ?? 0))} locked in — ${e.meta?.name} is coming.`,
+      body: `№ ${pad(n)} locked in ✶ ${e.meta?.name} is coming.${beat}`,
+      ...(buzz ? { blast: "host" as const, path: `/e/${e.meta?.slug ?? ""}` } : {}),
     });
   }
 
@@ -50,7 +104,97 @@ export async function notify(e: DomainEvent) {
   if (e.verb === "reveal.published") {
     await deliver({
       eventId: e.eventId,
-      body: `the night has developed. taps are open for 3 days → see the reveal.`,
+      body: `it developed → everyone's one shot is up. tap 💼💘🫶 on the people you met — it's double-blind, so one-sided taps stay secret. mutual? i text you both. 3 days, then it's just an album.`,
+      blast: "checked-in",
+      path: `/e/${e.meta?.slug ?? ""}/reveal`,
     });
+  }
+
+  if (e.verb === "event.starting_soon") {
+    await deliver({
+      eventId: e.eventId,
+      body: `one hour to go ✶ doors are open. the address and your way in are on the page.`,
+      kind: "reminder",
+      blast: "going",
+      path: `/e/${e.meta?.slug ?? ""}`,
+    });
+  }
+
+  if (e.verb === "taps.closing") {
+    await deliver({
+      eventId: e.eventId,
+      body: `taps close tomorrow. last chance to shoot your shot.`,
+      blast: "checked-in",
+      path: `/e/${e.meta?.slug ?? ""}/reveal`,
+    });
+  }
+
+  if (e.verb === "rsvp.promoted") {
+    await deliver({
+      eventId: e.eventId,
+      body: `off the bench ✶ № ${pad(Number(e.meta?.guestNumber ?? 0))} ${e.meta?.name} is in.`,
+    });
+  }
+
+  if (e.verb === "event.canceled") {
+    await deliver({
+      eventId: e.eventId,
+      body: `the host called it off${e.meta?.reason ? ` ✶ ${e.meta.reason}` : ""}. rain check.`,
+      blast: "going",
+      path: `/e/${e.meta?.slug ?? ""}`,
+    });
+  }
+
+  if (e.verb === "event.rescheduled") {
+    const when = e.meta?.startsAt
+      ? new Date(String(e.meta.startsAt))
+          .toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
+          .toLowerCase()
+      : "a new time";
+    await deliver({
+      eventId: e.eventId,
+      body: `new time: ${when}. same plan, different clock.`,
+      blast: "going",
+      path: `/e/${e.meta?.slug ?? ""}`,
+    });
+  }
+
+  // matches are private — never the group chat. whatsapp goes to BOTH
+  // sides (the on-page toast is gone in seconds; the text is the record),
+  // each message naming the other person.
+  if (e.verb === "connection.matched" || e.verb === "connection.made") {
+    const { aId, bId, kind, slug } = (e.meta ?? {}) as Record<string, string>;
+    if (!aId || !bId) return;
+    const [a, b] = await Promise.all([
+      db.user.findUnique({ where: { id: aId } }),
+      db.user.findUnique({ where: { id: bId } }),
+    ]);
+    if (!a || !b) return;
+    const link = `${appUrl()}/e/${slug}/reveal`;
+    const text = (otherName: string) =>
+      e.verb === "connection.matched"
+        ? `♥ it's mutual — you and @${otherName} both tapped ${kind}. answer the private ask on the reveal page.\n${link}`
+        : `connected ♥ you and @${otherName} matched on ${kind}. ${
+            kind === "network" ? "their linkedin" : "their number"
+          } is in the connected list.\n${link}`;
+    await Promise.allSettled([
+      ...(a.phone ? [sendWhatsApp(a.phone, text(b.name))] : []),
+      ...(b.phone ? [sendWhatsApp(b.phone, text(a.name))] : []),
+    ]);
+    return;
+  }
+
+  // the reminder already speaks in the group chat (sendDayOfReminder) —
+  // this rule only carries it outward
+  if (e.verb === "reminder.sent") {
+    await deliver(
+      {
+        eventId: e.eventId,
+        body: `today's the day ✶ ${e.meta?.title ?? "see you there"}. still in? tap yes on the page.`,
+        blast: "going",
+        path: `/e/${e.meta?.slug ?? ""}`,
+      },
+      [whatsapp],
+    );
   }
 }

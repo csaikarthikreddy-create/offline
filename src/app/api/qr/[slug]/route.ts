@@ -4,8 +4,7 @@ import { db } from "@/lib/db";
 import { getUserId } from "@/lib/session";
 import { currentDoorToken } from "@/lib/door";
 
-/** Host-only: the rotating door QR. The client polls this; the QR re-renders
- *  each 30s window. Encodes the check-in URL with the current token. */
+/** Host-only: rotating door QR + fallback code. */
 export async function GET(
   req: Request,
   { params }: { params: Promise<{ slug: string }> },
@@ -14,11 +13,18 @@ export async function GET(
   const viewerId = await getUserId();
   const event = await db.event.findUnique({ where: { slug } });
   if (!event) return NextResponse.json({ error: "not found" }, { status: 404 });
-  if (viewerId !== event.hostId)
+  if (!viewerId || viewerId !== event.hostId)
     return NextResponse.json({ error: "host only" }, { status: 403 });
 
   const { token, secondsLeft } = currentDoorToken(event.id);
-  const origin = new URL(req.url).origin;
+  // native-camera scans open this url on the GUEST's phone — localhost
+  // would strand them, so prefer the configured public url when it's real.
+  // (the in-app scanner only reads the ?t= token, so it works either way.)
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL;
+  const origin =
+    appUrl && !/localhost|127\.0\.0\.1/.test(appUrl)
+      ? appUrl.replace(/\/$/, "")
+      : new URL(req.url).origin;
   const checkinUrl = `${origin}/e/${slug}/checkin?t=${token}`;
   const svg = await QRCode.toString(checkinUrl, {
     type: "svg",

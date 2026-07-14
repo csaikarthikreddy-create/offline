@@ -1,0 +1,169 @@
+import Link from "next/link";
+import { paletteFor, parseDesignSpec } from "@/lib/design-spec";
+import Poster from "./Poster";
+
+const fmtDate = (d: Date) =>
+  d
+    .toLocaleDateString("en-US", {
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+    })
+    .toLowerCase();
+
+const fmtTime = (d: Date) =>
+  d
+    .toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })
+    .toLowerCase()
+    .replace(" ", "");
+
+export type EventCardData = {
+  id: string;
+  slug: string;
+  title: string;
+  startsAt: Date;
+  capacity: number;
+  vibe: string;
+  revealedAt: Date | null;
+  posterCardRef?: string | null;
+  customPosterRef?: string | null;
+  stylePack: string;
+  address?: string | null;
+  addressOnPoster?: boolean;
+  byob?: boolean;
+  designSpec?: string | null;
+  host: { id: string; name: string };
+  rsvps: { userId: string; status: string; checkedInAt: Date | null }[];
+};
+
+function guestCount(e: EventCardData, hostId: string) {
+  return e.rsvps.filter((r) => r.userId !== hostId && r.status === "in").length;
+}
+
+/** Shared event row — discover, home, your nights. */
+export default function DiscoverList({
+  events,
+  viewerId,
+  empty,
+  past = false,
+}: {
+  events: EventCardData[];
+  viewerId?: string | null;
+  empty?: string;
+  past?: boolean;
+}) {
+  if (events.length === 0) {
+    return (
+      <p className="font-quote italic text-smoke">
+        {empty ?? "nothing on the calendar yet. be the first ✶ text one sentence."}
+      </p>
+    );
+  }
+
+  return (
+    <ul className="flex flex-col gap-2">
+      {events.map((e) => {
+        const inCount = guestCount(e, e.host.id);
+        const spotsLeft = Math.max(0, e.capacity - inCount);
+        const hosting = viewerId === e.host.id;
+        const mine = viewerId
+          ? e.rsvps.find((r) => r.userId === viewerId)
+          : undefined;
+        const inside = !!mine?.checkedInAt;
+        const going = mine?.status === "in";
+        const maybe = mine?.status === "manifesting";
+
+        return (
+          <li key={e.id}>
+            <Link
+              href={`/e/${e.slug}`}
+              className={`stamp group flex items-center gap-3 px-3 py-2.5 text-ink transition-transform hover:-translate-y-0.5 active:scale-[0.99] ${
+                past ? "opacity-80" : ""
+              }`}
+            >
+              {/* the poster, stamp-sized — the real one, captured or live */}
+              <span
+                aria-hidden
+                className="pointer-events-none h-12 w-12 shrink-0 overflow-hidden border-2 border-ink bg-paper"
+              >
+                {e.customPosterRef || e.posterCardRef ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={`/api/poster-card/${e.slug}`}
+                    alt=""
+                    loading="lazy"
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  (() => {
+                    const spec = parseDesignSpec(e.designSpec);
+                    return (
+                      <Poster
+                        title={e.title}
+                        startsAt={e.startsAt}
+                        stylePack={e.stylePack}
+                        vibe={e.vibe}
+                        // ticket-only by default; hosts can opt the flyer in
+                        address={
+                          e.addressOnPoster ? e.address ?? undefined : undefined
+                        }
+                        byob={e.byob}
+                        spotsLeft={spotsLeft}
+                        capacity={e.capacity}
+                        palette={paletteFor(spec) ?? undefined}
+                        layoutHint={spec?.layout}
+                        titleFont={spec?.titleFont}
+                        textEffect={spec?.textEffect}
+                        paperTint={spec?.paperTint}
+                        flair={spec?.flair}
+                      />
+                    );
+                  })()
+                )}
+              </span>
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className="flex items-baseline justify-between gap-3">
+                <span className="min-w-0 truncate font-bold">{e.title}</span>
+                <span className="tnum shrink-0 font-mono text-xs text-smoke">
+                  {past
+                    ? e.revealedAt
+                      ? "developed"
+                      : "happened"
+                    : spotsLeft > 0
+                      ? `${spotsLeft} left`
+                      : "full"}
+                </span>
+              </span>
+              <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 font-mono text-[10px] tracking-wide text-smoke">
+                <span>
+                  {fmtDate(e.startsAt)} · {fmtTime(e.startsAt)}
+                </span>
+                <span className="text-ink/30">·</span>
+                <span>@{e.host.name}</span>
+                {hosting && <span className="text-flash">hosting</span>}
+                {inside && !hosting && (
+                  <span className="text-flash">inside</span>
+                )}
+                {going && !hosting && !inside && (
+                  <span className="text-flash">you&apos;re in</span>
+                )}
+                {maybe && !hosting && (
+                  <span className="text-smoke">maybe</span>
+                )}
+                {e.revealedAt && (
+                  <span className="text-smoke">✶ developed</span>
+                )}
+              </span>
+              {e.vibe ? (
+                <span className="truncate font-quote text-xs italic text-smoke/80">
+                  {e.vibe}
+                </span>
+              ) : null}
+              </span>
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

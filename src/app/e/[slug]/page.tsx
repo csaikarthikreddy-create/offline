@@ -1,59 +1,191 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { getEventBySlug } from "@/lib/services";
+import {
+  getEventBySlug,
+  hasEventAccess,
+  inviteUsable,
+  listInvites,
+  redeemInvite,
+} from "@/lib/services";
 import { getUserId } from "@/lib/session";
-import { packFor } from "@/lib/stylepacks";
-import Poster from "@/components/Poster";
+import { paletteFor, parseDesignSpec } from "@/lib/design-spec";
+import PosterPanel from "@/components/PosterPanel";
+import EventTint from "@/components/EventTint";
+import EventEdit from "@/components/EventEdit";
 import EventLive from "@/components/EventLive";
+import InviteManager from "@/components/InviteManager";
+import PrivateGate from "@/components/PrivateGate";
 
 export const dynamic = "force-dynamic";
 
-type Props = { params: Promise<{ slug: string }> };
+type Props = {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ k?: string; i?: string }>;
+};
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const event = await getEventBySlug(slug);
-  if (!event) return { title: "offline" };
-  const inCount = event.rsvps.filter((r) => r.status === "in").length;
+  if (!event) return { title: "OFFLINE" };
+  // private events leak nothing to link unfurlers; unlisted stay out of search
+  const robots =
+    event.visibility === "open" ? undefined : { index: false, follow: false };
+  if (event.visibility === "private")
+    return {
+      title: "OFFLINE",
+      description: "it's private. ask your host for the invite link.",
+      robots,
+      openGraph: { title: "a private one · offline", type: "website" },
+    };
+  const inCount = event.rsvps.filter(
+    (r) => r.status === "in" && r.userId !== event.hostId,
+  ).length;
+  const description = `${Math.max(0, event.capacity - inCount)} of ${event.capacity} spots left. rsvp = one tap. one shot at the door.`;
   return {
-    title: `${event.title} — offline`,
-    description: `${Math.max(0, event.capacity - inCount)} of ${event.capacity} spots left. rsvp = one tap. one shot at the door.`,
+    title: "OFFLINE",
+    description,
+    robots,
+    openGraph: {
+      title: `${event.title} · offline`,
+      description,
+      type: "website",
+    },
   };
 }
 
-/** The event page: instant, full-bleed, no signup wall.
- *  The poster is the page is the invite. */
-export default async function EventPage({ params }: Props) {
+/** The event page: instant, full-bleed, no signup wall — except private
+ *  nights, which require a face: key or invite in hand, you still sign in
+ *  at the door. The poster is the page is the invite. */
+export default async function EventPage({ params, searchParams }: Props) {
   const { slug } = await params;
-  const event = await getEventBySlug(slug);
+  const [event, { k, i }] = await Promise.all([
+    getEventBySlug(slug),
+    searchParams,
+  ]);
   if (!event) notFound();
 
   const viewerId = await getUserId();
-  const pack = packFor(event.stylePack);
-  const inCount = event.rsvps.filter((r) => r.status === "in").length;
+  let access = await hasEventAccess(event, viewerId, k);
+  // a personal invite (?i=) binds to the first signed-in account it admits
+  if (!access && viewerId && i) access = await redeemInvite(event.id, i, viewerId);
+  if (!access) {
+    // signed out but holding a live key/invite? the door takes a name.
+    const canSignIn =
+      !viewerId &&
+      ((!!k && k === event.inviteKey) || (await inviteUsable(event.id, i)));
+    return <PrivateGate canSignIn={canSignIn} />;
+  }
+
+  const isHost = viewerId === event.hostId;
+  const invites =
+    isHost && event.visibility === "private"
+      ? (await listInvites(viewerId!, slug)).map((inv) => ({
+          id: inv.id,
+          token: inv.token,
+          label: inv.label,
+          maxUses: inv.maxUses,
+          revoked: !!inv.revokedAt,
+          redeemedBy: inv.redemptions.map((r) => r.user.name),
+        }))
+      : null;
+  // private nights travel WITH their key — every share link carries it
+  const inviteKey = event.visibility === "private" ? event.inviteKey : null;
+  const inCount = event.rsvps.filter(
+    (r) => r.status === "in" && r.userId !== event.hostId,
+  ).length;
+  const spec = parseDesignSpec(event.designSpec);
+  const palette = paletteFor(spec);
 
   return (
-    <main
-      className="min-h-dvh"
-      style={{ background: pack.paper }}
-    >
-      <div className="mx-auto flex w-full max-w-xl flex-col gap-8 px-5 py-6">
-        <Poster
-          title={event.title}
-          startsAt={event.startsAt}
-          stylePack={event.stylePack}
-          vibe={event.vibe}
-          finePrint={event.finePrint}
-          spotsLeft={Math.max(0, event.capacity - inCount)}
-          capacity={event.capacity}
+    <main className="flex-1">
+      {palette && <EventTint accent={palette.accent} accentB={palette.accentB} />}
+      {/* phone: one column. laptop: the poster hangs on the left like a
+          framed print, the live half (rsvp, crowd, chat) scrolls beside it */}
+      <div className="mx-auto w-full max-w-xl px-5 py-6 lg:max-w-6xl lg:px-10 lg:py-10">
+        {/* cells stretch to the same height so the two halves stay in
+            symmetry — the poster hangs sticky inside its cell, and the
+            group chat flexes to fill whatever the taller side sets */}
+        <div className="flex flex-col gap-8 lg:grid lg:grid-cols-[minmax(0,460px)_minmax(0,1fr)] lg:gap-14">
+          <div className="min-w-0">
+          <div className="lg:sticky lg:top-20">
+        <PosterPanel
+          slug={slug}
+          isHost={isHost}
+          customPoster={!!event.customPosterRef}
+          addressOnPoster={event.addressOnPoster}
+          inviteKey={inviteKey}
+          editSlot={
+            isHost ? (
+              <EventEdit
+                slug={slug}
+                canceled={!!event.canceledAt}
+                current={{
+                  title: event.title,
+                  address: event.address,
+                  capacity: event.capacity,
+                  startsAt: event.startsAt.toISOString(),
+                  about: event.about,
+                  visibility: event.visibility,
+                }}
+              />
+            ) : undefined
+          }
+          poster={{
+            title: event.title,
+            startsAt: event.startsAt.toISOString(),
+            stylePack: event.stylePack,
+            vibe: event.vibe,
+            // default: the flyer never prints the address — it lives on the
+            // ticket, which unlocks on a yes. hosts of public venues can
+            // opt in via the fine-tune switch.
+            address: event.addressOnPoster ? event.address ?? undefined : undefined,
+            byob: event.byob,
+            spotsLeft: Math.max(0, event.capacity - inCount),
+            capacity: event.capacity,
+          }}
+          spec={{
+            palette,
+            layout: spec?.layout,
+            titleFont: spec?.titleFont,
+            textEffect: spec?.textEffect,
+            paperTint: spec?.paperTint,
+            flair: spec?.flair,
+          }}
         />
 
-        <p className="font-mono text-xs tracking-widest text-smoke">
-          hosted by {event.host.name}
-          {event.byob ? " · byob" : ""} · address unlocks when you&apos;re in
-        </p>
+          </div>
+          </div>
 
-        <EventLive slug={slug} joined={!!viewerId} />
+          <div className="flex min-w-0 flex-col gap-8">
+        {!isHost && (
+          <p className="font-mono text-xs tracking-widest text-smoke">
+            <span className="text-ink">✶</span> hosted by {event.host.name}
+            {event.byob ? (
+              <>
+                {" "}
+                <span className="text-ink">✶</span> byob
+              </>
+            ) : null}
+          </p>
+        )}
+
+        {event.about && (
+          <section className="border-2 border-ink bg-paper/70 p-4">
+            <p className="mb-1.5 font-mono text-[10px] tracking-[0.3em] text-smoke">
+              <span className="text-flash">✶</span> the fine print — from the
+              host
+            </p>
+            <p className="whitespace-pre-line font-quote text-base italic leading-relaxed text-ink">
+              {event.about}
+            </p>
+          </section>
+        )}
+
+        {invites && <InviteManager slug={slug} invites={invites} />}
+
+        <EventLive slug={slug} joined={!!viewerId} inviteKey={inviteKey} />
+          </div>
+        </div>
       </div>
     </main>
   );

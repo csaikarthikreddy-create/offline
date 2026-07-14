@@ -1,35 +1,101 @@
 @import "tailwindcss";
 
-/* Design tokens — Bold Typography (Mobile Poster) style pack, ui-ux-pro-max.
-   2–3 inks + grain, lowercase, 0px radius, underline CTAs, humor in words. */
+/* ─────────────────────────────────────────────────────────────
+   offline brand system
+
+   butter + sky + black. warm paper · hard ink · butter smiles ·
+   sky-blue accents · hot pink lives ONLY in the logo lockup.
+   posters use their own ink packs; app chrome stays on-brand.
+   everything lowercase. 0 radius. underline CTAs. film grain.
+   ───────────────────────────────────────────────────────────── */
 @theme {
-  --color-paper: #fafafa;
-  --color-ink: #0a0a0a;
-  --color-vermilion: #ff3d00;
-  --color-smoke: #737373;
-  --color-hairline: #e5e5e5;
-  /* style-pack inks (riso / gig flyer / 70s program) */
-  --color-riso-a: #e11d48;
-  --color-riso-b: #2563eb;
-  --color-seventies: #ea580c;
-  --color-cream: #fff7ed;
+  /* surfaces — warm off-white + soft near-black: the zine look without
+     the glare. contrast lives in the type weight, not the extremes */
+  --color-paper: #faf8f2;
+  --color-night: #211d17;
+  --color-ink: #211d17;
+  --color-smoke: #7a756c;
+  --color-hairline: #e8e4da;
+
+  /* the accent — dusty sky blue: CTAs, stamps, "inside", counters */
+  --color-flash: #4a8bc2;
+  --color-vermilion: #4a8bc2; /* alias kept for existing classnames */
+
+  /* the warm second — mellow butter. highlights + selected states;
+     sky is the pen, butter is the highlighter */
+  --color-butter: #f6e39c;
+  /* pale sky fill — chips, washes (the powder to butter's cream) */
+  --color-powder: #ddebf8;
+
+  /* the logo's hot pink — the lockup keeps it; chrome doesn't */
+  --color-pink: #ff2d92;
+
+  /* misprint echo stroke — soft sky behind headings */
+  --color-echo: #8fc0ea;
+
+  /* success stamp — riso green. saved states + confirmations only */
+  --color-leaf: #00a95c;
+
+  /* poster-only inks (do NOT use in app chrome) */
+  --color-riso-a: #ff2d92;
+  --color-riso-b: #0a0a0a;
+  --color-seventies: #ff1493;
+  --color-cream: #fff5fa;
 
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-jbmono), ui-monospace, monospace;
   --font-quote: var(--font-playfair), Georgia, serif;
+  --font-display: var(--font-bricolage), var(--font-inter), sans-serif;
+  --font-marker: var(--font-caveat), cursive;
+  --font-hand: var(--font-caveat), "Caveat", cursive;
+  --font-polaroid: var(--font-reenie), "Reenie Beanie", cursive;
 
   --radius-none: 0px;
+}
+
+/* after dark — the product is about nights, so it has a night face.
+   paper goes darkroom, ink goes cream; butter + sky stay and glow.
+   flipped automatically in the evening, or by the nav toggle. */
+:root[data-theme="dark"] {
+  --color-paper: #16130e;
+  --color-ink: #f2e9d8;
+  --color-smoke: #a09786;
+  --color-hairline: #383226;
+  --color-powder: #27384a;
+  --color-echo: #5d87ad;
+  --color-leaf: #2fbf71; /* brighter so the stamp still reads on darkroom paper */
+}
+
+/* butter stays light in the dark — anything butter-backed keeps dark type */
+:root[data-theme="dark"] .bg-butter {
+  color: var(--color-night);
+}
+:root[data-theme="dark"] ::selection {
+  color: var(--color-night);
+}
+/* at night: daylight bands off, the plum/amber night gradient on,
+   and the paper wash thinned so the glow reads through */
+:root[data-theme="dark"] .cotton-bands {
+  opacity: 0;
+}
+:root[data-theme="dark"] .cotton-night {
+  opacity: 1;
+}
+:root[data-theme="dark"] .cotton-wash {
+  opacity: 0.28;
 }
 
 html {
   background: var(--color-paper);
   color: var(--color-ink);
+  overflow-x: hidden;
 }
 
 body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
-  min-height: 100dvh;
+  background: transparent;
+  color: var(--color-ink);
 }
 
 /* everything lowercase — the design law */
@@ -42,15 +108,85 @@ label {
   text-transform: lowercase;
 }
 
-/* underline CTA pattern from the poster style */
+/* the landing/app backdrop drifts, barely */
+@keyframes cottonDrift {
+  from {
+    transform: translate3d(-2.5%, -1.5%, 0);
+  }
+  to {
+    transform: translate3d(2.5%, 1.5%, 0);
+  }
+}
+
+/* the landing ticker — riso ink running past, the one loud loop */
+.ticker-wrap {
+  overflow: hidden;
+  white-space: nowrap;
+}
+.ticker-track {
+  display: inline-flex;
+  animation: tickerRun 26s linear infinite;
+}
+@keyframes tickerRun {
+  to {
+    transform: translateX(-50%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ticker-track {
+    animation: none;
+  }
+}
+
+/* underline CTA — pink underline, pink on hover */
 .cta-underline {
-  border-bottom: 3px solid var(--color-vermilion);
+  border-bottom: 3px solid var(--color-flash);
   padding-bottom: 2px;
   transition: color 150ms ease-out;
   cursor: pointer;
 }
 .cta-underline:hover {
-  color: var(--color-vermilion);
+  color: var(--color-flash);
+}
+
+/* stamped card — the unit of UI chrome (stats, door code, chips) */
+.stamp {
+  border: 2px solid var(--color-ink);
+  background: var(--color-paper);
+  box-shadow: 3px 3px 0 var(--color-butter);
+}
+
+.stamp-ink {
+  border: 2px solid var(--color-ink);
+  background: var(--color-paper);
+  box-shadow: 3px 3px 0 var(--color-ink);
+}
+
+/* misprint echo helper for display type */
+.echo {
+  color: transparent;
+  -webkit-text-stroke: 1.5px var(--color-echo);
+  opacity: 0.9;
+}
+
+/* crayon boil — decorative layers wobble like hand-drawn frames.
+   references the CrayonDefs svg filter in the layout */
+.crayon {
+  filter: url(#uiBoil);
+}
+
+/* stop-motion wiggle — snaps between poses like frame-by-frame animation.
+   pair with .crayon for the full hand-drawn feel */
+@keyframes crayonWiggle {
+  0%, 100% {
+    transform: rotate(-1.5deg) translateY(0);
+  }
+  50% {
+    transform: rotate(1.2deg) translateY(-0.5px);
+  }
+}
+.crayon-wiggle {
+  animation: crayonWiggle 1.4s steps(2, jump-none) infinite;
 }
 
 /* tabular figures for counters and № cards — no layout shift */
@@ -58,9 +194,130 @@ label {
   font-variant-numeric: tabular-nums;
 }
 
+/* polaroid — instant film frame + script captions only */
+.polaroid-film {
+  font-family: var(--font-polaroid);
+}
+.polaroid-shell {
+  background: linear-gradient(175deg, #faf6ee 0%, #efe9dc 100%);
+  padding: 0.45rem 0.45rem 0.65rem;
+  border: 1px solid rgba(20, 16, 10, 0.14);
+  box-shadow:
+    5px 6px 0 rgba(10, 10, 10, 0.86),
+    inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+.polaroid-shell--tight {
+  padding: 0.28rem 0.28rem 0.28rem;
+}
+.polaroid-photo {
+  background: #0a0c10;
+  box-shadow: inset 0 0 0 2px rgba(240, 244, 248, 0.88);
+}
+.polaroid-photo img {
+  /* the digicam grade is baked into the jpeg at capture — the print only
+     gets a whisper of gloss here, or developed shots read as faded */
+  filter: saturate(1.04) contrast(1.03);
+}
+.polaroid-photo::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      ellipse 90% 80% at 0% 0%,
+      rgba(255, 180, 220, 0.14) 0%,
+      rgba(255, 230, 170, 0.05) 35%,
+      rgba(255, 255, 255, 0) 62%
+    ),
+    radial-gradient(
+      ellipse 85% 70% at 50% 28%,
+      rgba(255, 255, 255, 0.09) 0%,
+      rgba(255, 255, 255, 0) 52%
+    ),
+    radial-gradient(
+      ellipse 100% 95% at 50% 50%,
+      rgba(255, 255, 255, 0) 38%,
+      rgba(170, 185, 220, 0.1) 100%
+    );
+}
+.polaroid-photo::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.07;
+  mix-blend-mode: soft-light;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='100' height='100'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='1.05' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)' opacity='0.55'/></svg>");
+}
+.polaroid-digicam-tint {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(
+      155deg,
+      rgba(190, 225, 255, 0.1) 0%,
+      rgba(255, 240, 250, 0.05) 42%,
+      rgba(255, 225, 195, 0.08) 100%
+    ),
+    linear-gradient(
+      0deg,
+      rgba(255, 252, 244, 0.06) 0%,
+      rgba(255, 252, 244, 0) 40%
+    );
+  mix-blend-mode: soft-light;
+}
+.polaroid-digicam-haze {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 248, 238, 0.04);
+  mix-blend-mode: screen;
+}
+.polaroid-digicam-stamp {
+  pointer-events: none;
+  position: absolute;
+  right: 0.28rem;
+  bottom: 0.22rem;
+  font-family: "Courier New", Courier, monospace;
+  font-weight: 700;
+  line-height: 1;
+  color: #ff6b2c;
+  text-shadow:
+    1px 1px 0 rgba(0, 0, 0, 0.75),
+    0 0 4px rgba(0, 0, 0, 0.45);
+}
+.polaroid-film[data-size="xs"] .polaroid-digicam-stamp {
+  font-size: 4px;
+  right: 0.12rem;
+  bottom: 0.1rem;
+}
+.polaroid-film[data-size="sm"] .polaroid-digicam-stamp {
+  font-size: 5px;
+}
+.polaroid-film[data-size="md"] .polaroid-digicam-stamp {
+  font-size: 7px;
+}
+.polaroid-film[data-size="lg"] .polaroid-digicam-stamp {
+  font-size: 11px;
+  right: 0.45rem;
+  bottom: 0.35rem;
+}
+.polaroid-band {
+  border-top: 1px solid rgba(20, 16, 10, 0.06);
+}
+.polaroid-film .polaroid-caption {
+  letter-spacing: 0.015em;
+}
+.polaroid-film .polaroid-date {
+  letter-spacing: 0.03em;
+  opacity: 0.78;
+}
+
 ::selection {
-  background: var(--color-vermilion);
-  color: var(--color-paper);
+  background: var(--color-butter);
+  color: var(--color-ink);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,0 +1,504 @@
+<meta charset="utf-8">
+<title>offline — system flow</title>
+<style>
+  :root{
+    --paper:      #EDE8DD;
+    --paper-2:    #F5F1E8;
+    --ink:        #201C16;
+    --ink-soft:   #55503F;
+    --line:       #C9C0AC;
+    --flame:      #E23B52;
+    --flame-soft: #F6DADD;
+    --cobalt:     #2C4B8C;
+    --cobalt-soft:#DAE1F2;
+    --butter:     #C98A12;
+    --butter-soft:#F6E7C4;
+    --shadow:     rgba(32,28,22,0.16);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --paper:      #17140F;
+      --paper-2:    #1E1A13;
+      --ink:        #EFE9DA;
+      --ink-soft:   #B6AD98;
+      --line:       #4A4234;
+      --flame:      #FF6B7E;
+      --flame-soft: #3A222A;
+      --cobalt:     #7C97DE;
+      --cobalt-soft:#212A44;
+      --butter:     #E8B23E;
+      --butter-soft:#3A2F14;
+      --shadow:     rgba(0,0,0,0.45);
+    }
+  }
+  :root[data-theme="dark"]{
+    --paper:      #17140F;
+    --paper-2:    #1E1A13;
+    --ink:        #EFE9DA;
+    --ink-soft:   #B6AD98;
+    --line:       #4A4234;
+    --flame:      #FF6B7E;
+    --flame-soft: #3A222A;
+    --cobalt:     #7C97DE;
+    --cobalt-soft:#212A44;
+    --butter:     #E8B23E;
+    --butter-soft:#3A2F14;
+    --shadow:     rgba(0,0,0,0.45);
+  }
+  :root[data-theme="light"]{
+    --paper:      #EDE8DD;
+    --paper-2:    #F5F1E8;
+    --ink:        #201C16;
+    --ink-soft:   #55503F;
+    --line:       #C9C0AC;
+    --flame:      #E23B52;
+    --flame-soft: #F6DADD;
+    --cobalt:     #2C4B8C;
+    --cobalt-soft:#DAE1F2;
+    --butter:     #C98A12;
+    --butter-soft:#F6E7C4;
+    --shadow:     rgba(32,28,22,0.16);
+  }
+
+  *{ box-sizing:border-box; }
+  body{
+    margin:0;
+    background:var(--paper);
+    color:var(--ink);
+    font-family:-apple-system,"Helvetica Neue",Arial,sans-serif;
+  }
+  .page{
+    max-width:1180px;
+    margin:0 auto;
+    padding:56px 28px 72px;
+    display:flex;
+    flex-direction:column;
+    gap:34px;
+  }
+
+  /* ---- wordmark ---- */
+  .wordmark{ display:flex; align-items:center; gap:8px; }
+  .wordmark .bars{ display:flex; align-items:flex-end; gap:2px; height:14px; }
+  .wordmark .bars span{ width:3px; background:var(--flame); display:block; }
+  .wordmark .bars span:nth-child(1){ height:5px; }
+  .wordmark .bars span:nth-child(2){ height:9px; }
+  .wordmark .bars span:nth-child(3){ height:14px; }
+  .wordmark .name{
+    font-family:"Arial Black","Helvetica Neue",Arial,sans-serif;
+    font-weight:900;
+    font-size:15px;
+    letter-spacing:0.02em;
+  }
+  .wordmark .dot{ color:var(--flame); font-size:15px; font-weight:900; }
+
+  /* ---- header ---- */
+  header{ display:flex; flex-direction:column; gap:14px; }
+  h1{
+    margin:0;
+    font-family:"Arial Black","Helvetica Neue",Arial,sans-serif;
+    font-weight:900;
+    text-transform:uppercase;
+    letter-spacing:-0.01em;
+    font-size:clamp(34px,5.6vw,58px);
+    line-height:0.98;
+    text-wrap:balance;
+  }
+  h1 em{ font-style:normal; color:var(--flame); }
+  .subhead{
+    margin:0;
+    max-width:62ch;
+    font-size:16.5px;
+    line-height:1.55;
+    color:var(--ink-soft);
+  }
+
+  .legend{
+    display:flex;
+    flex-wrap:wrap;
+    gap:22px;
+    padding-top:6px;
+    border-top:1px solid var(--line);
+  }
+  .legend div{
+    display:flex; align-items:center; gap:8px;
+    font-family:ui-monospace,"SF Mono","JetBrains Mono",Menlo,monospace;
+    font-size:11.5px;
+    letter-spacing:0.04em;
+    text-transform:uppercase;
+    color:var(--ink-soft);
+    padding-top:14px;
+  }
+  .swatch{ width:11px; height:11px; border-radius:2px; flex:none; }
+  .swatch.flame{ background:var(--flame); }
+  .swatch.cobalt{ background:var(--cobalt); }
+  .swatch.butter{ background:var(--butter); }
+  .swatch.line{ background:none; border:1.5px dashed var(--ink-soft); }
+
+  /* ---- diagram card ---- */
+  .diagram-wrap{
+    overflow-x:auto;
+    border:2px solid var(--ink);
+    border-radius:6px;
+    background:var(--paper-2);
+    box-shadow:5px 5px 0 var(--shadow);
+  }
+  svg.diagram{ display:block; min-width:920px; width:100%; height:auto; }
+
+  .lane-fill{ fill:var(--paper); stroke:var(--line); stroke-width:2; stroke-dasharray:3 4; }
+  .lane-tag{
+    font-family:ui-monospace,"SF Mono","JetBrains Mono",Menlo,monospace;
+    font-weight:700;
+    font-size:13px;
+    letter-spacing:0.14em;
+    fill:var(--ink-soft);
+  }
+  .lane-num{
+    font-family:ui-monospace,"SF Mono","JetBrains Mono",Menlo,monospace;
+    font-size:11px;
+    letter-spacing:0.14em;
+    fill:var(--ink-soft);
+  }
+  .lane-title{
+    font-family:"Arial Black","Helvetica Neue",Arial,sans-serif;
+    font-weight:900;
+    text-transform:uppercase;
+    font-size:22px;
+    letter-spacing:0.01em;
+    fill:var(--ink);
+  }
+
+  .card-shadow{ fill:var(--ink); opacity:0.14; }
+  .card{ fill:var(--paper-2); stroke-width:2.5; rx:4; }
+  .card.inflow{ stroke:var(--flame); }
+  .card.process{ stroke:var(--cobalt); }
+  .card.outflow{ stroke:var(--butter); }
+  .card.hub{ stroke:var(--flame); stroke-width:3.5; fill:var(--flame-soft); }
+
+  .node-kicker{
+    font-family:ui-monospace,"SF Mono","JetBrains Mono",Menlo,monospace;
+    font-size:10px;
+    letter-spacing:0.12em;
+    text-transform:uppercase;
+  }
+  .kicker-flame{ fill:var(--flame); }
+  .kicker-cobalt{ fill:var(--cobalt); }
+  .kicker-butter{ fill:var(--butter); }
+
+  .node-title{
+    font-family:"Arial Black","Helvetica Neue",Arial,sans-serif;
+    font-weight:900;
+    text-transform:uppercase;
+    font-size:16.5px;
+    letter-spacing:0.005em;
+    fill:var(--ink);
+  }
+  .node-caption{
+    font-family:-apple-system,"Helvetica Neue",Arial,sans-serif;
+    font-size:12.3px;
+    fill:var(--ink-soft);
+  }
+  .node-mono{
+    font-family:ui-monospace,"SF Mono","JetBrains Mono",Menlo,monospace;
+    font-size:10.5px;
+    letter-spacing:0.02em;
+  }
+  .mono-flame{ fill:var(--flame); }
+  .mono-cobalt{ fill:var(--cobalt); }
+  .mono-butter{ fill:var(--butter); }
+  .mono-ink{ fill:var(--ink-soft); }
+
+  .chip{ fill:var(--paper); stroke:var(--ink-soft); stroke-width:1; rx:9; }
+  .chip-text{
+    font-family:ui-monospace,"SF Mono","JetBrains Mono",Menlo,monospace;
+    font-size:10px;
+    fill:var(--ink);
+  }
+
+  .flow-line{ fill:none; stroke-width:2.25; }
+  .flow-flame{ stroke:var(--flame); }
+  .flow-cobalt{ stroke:var(--cobalt); }
+  .flow-butter{ stroke:var(--butter); }
+  .flow-content{ stroke:var(--ink-soft); stroke-dasharray:5 5; stroke-width:2; }
+  .junction-dot{ fill:var(--cobalt); }
+  .spine-label{
+    font-family:ui-monospace,"SF Mono","JetBrains Mono",Menlo,monospace;
+    font-size:10.5px;
+    fill:var(--cobalt);
+    letter-spacing:0.03em;
+  }
+  .gap-label{
+    font-family:ui-monospace,"SF Mono","JetBrains Mono",Menlo,monospace;
+    font-size:12px;
+    fill:var(--ink-soft);
+    letter-spacing:0.06em;
+  }
+  .connector-note{
+    font-family:ui-monospace,"SF Mono","JetBrains Mono",Menlo,monospace;
+    font-size:10px;
+    fill:var(--ink-soft);
+  }
+
+  footer{
+    display:flex; flex-direction:column; gap:6px;
+    border-top:1px solid var(--line);
+    padding-top:16px;
+  }
+  footer p{
+    margin:0;
+    font-family:ui-monospace,"SF Mono","JetBrains Mono",Menlo,monospace;
+    font-size:12px;
+    line-height:1.7;
+    color:var(--ink-soft);
+    max-width:78ch;
+  }
+  footer p b{ color:var(--ink); font-weight:600; }
+
+  @media (max-width:640px){
+    .page{ padding:40px 16px 56px; }
+  }
+</style>
+
+<div class="page">
+
+  <div class="wordmark">
+    <span class="name">offline</span><span class="dot">.</span>
+    <span class="bars"><span></span><span></span><span></span></span>
+  </div>
+
+  <header>
+    <h1>how a sentence<br>becomes a <em>night</em></h1>
+    <p class="subhead">
+      system flow for <b>offline</b> — a host texts one sentence (web or WhatsApp),
+      an AI agent turns it into a poster and a door code, and the physical night
+      feeds itself back into the same database that started it.
+    </p>
+    <div class="legend">
+      <div><span class="swatch flame"></span>inflow — a person acts</div>
+      <div><span class="swatch cobalt"></span>system — data &amp; schedule</div>
+      <div><span class="swatch butter"></span>outflow — a person sees</div>
+      <div><span class="swatch line"></span>lane boundary</div>
+    </div>
+  </header>
+
+  <div class="diagram-wrap">
+    <svg class="diagram" viewBox="0 0 1440 1080" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="System flow diagram of the offline app, split into two lanes: making the invite, and the night of.">
+      <defs>
+        <marker id="arrFlame" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 Z" fill="var(--flame)"/>
+        </marker>
+        <marker id="arrCobalt" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 Z" fill="var(--cobalt)"/>
+        </marker>
+        <marker id="arrButter" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 Z" fill="var(--butter)"/>
+        </marker>
+        <marker id="arrInk" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 Z" fill="var(--ink-soft)"/>
+        </marker>
+        <pattern id="halftone" width="10" height="10" patternUnits="userSpaceOnUse">
+          <circle cx="2" cy="2" r="1" fill="var(--ink)" opacity="0.05"/>
+        </pattern>
+      </defs>
+
+      <!-- ================= LANE 1 : MAKING THE INVITE ================= -->
+      <rect class="lane-fill" x="40" y="70" width="1360" height="545" rx="6"/>
+      <rect x="40" y="70" width="1360" height="545" rx="6" fill="url(#halftone)"/>
+      <text class="lane-num" x="64" y="98">LANE 01 / 02</text>
+      <text class="lane-title" x="64" y="128">making the invite</text>
+      <text class="lane-num" x="1370" y="118" text-anchor="end" transform="rotate(-90 1370 118)">✶ TEXT IN → LINK OUT</text>
+
+      <!-- inflow: web chat -->
+      <rect class="card-shadow" x="94" y="154" width="240" height="120" rx="4"/>
+      <rect class="card inflow" x="90" y="150" width="240" height="120" rx="4"/>
+      <text class="node-kicker kicker-flame" x="108" y="176">INFLOW · WEB</text>
+      <text class="node-title" x="108" y="200">the chat box</text>
+      <text class="node-caption" x="108" y="222">
+        <tspan x="108" dy="0">landing page — type one</tspan>
+        <tspan x="108" dy="15">sentence, hit send</tspan>
+      </text>
+      <text class="node-mono mono-flame" x="108" y="258">POST /  ·  agentChat</text>
+
+      <!-- inflow: whatsapp -->
+      <rect class="card-shadow" x="94" y="324" width="240" height="120" rx="4"/>
+      <rect class="card inflow" x="90" y="320" width="240" height="120" rx="4"/>
+      <text class="node-kicker kicker-flame" x="108" y="346">INFLOW · WHATSAPP</text>
+      <text class="node-title" x="108" y="370">a real text thread</text>
+      <text class="node-caption" x="108" y="392">
+        <tspan x="108" dy="0">same sentence, sent to</tspan>
+        <tspan x="108" dy="15">the business number</tspan>
+      </text>
+      <text class="node-mono mono-flame" x="108" y="428">POST /api/whatsapp</text>
+
+      <!-- hub: the agent -->
+      <rect class="card-shadow" x="424" y="154" width="330" height="300" rx="4"/>
+      <rect class="card hub" x="420" y="150" width="330" height="300" rx="4"/>
+      <text class="node-kicker kicker-flame" x="440" y="180">THE HUB</text>
+      <text class="node-title" x="440" y="207" font-size="20">the agent</text>
+      <text class="node-caption" x="440" y="228">decides what to ask, then acts.</text>
+
+      <rect class="chip" x="440" y="242" width="128" height="26"/>
+      <text class="chip-text" x="450" y="259">claude · tool loop</text>
+      <rect class="chip" x="440" y="274" width="128" height="26"/>
+      <text class="chip-text" x="450" y="291">gemini · tool loop</text>
+      <rect class="chip" x="440" y="306" width="230" height="26"/>
+      <text class="chip-text" x="450" y="323">no key · rule-based fallback</text>
+
+      <text class="node-mono mono-flame" x="440" y="358">9 TYPED TOOLS</text>
+      <text class="node-caption" x="440" y="378">
+        <tspan x="440" dy="0">create_event · rsvp_to_event ·</tspan>
+        <tspan x="440" dy="15">restyle_event · publish_reveal…</tspan>
+      </text>
+      <text class="node-caption" x="440" y="428">
+        <tspan x="440" dy="0" fill="var(--ink)" font-weight="600">same brain, three channels —</tspan>
+        <tspan x="440" dy="15">web chat and WhatsApp share it.</tspan>
+      </text>
+
+      <!-- satellite: poster design -->
+      <rect class="card-shadow" x="424" y="474" width="330" height="80" rx="4"/>
+      <rect class="card process" x="420" y="470" width="330" height="80" rx="4"/>
+      <text class="node-kicker kicker-cobalt" x="440" y="493">DESIGN EXTRACTION</text>
+      <text class="node-caption" x="440" y="512">
+        <tspan x="440" dy="0">gemini reads the raw sentence →</tspan>
+        <tspan x="440" dy="15">picks palette, mood, poster layout</tspan>
+      </text>
+
+      <!-- database -->
+      <rect class="card-shadow" x="844" y="194" width="240" height="220" rx="4"/>
+      <rect class="card process" x="840" y="190" width="240" height="220" rx="4"/>
+      <text class="node-kicker kicker-cobalt" x="860" y="216">CORE DATABASE</text>
+      <text class="node-title" x="860" y="240" font-size="15">sqlite · prisma</text>
+      <text class="node-caption" x="860" y="262">
+        <tspan x="860" dy="0">users · events · rsvps ·</tspan>
+        <tspan x="860" dy="15">activitylog</tspan>
+      </text>
+      <text class="node-caption" x="860" y="336" font-weight="600" fill="var(--ink)">
+        <tspan x="860" dy="0">one identity —</tspan>
+        <tspan x="860" dy="15">web and WhatsApp are</tspan>
+        <tspan x="860" dy="15">the same account.</tspan>
+      </text>
+
+      <!-- outflow: poster link + code -->
+      <rect class="card-shadow" x="1144" y="204" width="240" height="200" rx="4"/>
+      <rect class="card outflow" x="1140" y="200" width="240" height="200" rx="4"/>
+      <text class="node-kicker kicker-butter" x="1160" y="226">OUTFLOW</text>
+      <text class="node-title" x="1160" y="250" font-size="15.5">poster link +<tspan x="1160" dy="20">door code</tspan></text>
+      <text class="node-caption" x="1160" y="308">
+        <tspan x="1160" dy="0">sent back over whichever</tspan>
+        <tspan x="1160" dy="15">channel asked — reply</tspan>
+        <tspan x="1160" dy="15">lands in the same thread</tspan>
+      </text>
+      <text class="node-mono mono-butter" x="1160" y="376">/e/&lt;slug&gt;  ·  secretCode</text>
+
+      <!-- lane 1 arrows -->
+      <path class="flow-line flow-flame" d="M330,210 L420,220" marker-end="url(#arrFlame)"/>
+      <path class="flow-line flow-flame" d="M330,380 L420,378" marker-end="url(#arrFlame)"/>
+      <path class="flow-line flow-cobalt" d="M750,300 L840,300" marker-start="url(#arrCobalt)" marker-end="url(#arrCobalt)"/>
+      <text class="connector-note" x="758" y="292">reads / writes</text>
+      <path class="flow-line flow-cobalt" d="M585,450 L585,470" marker-end="url(#arrCobalt)"/>
+      <path class="flow-line flow-cobalt" d="M750,510 L840,412" marker-end="url(#arrCobalt)"/>
+      <path class="flow-line flow-flame" d="M750,175 L1110,175 L1140,250" marker-end="url(#arrFlame)"/>
+      <text class="connector-note" x="900" y="167">the agent's reply</text>
+
+      <!-- gap label -->
+      <text class="gap-label" x="122" y="650" text-anchor="start">✶ the night begins</text>
+
+      <!-- spine -->
+      <line class="flow-line flow-cobalt" x1="960" y1="410" x2="960" y2="640"/>
+      <circle class="junction-dot" cx="960" cy="640" r="5"/>
+      <text class="spine-label" transform="rotate(-90 995 525)" x="995" y="525" text-anchor="middle">◆ core database — shared by every channel</text>
+      <path class="flow-line flow-cobalt" d="M960,640 L660,640 L660,838" marker-end="url(#arrCobalt)"/>
+      <path class="flow-line flow-cobalt" d="M960,640 L960,810" marker-end="url(#arrCobalt)"/>
+      <text class="connector-note" x="672" y="770">✎ writes rsvp,</text>
+      <text class="connector-note" x="672" y="783">check-in, shot</text>
+      <text class="connector-note" x="972" y="775">reads events</text>
+      <text class="connector-note" x="972" y="788">due today</text>
+
+      <!-- ================= LANE 2 : THE NIGHT OF ================= -->
+      <rect class="lane-fill" x="40" y="665" width="1360" height="380" rx="6"/>
+      <rect x="40" y="665" width="1360" height="380" rx="6" fill="url(#halftone)"/>
+      <text class="lane-num" x="64" y="693">LANE 02 / 02</text>
+      <text class="lane-title" x="64" y="723">the night of</text>
+      <text class="lane-num" x="1370" y="713" text-anchor="end" transform="rotate(-90 1370 713)">✶ DOOR IN → MEMORY OUT</text>
+
+      <!-- inflow: at the door -->
+      <rect class="card-shadow" x="94" y="774" width="240" height="140" rx="4"/>
+      <rect class="card inflow" x="90" y="770" width="240" height="140" rx="4"/>
+      <text class="node-kicker kicker-flame" x="108" y="796">INFLOW · IRL</text>
+      <text class="node-title" x="108" y="820">at the door</text>
+      <text class="node-caption" x="108" y="842">
+        <tspan x="108" dy="0">guest scans the host's rotating</tspan>
+        <tspan x="108" dy="15">QR, or types the door code</tspan>
+      </text>
+      <text class="node-mono mono-flame" x="108" y="882">window: –1h to +6h of start</text>
+
+      <!-- check-in -->
+      <rect class="card-shadow" x="424" y="739" width="240" height="110" rx="4"/>
+      <rect class="card process" x="420" y="735" width="240" height="110" rx="4"/>
+      <text class="node-kicker kicker-cobalt" x="440" y="761">PROCESS</text>
+      <text class="node-title" x="440" y="785">check-in</text>
+      <text class="node-caption" x="440" y="806">
+        <tspan x="440" dy="0">phone verified,</tspan>
+        <tspan x="440" dy="15">guest № assigned</tspan>
+      </text>
+
+      <!-- one shot -->
+      <rect class="card-shadow" x="424" y="889" width="240" height="110" rx="4"/>
+      <rect class="card process" x="420" y="885" width="240" height="110" rx="4"/>
+      <text class="node-kicker kicker-cobalt" x="440" y="911">PROCESS</text>
+      <text class="node-title" x="440" y="935">one shot</text>
+      <text class="node-caption" x="440" y="956">
+        <tspan x="440" dy="0">a single camera capture —</tspan>
+        <tspan x="440" dy="15">no retakes</tspan>
+      </text>
+
+      <!-- scheduler -->
+      <rect class="card-shadow" x="844" y="814" width="240" height="110" rx="4"/>
+      <rect class="card process" x="840" y="810" width="240" height="110" rx="4"/>
+      <text class="node-kicker kicker-cobalt" x="860" y="836">SCHEDULER</text>
+      <text class="node-title" x="860" y="860" font-size="15">GET /api/cron</text>
+      <text class="node-caption" x="860" y="882">
+        <tspan x="860" dy="0">day-of reminder ·</tspan>
+        <tspan x="860" dy="15">reveal 12h after start</tspan>
+      </text>
+
+      <!-- outflow: group chat -->
+      <rect class="card-shadow" x="1144" y="739" width="240" height="110" rx="4"/>
+      <rect class="card outflow" x="1140" y="735" width="240" height="110" rx="4"/>
+      <text class="node-kicker kicker-butter" x="1160" y="761">OUTFLOW</text>
+      <text class="node-title" x="1160" y="785" font-size="15.5">group chat +<tspan x="1160" dy="19">reminders</tspan></text>
+      <text class="node-caption" x="1160" y="838">nudges everyone who said yes</text>
+
+      <!-- outflow: reveal -->
+      <rect class="card-shadow" x="1144" y="889" width="240" height="110" rx="4"/>
+      <rect class="card outflow" x="1140" y="885" width="240" height="110" rx="4"/>
+      <text class="node-kicker kicker-butter" x="1160" y="911">OUTFLOW</text>
+      <text class="node-title" x="1160" y="935">the reveal</text>
+      <text class="node-caption" x="1160" y="957">
+        <tspan x="1160" dy="0">shots + mutual taps,</tspan>
+        <tspan x="1160" dy="15">published the next morning</tspan>
+      </text>
+
+      <!-- lane 2 arrows -->
+      <path class="flow-line flow-flame" d="M330,840 L420,790" marker-end="url(#arrFlame)"/>
+      <path class="flow-line flow-cobalt" d="M540,845 L540,885" marker-end="url(#arrCobalt)"/>
+      <path class="flow-line flow-cobalt" d="M1080,865 L1140,790" marker-end="url(#arrCobalt)"/>
+      <path class="flow-line flow-cobalt" d="M1080,865 L1140,940" marker-end="url(#arrCobalt)"/>
+      <path class="flow-line flow-content" d="M660,940 L1140,940" marker-end="url(#arrInk)"/>
+      <text class="connector-note" x="700" y="932">the actual shot →</text>
+    </svg>
+  </div>
+
+  <footer>
+    <p>
+      <b>keyless by default:</b> the same agent brain — Claude tool-loop, Gemini tool-loop, or a
+      deterministic rule-based fallback — powers both channels, and picks the best available
+      automatically. it demos with zero API keys, and gets fully conversational with one.
+    </p>
+    <p>
+      <b>one identity everywhere:</b> a phone number is the account. a host who starts on
+      WhatsApp and finishes on the web — or vice versa — is talking to the same agent, the same
+      event, the same history.
+    </p>
+  </footer>
+
+</div>

@@ -23,13 +23,19 @@ export interface AgentTool<S extends z.ZodObject<any> = z.ZodObject<any>> {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const tool = <S extends z.ZodObject<any>>(t: AgentTool<S>) => t;
 
-const eventUrl = (slug: string) => `/e/${slug}`;
+/** Absolute when the public origin is known — chat channels (whatsapp) need
+ *  real links, and models must never be left to invent a domain. */
+const eventUrl = (slug: string) => {
+  const base = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "") ?? "";
+  if (!base) return `/e/${slug}`;
+  return /^https?:\/\//i.test(base) ? `${base}/e/${slug}` : `https://${base}/e/${slug}`;
+};
 
 export const TOOLS = [
   tool({
     name: "create_event",
     description:
-      "Create an event and generate its poster page. Call once you know title, start time, address, and rough capacity. Returns the shareable link, the door secret code, and the chosen style pack. The host is automatically guest № 001.",
+      "Create an event and generate its poster page. Call once you know title, start time, address, and rough capacity. Returns the shareable link, the door secret code, and the chosen style pack. The host runs the door and does not take a guest spot.",
     schema: z.object({
       title: z.string().describe("short lowercase event name, e.g. 'rooftop sundowner'"),
       starts_at: z
@@ -50,6 +56,12 @@ export const TOOLS = [
         .string()
         .optional()
         .describe("one dry-humor fine-print line; omit for a house joke"),
+      source_text: z
+        .string()
+        .optional()
+        .describe(
+          "the host's original description, verbatim — the invite's design (palette, mood, layout) is extracted from it",
+        ),
     }),
     execute: async (ctx, input) => {
       const event = await svc.createEvent(ctx.userId, {
@@ -61,6 +73,7 @@ export const TOOLS = [
         stylePack: input.style_pack,
         vibe: input.vibe_words,
         finePrint: input.fine_print,
+        sourceText: input.source_text,
       });
       return {
         slug: event.slug,
@@ -73,6 +86,39 @@ export const TOOLS = [
   }),
 
   tool({
+    name: "restyle_event",
+    description:
+      "Restyle a poster the host owns ('make it beachier', 'more chaotic'). Pass shuffle:true to re-roll the whole look, or set specific knobs. Ink hexes must be fresh gen-z/y2k colors that read on light paper (hot pink, tangerine, butter, acid green, aqua, cobalt, grape, cherry, bubblegum, lilac territory — never muddy or corporate).",
+    schema: z.object({
+      slug: z.string(),
+      shuffle: z.boolean().optional().describe("true = re-roll everything at once"),
+      accent: z.string().optional().describe("primary ink, #RRGGBB"),
+      accent_b: z.string().optional().describe("second ink, #RRGGBB"),
+      paper_tint: z
+        .enum(["paper", "butter", "blush", "mint", "lilac", "sky", "peach", "pistachio"])
+        .optional(),
+      title_font: z
+        .enum(["dela", "bungeeShade", "rubikMono", "unbounded", "shrikhand", "titan", "bungee", "glitch"])
+        .optional(),
+      text_effect: z.enum(["pop", "glow", "outline", "riso3d", "marker"]).optional(),
+      flair: z.enum(["auto", "rays", "checker", "halftone", "scallop", "grid", "none"]).optional(),
+    }),
+    execute: async (ctx, input) => {
+      const updated = input.shuffle
+        ? await svc.shuffleEventLook(ctx.userId, input.slug)
+        : await svc.restyleEvent(ctx.userId, input.slug, {
+            accent: input.accent,
+            accentB: input.accent_b,
+            paperTint: input.paper_tint,
+            titleFont: input.title_font,
+            textEffect: input.text_effect,
+            flair: input.flair,
+          });
+      return { slug: updated.slug, url: eventUrl(updated.slug), restyled: true };
+    },
+  }),
+
+  tool({
     name: "get_event",
     description:
       "Fetch one event's full state by slug: details, spot counter, lineup of RSVPs with statuses, check-in and reveal state. Use before answering any question about a specific event.",
@@ -80,7 +126,8 @@ export const TOOLS = [
     execute: async (_ctx, { slug }) => {
       const e = await svc.getEventBySlug(slug);
       if (!e) return { error: "no such event" };
-      const inCount = e.rsvps.filter((r) => r.status === "in").length;
+      const guests = e.rsvps.filter((r) => r.userId !== e.hostId);
+      const inCount = guests.filter((r) => r.status === "in").length;
       return {
         title: e.title,
         startsAt: e.startsAt,
@@ -89,7 +136,7 @@ export const TOOLS = [
         spotsTaken: inCount,
         spotsLeft: e.capacity - inCount,
         revealed: !!e.revealedAt,
-        lineup: e.rsvps.map((r) => ({
+        lineup: guests.map((r) => ({
           name: r.user.name,
           guestNumber: r.guestNumber,
           status: r.status,
@@ -113,7 +160,8 @@ export const TOOLS = [
         title: e.title,
         startsAt: e.startsAt,
         hosting: e.hostId === ctx.userId,
-        in: e.rsvps.filter((r) => r.status === "in").length,
+        in: e.rsvps.filter((r) => r.status === "in" && r.userId !== e.hostId)
+          .length,
         capacity: e.capacity,
         revealed: !!e.revealedAt,
       }));
@@ -187,7 +235,7 @@ export const TOOLS = [
   tool({
     name: "publish_reveal",
     description:
-      "Develop the One Shots into the album early (before the scheduled morning-after reveal). Host-only escape hatch — normally the scheduler reveals at 8am the day after.",
+      "Develop the One Shots into the album early (before the scheduled 12-hour reveal). Host-only escape hatch — normally the scheduler reveals 12 hours after the event starts.",
     schema: z.object({ slug: z.string() }),
     execute: async (ctx, { slug }) => {
       const e = await svc.getEventBySlug(slug);

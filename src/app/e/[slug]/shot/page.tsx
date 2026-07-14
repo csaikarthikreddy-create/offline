@@ -1,8 +1,10 @@
 import { notFound, redirect } from "next/navigation";
+import Link from "next/link";
 import { db } from "@/lib/db";
 import { getEventBySlug } from "@/lib/services";
 import { getUserId } from "@/lib/session";
 import CameraShot from "@/components/CameraShot";
+import ShotHeadline from "@/components/ShotHeadline";
 
 export const dynamic = "force-dynamic";
 
@@ -21,12 +23,24 @@ export default async function ShotPage({
   const rsvp = await db.rsvp.findUnique({
     where: { eventId_userId: { eventId: event.id, userId: viewerId } },
   });
-  if (!rsvp?.checkedInAt) redirect(`/e/${slug}/checkin`);
+  // the host is the door — no stamp needed; saveShot self-stamps their row
+  if (event.hostId !== viewerId && !rsvp?.checkedInAt)
+    redirect(`/e/${slug}/checkin`);
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col gap-6 px-5 py-10">
-      <h1 className="text-4xl font-extrabold tracking-tight">one shot</h1>
-      <CameraShot slug={slug} alreadyShot={!!rsvp.shotData} />
+    <main className="flex-1 bg-ink text-paper">
+      <div className="mx-auto flex w-full max-w-xl flex-col gap-6 px-5 py-10">
+        <Link
+          href={`/e/${slug}`}
+          className="cta-underline w-fit font-mono text-sm text-paper/70 hover:text-flash"
+        >
+          ← back to the page
+        </Link>
+        <header>
+          <ShotHeadline dark />
+        </header>
+        <CameraShot slug={slug} alreadyShot={!!rsvp?.shotData} />
+      </div>
     </main>
   );
 }

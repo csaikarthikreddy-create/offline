@@ -1,11 +1,12 @@
 import { createHmac } from "crypto";
 
 /** Rotating door QR: HMAC(eventId : 30s-window). The QR on the host's phone
- *  re-renders every rotation; a scanned token is valid for the current window
- *  ±1 (so a QR scanned at the boundary still admits). Fallback: the host's
- *  typed secret code, checked in services.checkIn. */
+ *  re-renders every rotation; a scanned token stays valid for several minutes
+ *  so guests can sign in first. Fallback: the host's typed secret code. */
 
 const WINDOW_MS = 30_000;
+/** How many past windows still admit a scan (30s each → 10 = 5 min grace). */
+const WINDOWS_BACK = 10;
 const secret = () => process.env.SESSION_SECRET ?? "dev-secret-change-me";
 
 const tokenFor = (eventId: string, window: number) =>
@@ -24,7 +25,8 @@ export function currentDoorToken(eventId: string) {
 
 export function verifyDoorToken(eventId: string, token: string) {
   const window = Math.floor(Date.now() / WINDOW_MS);
-  return [window, window - 1, window + 1].some(
-    (w) => tokenFor(eventId, w) === token,
-  );
+  for (let w = window - WINDOWS_BACK; w <= window + 1; w++) {
+    if (tokenFor(eventId, w) === token) return true;
+  }
+  return false;
 }

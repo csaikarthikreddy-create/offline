@@ -1,9 +1,12 @@
-import { notFound } from "next/navigation";
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
 import { getEventBySlug } from "@/lib/services";
+import { getUserId } from "@/lib/session";
 import DoorQR from "@/components/DoorQR";
 
 export const dynamic = "force-dynamic";
 
+/** Host-only: the rotating door screen. Guests get bounced to the page. */
 export default async function DoorPage({
   params,
 }: {
@@ -13,13 +16,29 @@ export default async function DoorPage({
   const event = await getEventBySlug(slug);
   if (!event) notFound();
 
+  const viewerId = await getUserId();
+  if (viewerId !== event.hostId) redirect(`/e/${slug}`);
+
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col gap-6 px-5 py-10">
-      <h1 className="text-4xl font-extrabold tracking-tight">{event.title}</h1>
-      <p className="font-mono text-xs tracking-widest text-smoke">
-        door screen — point it at their cameras
-      </p>
+    <main className="mx-auto flex flex-1 w-full max-w-xl flex-col gap-6 px-5 py-10">
+      <div>
+        <p className="font-mono text-[10px] tracking-[0.3em] text-smoke">
+          <span className="text-ink">✶</span> the door
+        </p>
+        <h1
+          className="mt-1 text-4xl font-extrabold lowercase tracking-tight"
+          style={{ fontFamily: "var(--font-display)" }}
+        >
+          {event.title}
+        </h1>
+        <p className="mt-2 font-mono text-xs tracking-widest text-smoke">
+          point the qr at their cameras · or they type the code
+        </p>
+      </div>
       <DoorQR slug={slug} />
+      <Link href={`/e/${slug}`} className="cta-underline w-fit font-mono text-sm">
+        ← back to the page
+      </Link>
     </main>
   );
 }

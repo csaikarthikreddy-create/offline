@@ -14,17 +14,24 @@ datasource db {
 }
 
 model User {
-  id        String   @id @default(cuid())
-  phone     String   @unique
-  name      String
-  createdAt DateTime @default(now())
+  id           String   @id @default(cuid())
+  phone        String   @unique
+  name         String   @unique // the username — one word, one person
+  showPhone    Boolean  @default(false) // show own number on the profile page
+  networkOpen  Boolean  @default(false) // open to network taps at the reveal
+  crushOpen    Boolean  @default(true) // open to crush taps — the romantic opt-out
+  linkedin     String? // required when networkOpen — shared on a double yes
+  avatarRsvpId String? // the one shot wearing as their face — earned, never uploaded
+  avatarPinned Boolean  @default(false) // true = hand-picked; false = follows the latest shot
+  createdAt    DateTime @default(now())
 
-  events     Event[]
-  rsvps      Rsvp[]
-  messages   ChatMessage[]
-  agentChats AgentChat[]
-  tapsFrom   Tap[]         @relation("tapsFrom")
-  tapsTo     Tap[]         @relation("tapsTo")
+  events            Event[]
+  rsvps             Rsvp[]
+  messages          ChatMessage[]
+  agentChats        AgentChat[]
+  tapsFrom          Tap[]              @relation("tapsFrom")
+  tapsTo            Tap[]              @relation("tapsTo")
+  inviteRedemptions InviteRedemption[]
 }
 
 model Event {
@@ -39,16 +46,58 @@ model Event {
   stylePack      String // riso | gigflyer | program70s
   vibe           String // comma-separated vibe words the poster art derives from
   finePrint      String // the one dry joke
+  about          String? // host's fine print — parking, dress code, what to bring
   secretCode     String // door fallback code
+  // open: on discover + link. unlisted: link only, off discover.
+  // private: page needs the invite key (?k=), or being host / on the list.
+  visibility     String    @default("open")
+  inviteKey      String? // capability key for private links — minted on creation
   byob           Boolean   @default(false)
+  designSpec     String? // json DesignSpec — llm-extracted (or keyword-inferred) template tokens
   reminderSentAt DateTime?
   revealedAt     DateTime?
+  tapsNudgedAt   DateTime? // "taps close tomorrow" blast sent
+  hourNudgedAt   DateTime? // "one hour to go, doors open" blast sent
+  rematchNudgedAt DateTime? // week-later "run it back?" sent to the host
+  canceledAt     DateTime? // host called it off — page shows the notice, rsvps freeze
+  posterCardRef   String? // captured render of the real poster — the link preview IS this
+  customPosterRef String? // host-uploaded artwork — when set, it IS the poster everywhere
+  addressOnPoster Boolean @default(false) // host opt-in: print the address on the public flyer
   createdAt      DateTime  @default(now())
 
   rsvps       Rsvp[]
   messages    ChatMessage[]
   taps        Tap[]
   connections Connection[]
+  invites     Invite[]
+}
+
+// a named, per-person invite to a private night. the first sign-in through
+// the link binds it; a forwarded link stops working once its uses are spent,
+// and a leak is attributable to whoever's label is on it.
+model Invite {
+  id        String    @id @default(cuid())
+  token     String    @unique
+  eventId   String
+  event     Event     @relation(fields: [eventId], references: [id])
+  label     String // "for maya"
+  maxUses   Int       @default(1)
+  revokedAt DateTime? // killed by the host — grants nothing, ever again
+  createdAt DateTime  @default(now())
+
+  redemptions InviteRedemption[]
+}
+
+// which account consumed an invite — written on first signed-in visit
+model InviteRedemption {
+  id        String   @id @default(cuid())
+  inviteId  String
+  invite    Invite   @relation(fields: [inviteId], references: [id])
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  createdAt DateTime @default(now())
+
+  @@unique([inviteId, userId])
 }
 
 model Rsvp {
@@ -60,11 +109,14 @@ model Rsvp {
   status      String // in | manifesting | not_perceived
   guestNumber Int
   scratchedAt DateTime?
-  // check-in (unlocks the One Shot)
+  // door: knock (pending) → host stamp → checkedInAt unlocks the One Shot
+  knockedAt   DateTime?
   checkedInAt DateTime?
-  checkinVia  String? // qr | code
+  checkinVia  String? // qr | code | host — set on knock, kept when stamped
   // the One Shot — exactly one capture, invisible until reveal
-  shotData    String? // jpeg data-url
+  shotData    String? // composite jpeg data-url (room + selfie inset)
+  selfieData  String? // front-camera jpeg data-url (the polaroid face)
+  shotNote    String? // one handwritten line, revealed with the album
   shotAt      DateTime?
   createdAt   DateTime  @default(now())
 
@@ -133,4 +185,14 @@ model ActivityLog {
   objectId   String
   eventId    String?
   meta       String? // json blob
+}
+
+// phone verification codes — one live code per phone, consumed on success
+model OtpCode {
+  id        String   @id @default(cuid())
+  phone     String   @unique
+  codeHash  String
+  expiresAt DateTime
+  attempts  Int      @default(0)
+  createdAt DateTime @default(now())
 }
