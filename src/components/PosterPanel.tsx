@@ -19,7 +19,7 @@ import {
   type TextEffectId,
   type TitleFontId,
 } from "@/lib/poster-fonts";
-import { restyleAction } from "@/app/actions";
+import { restyleAction, posterAddressAction } from "@/app/actions";
 import type { RestylePatch } from "@/lib/services";
 
 /** The poster + its restyle controls, in one client island so the host can
@@ -32,6 +32,8 @@ export default function PosterPanel({
   editSlot,
   poster,
   spec,
+  customPoster,
+  addressOnPoster,
 }: {
   slug: string;
   isHost: boolean;
@@ -57,6 +59,10 @@ export default function PosterPanel({
     paperTint?: PaperTintId;
     flair?: FlairId;
   };
+  /** host hung their own artwork — it replaces the drawn poster everywhere */
+  customPoster?: boolean;
+  /** host opted to print the address on the public flyer */
+  addressOnPoster?: boolean;
 }) {
   const router = useRouter();
   const captureRef = useRef<HTMLDivElement>(null);
@@ -64,17 +70,26 @@ export default function PosterPanel({
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
+  const [hasCustom, setHasCustom] = useState(!!customPoster);
+  const [customV, setCustomV] = useState(0); // cache-buster after an upload
 
   // whenever the SAVED look is on screen, capture it once so link previews
-  // (whatsapp, imessage) show this exact poster — not an approximation
-  const specKey = JSON.stringify(spec);
+  // (whatsapp, imessage) show this exact poster — not an approximation.
+  // keyed on the whole poster, so title/address edits re-capture too.
+  const specKey = JSON.stringify([spec, poster]);
   useEffect(() => {
-    if (!isHost || preview) return;
+    // an uploaded poster IS the link preview — nothing to capture over it
+    if (!isHost || preview || hasCustom) return;
     const t = setTimeout(async () => {
       const node = captureRef.current;
       if (!node) return;
       try {
-        const fontEmbedCSS = await embeddedFontCss().catch(() => undefined);
+        // a capture with the wrong face is worse than no capture: the drawn
+        // og template at least uses the right title font. skip unless the
+        // webfonts are embeddable AND finished loading on the page.
+        const fontEmbedCSS = await embeddedFontCss().catch(() => null);
+        if (!fontEmbedCSS) return;
+        await document.fonts.ready;
         const blob = await toBlob(node, {
           pixelRatio: Math.min(2.2, 720 / node.clientWidth),
           fontEmbedCSS,
@@ -93,7 +108,64 @@ export default function PosterPanel({
     }, 2500);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isHost, preview, specKey, slug]);
+  }, [isHost, preview, specKey, slug, hasCustom]);
+
+  /** cover-crop the host's image to a square jpeg client-side, so what we
+   *  store always matches the poster's frame and stays small */
+  const uploadPoster = async (file: File) => {
+    setBusy("upload");
+    setError(null);
+    try {
+      const objUrl = URL.createObjectURL(file);
+      const img = new Image();
+      await new Promise<void>((res, rej) => {
+        img.onload = () => res();
+        img.onerror = () => rej(new Error("couldn't read that image"));
+        img.src = objUrl;
+      });
+      URL.revokeObjectURL(objUrl);
+      const S = 1080;
+      const canvas = document.createElement("canvas");
+      canvas.width = S;
+      canvas.height = S;
+      const c = canvas.getContext("2d")!;
+      const k = Math.max(S / img.naturalWidth, S / img.naturalHeight);
+      const dw = img.naturalWidth * k;
+      const dh = img.naturalHeight * k;
+      c.drawImage(img, (S - dw) / 2, (S - dh) / 2, dw, dh);
+      const blob = await new Promise<Blob>((res, rej) =>
+        canvas.toBlob(
+          (b) => (b ? res(b) : rej(new Error("couldn't process that image"))),
+          "image/jpeg",
+          0.85,
+        ),
+      );
+      const r = await fetch(`/api/events/${slug}/poster`, {
+        method: "POST",
+        headers: { "content-type": "image/jpeg" },
+        body: blob,
+      });
+      if (!r.ok)
+        throw new Error((await r.json()).error ?? "upload failed");
+      setHasCustom(true);
+      setCustomV(Date.now());
+      router.refresh();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const removePoster = async () => {
+    setBusy("unhang");
+    setError(null);
+    const r = await fetch(`/api/events/${slug}/poster`, { method: "DELETE" });
+    setBusy(null);
+    if (!r.ok) return setError("couldn't take it down — try again");
+    setHasCustom(false);
+    router.refresh();
+  };
 
   const commit = async (key: string, patch: RestylePatch) => {
     setBusy(key);
@@ -129,6 +201,14 @@ export default function PosterPanel({
         holdNote={preview ? "✶ keep the look to share it — this one's just a preview" : null}
       >
         <div ref={captureRef} className="mx-auto w-full max-w-sm lg:max-w-none">
+          {hasCustom && !preview ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={`/api/poster-card/${slug}${customV ? `?v=${customV}` : ""}`}
+              alt={`poster for ${poster.title}`}
+              className="aspect-square w-full border-2 border-ink object-cover"
+            />
+          ) : (
           <Poster
             title={poster.title}
             startsAt={new Date(poster.startsAt)}
@@ -149,6 +229,7 @@ export default function PosterPanel({
             paperTint={preview?.paperTint ?? spec.paperTint}
             flair={preview?.flair ?? spec.flair}
           />
+          )}
         </div>
       </SharePoster>
 
@@ -241,6 +322,84 @@ export default function PosterPanel({
                     </button>
                   ))}
                 </div>
+              </div>
+              <div>
+                <p className="mb-1.5 font-mono text-[10px] text-smoke">
+                  address on the flyer
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    onClick={async () => {
+                      setBusy("addr:off");
+                      setError(null);
+                      const res = await posterAddressAction(slug, false);
+                      setBusy(null);
+                      if (!res.ok) return setError(res.error);
+                      router.refresh();
+                    }}
+                    disabled={busy !== null}
+                    className={chip(!addressOnPoster, "addr:off")}
+                  >
+                    ticket only
+                  </button>
+                  <button
+                    onClick={async () => {
+                      setBusy("addr:on");
+                      setError(null);
+                      const res = await posterAddressAction(slug, true);
+                      setBusy(null);
+                      if (!res.ok) return setError(res.error);
+                      router.refresh();
+                    }}
+                    disabled={busy !== null}
+                    className={chip(!!addressOnPoster, "addr:on")}
+                  >
+                    print it
+                  </button>
+                </div>
+                <p className="mt-1 font-quote text-[11px] italic text-smoke">
+                  ticket only = unlocks with a yes ✶ print it = everyone who
+                  sees the flyer sees the address
+                </p>
+              </div>
+              <div>
+                <p className="mb-1.5 font-mono text-[10px] text-smoke">
+                  your own poster
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <label
+                    className={`${chip(hasCustom, "upload")} cursor-pointer`}
+                  >
+                    {busy === "upload"
+                      ? "hanging…"
+                      : hasCustom
+                        ? "swap the upload"
+                        : "upload an image"}
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      className="hidden"
+                      disabled={busy !== null}
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) uploadPoster(f);
+                        e.target.value = "";
+                      }}
+                    />
+                  </label>
+                  {hasCustom && (
+                    <button
+                      onClick={removePoster}
+                      disabled={busy !== null}
+                      className={chip(false, "unhang")}
+                    >
+                      back to the drawn one
+                    </button>
+                  )}
+                </div>
+                <p className="mt-1 font-quote text-[11px] italic text-smoke">
+                  square-cropped for you ✶ becomes the invite + link preview
+                </p>
               </div>
               <div>
                 <p className="mb-1.5 font-mono text-[10px] text-smoke">flair</p>

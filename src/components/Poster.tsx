@@ -99,24 +99,48 @@ export default function Poster(p: PosterProps) {
 
   const pack = packFor(p.stylePack);
 
-  // big single words ("graduation") must never break mid-word: measure the
-  // longest word in the real face and cap the size so it fits one line
-  const [wordCap, setWordCap] = useState<number | null>(null);
+  // the title must never break mid-word OR clip the box: measure every word
+  // in the real face, simulate the wrap, and shrink until lines fit both
+  // the sheet width and the title band's height
+  const [fitSize, setFitSize] = useState<number | null>(null);
   const fontIdForFit =
     p.titleFont ??
     TITLE_FONT_IDS[Math.floor(motifPhase(p.title, 7) * TITLE_FONT_IDS.length)];
   const fitFamily = TITLE_FONTS[fontIdForFit].family;
+  const fitFactor = TITLE_FONTS[fontIdForFit].sizeFactor;
   useLayoutEffect(() => {
     let live = true;
     const compute = () => {
       const ctx = document.createElement("canvas").getContext("2d");
       if (!ctx) return;
       ctx.font = `100px ${fitFamily}`;
-      const longest = Math.max(
-        ...p.title.trim().split(/\s+/).map((w) => ctx.measureText(w).width),
-        1,
-      );
-      if (live) setWordCap(Math.floor(((SIZE - 24) * 100) / (longest * 1.03)));
+      const words = p.title.trim().split(/\s+/).filter(Boolean);
+      if (words.length === 0) return;
+      const w100 = words.map((word) => ctx.measureText(word).width * 1.03);
+      const space100 = ctx.measureText(" ").width || 28;
+      const maxW = SIZE - 24;
+      const maxH = 270; // the title band (maxHeight below)
+      const fits = (size: number) => {
+        const k = size / 100;
+        let lines = 1;
+        let lineW = 0;
+        for (let i = 0; i < words.length; i++) {
+          // the flick renders the last word at 1.06em
+          const flick = words.length > 1 && i === words.length - 1 ? 1.06 : 1;
+          const ww = w100[i] * k * flick;
+          if (ww > maxW) return false;
+          if (lineW === 0) lineW = ww;
+          else if (lineW + space100 * k + ww <= maxW) lineW += space100 * k + ww;
+          else {
+            lines++;
+            lineW = ww;
+          }
+        }
+        return lines * size * 0.94 <= maxH;
+      };
+      let size = Math.round(titleFontSize(p.title) * fitFactor);
+      while (size > 28 && !fits(size)) size -= 2;
+      if (live) setFitSize(size);
     };
     compute();
     // remeasure once the webfont lands — fallback metrics run wider/narrower
@@ -124,7 +148,7 @@ export default function Poster(p: PosterProps) {
     return () => {
       live = false;
     };
-  }, [p.title, fitFamily]);
+  }, [p.title, fitFamily, fitFactor]);
 
   const motifs = posterMotifs(p.title, p.vibe, p.address);
   const venue = shortVenue(p.address);
@@ -402,10 +426,7 @@ export default function Poster(p: PosterProps) {
           className="poster-type-title poster-title-live"
           style={{
             ...layer(pad, 70, innerW),
-            fontSize: Math.min(
-              Math.round(titleSize * font.sizeFactor),
-              wordCap ?? Number.MAX_SAFE_INTEGER,
-            ),
+            fontSize: fitSize ?? Math.round(titleSize * font.sizeFactor),
             fontFamily: font.family,
             lineHeight: 0.92,
             letterSpacing: "-0.02em",

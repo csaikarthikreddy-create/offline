@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
-import { tapAction, consentAction, hostToastAction } from "@/app/actions";
+import { tapAction, untapAction, consentAction, hostToastAction } from "@/app/actions";
 import { CROWD_SHEET_MIN } from "@/lib/crowd-sheet";
 import CrowdContactSheet from "./CrowdContactSheet";
 /** 12h after start: every One Shot develops at once (staggered grain→image),
@@ -29,10 +29,16 @@ interface Match {
 }
 
 const KINDS = ["network", "crush", "bff"] as const;
-const KIND_EMOJI: Record<(typeof KINDS)[number], string> = {
+type Kind = (typeof KINDS)[number];
+const KIND_EMOJI: Record<Kind, string> = {
   network: "💼",
   crush: "💘",
   bff: "🫶",
+};
+const KIND_HINT: Record<Kind, string> = {
+  network: "swap linkedins if it's mutual",
+  crush: "one-sided stays secret",
+  bff: "swap numbers if it's mutual",
 };
 const pad = (n: number) => String(n).padStart(3, "0");
 const HAND = "var(--font-reenie), 'Reenie Beanie', cursive";
@@ -71,18 +77,42 @@ export default function RevealAlbum({
   matchesRef.current = matches;
   const [tapped, setTapped] = useState(myTapped);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{
+    msg: string;
+    /** present while the tap is still one-sided — the take-back window */
+    undo?: { toUserId: string; kind: Kind };
+  } | null>(null);
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const say = (msg: string) => {
-    setNotice(msg);
+  const say = (msg: string, undo?: { toUserId: string; kind: Kind }) => {
+    setNotice({ msg, undo });
     if (noticeTimer.current) clearTimeout(noticeTimer.current);
-    noticeTimer.current = setTimeout(() => setNotice(null), 4500);
+    noticeTimer.current = setTimeout(() => setNotice(null), undo ? 8000 : 4500);
   };
   const [query, setQuery] = useState("");
   const [sheet, setSheet] = useState(shots.length > CROWD_SHEET_MIN);
   const [zoom, setZoom] = useState<Shot | null>(null);
   const [toastBusy, setToastBusy] = useState(false);
   const [toastText, setToastText] = useState(toast);
+  // inline composer — window.prompt() gets suppressed on mobile/PWA after
+  // one dismissal, which read as "the button stopped working"
+  const [toastOpen, setToastOpen] = useState(false);
+  const [toastDraft, setToastDraft] = useState("");
+
+  // the primer — first reveal ever, the rules are on the table. after that
+  // it folds away but stays one tap from the footer line.
+  const [primerOpen, setPrimerOpen] = useState(false);
+  useEffect(() => {
+    if (!tapsOpen) return;
+    try {
+      if (!localStorage.getItem("offline-taps-primer")) setPrimerOpen(true);
+    } catch {}
+  }, [tapsOpen]);
+  const dismissPrimer = () => {
+    setPrimerOpen(false);
+    try {
+      localStorage.setItem("offline-taps-primer", "1");
+    } catch {}
+  };
 
   const visible = query.trim()
     ? shots.filter((s) =>
@@ -140,8 +170,23 @@ export default function RevealAlbum({
       setZoom(null);
       say(`♥ it's mutual — @${name} tapped you too. answer the ask up top.`);
     } else {
-      say(`${KIND_EMOJI[kind]} tap sent ✶ @${name} only finds out if they tap you back`);
+      // one-sided: nobody knows yet, so a mis-tap can still be taken back
+      say(
+        `${KIND_EMOJI[kind]} tap sent ✶ @${name} only finds out if they tap you back`,
+        { toUserId, kind },
+      );
     }
+  };
+
+  const doUntap = async (toUserId: string, kind: Kind) => {
+    setError(null);
+    const res = await untapAction(slug, toUserId, kind);
+    if (!res.ok) return setError(res.error);
+    setTapped((t) => ({
+      ...t,
+      [toUserId]: (t[toUserId] ?? []).filter((k) => k !== kind),
+    }));
+    say("undone ✶ like it never happened");
   };
 
   const answer = async (id: string, yes: boolean) => {
@@ -168,12 +213,27 @@ export default function RevealAlbum({
       );
   };
 
-  const tapRow = (shot: Shot, size = "h-6 w-6 text-sm") => {
+  // grid prints are view-only — state shows here, the action lives in the
+  // lightbox where the targets are big enough to be deliberate
+  const sentBadge = (shot: Shot) => {
+    const myTaps = tapped[shot.userId] ?? [];
+    if (myTaps.length === 0) return null;
+    return (
+      <span className="pointer-events-none absolute bottom-1.5 right-1.5 border-2 border-flash bg-paper/90 px-1 py-0.5 text-[11px] leading-none">
+        <span aria-hidden>
+          {myTaps.map((k) => KIND_EMOJI[k as Kind]).join("")}
+        </span>
+        <span className="sr-only">you tapped {myTaps.join(", ")}</span>
+      </span>
+    );
+  };
+
+  const tapButtons = (shot: Shot) => {
     if (!tapsOpen || shot.userId === viewerId) return null;
     const myTaps = tapped[shot.userId] ?? [];
     return (
-      <div className="absolute bottom-1.5 right-1.5 flex gap-1.5">
-        {KINDS.map((k, j) => {
+      <div className="mt-3 flex flex-col gap-2">
+        {KINDS.map((k) => {
           const done = myTaps.includes(k);
           // crush: hidden outright when either side opted out — a greyed
           // heart on one person's print would out their setting
@@ -183,23 +243,30 @@ export default function RevealAlbum({
           return (
             <button
               key={k}
-              disabled={done || locked}
-              aria-label={done ? `${k} tapped` : `tap ${k}`}
-              title={locked ? "open network taps in settings (+ linkedin)" : k}
+              aria-disabled={done || locked}
               onClick={(e) => {
                 e.stopPropagation();
+                if (done) return;
+                // stays focusable so the why is one tap away, not a tooltip
+                if (locked)
+                  return say("open network taps in settings first (+ your linkedin)");
                 doTap(shot.userId, k);
               }}
-              className={`flex ${size} items-center justify-center rounded-full border-2 transition-transform ${
+              className={`flex min-h-11 w-full items-center gap-3 border-2 px-4 py-2 text-left font-mono text-sm transition-colors ${
                 done
-                  ? "border-flash bg-flash/90 shadow-[0_0_0_2px_#fafafa]"
+                  ? "border-flash bg-flash/90 text-ink"
                   : locked
-                    ? "border-smoke/40 bg-paper/60 opacity-45"
-                    : "border-ink bg-paper/90 hover:-translate-y-0.5 hover:scale-110 active:scale-95"
+                    ? "border-paper/50 text-paper/70"
+                    : "border-paper bg-paper text-ink hover:border-flash hover:bg-flash active:scale-[0.98]"
               }`}
-              style={done ? { transform: `rotate(${(j - 1) * 10}deg)` } : undefined}
             >
-              {KIND_EMOJI[k]}
+              <span aria-hidden className="text-base">
+                {KIND_EMOJI[k]}
+              </span>
+              <span className="flex-1 font-bold">{k}</span>
+              <span className="text-[10px] tracking-wide opacity-75">
+                {done ? "tapped ✓" : locked ? "locked · settings" : KIND_HINT[k]}
+              </span>
             </button>
           );
         })}
@@ -212,6 +279,43 @@ export default function RevealAlbum({
     (m) => m.otherPhone || m.otherLinkedin,
   );
   const [hoursLeft, setHoursLeft] = useState<number | null>(null);
+
+  // lightbox focus contract: focus moves in on open, stays in, goes back
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const lastFocus = useRef<HTMLElement | null>(null);
+  const zoomOpen = !!zoom;
+  useEffect(() => {
+    if (zoomOpen) {
+      lastFocus.current = document.activeElement as HTMLElement | null;
+      dialogRef.current?.focus();
+    } else {
+      lastFocus.current?.focus();
+      lastFocus.current = null;
+    }
+  }, [zoomOpen]);
+
+  const trapKeys = (e: React.KeyboardEvent) => {
+    if (e.key === "Escape") {
+      e.stopPropagation();
+      setZoom(null);
+      return;
+    }
+    if (e.key !== "Tab") return;
+    const nodes = dialogRef.current?.querySelectorAll<HTMLElement>(
+      "button, a[href]",
+    );
+    if (!nodes?.length) return;
+    const first = nodes[0];
+    const last = nodes[nodes.length - 1];
+    const active = document.activeElement;
+    if (e.shiftKey && (active === first || active === dialogRef.current)) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && active === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  };
 
   useEffect(() => {
     setHoursLeft(
@@ -266,6 +370,40 @@ export default function RevealAlbum({
           ⏳ taps close in {hoursLeft <= 1 ? "under an hour" : `${hoursLeft}h`} ♥
           shoot your shot
         </p>
+      )}
+      {/* the rules of the game — shown once, reopenable from the footer */}
+      {tapsOpen && primerOpen && (
+        <section className="border-2 border-ink bg-paper/80 p-4">
+          <p className="mb-3 font-mono text-[10px] tracking-[0.3em] text-smoke">
+            offline (agent) · how taps work
+          </p>
+          <ol className="flex flex-col gap-2 text-sm leading-snug">
+            <li>
+              <span aria-hidden>💼💘🫶</span>{" "}
+              <strong>open anyone&apos;s shot and tap</strong> — network, crush,
+              or bff. tap everyone you actually met.
+            </li>
+            <li>
+              <span aria-hidden>🤫</span>{" "}
+              <strong>one-sided stays secret forever.</strong> they only find
+              out if they tap you back.
+            </li>
+            <li>
+              <span aria-hidden>♥</span> <strong>it&apos;s mutual?</strong> i
+              text you both. numbers and linkedins only move after a yes from
+              each of you — nothing is shared without asking.
+            </li>
+          </ol>
+          <p className="mt-3 font-mono text-[10px] tracking-widest text-smoke">
+            taps close {tapsCloseLabel} ✶ then it&apos;s just the album
+          </p>
+          <button
+            onClick={dismissPrimer}
+            className="mt-3 min-h-11 border-2 border-ink bg-butter px-4 py-1.5 font-mono text-xs tracking-wide transition-colors hover:bg-ink hover:text-paper"
+          >
+            got it ♥ let me at the album
+          </button>
+        </section>
       )}
       {/* consent asks — the agent speaking privately to this viewer */}
       {pending.length > 0 && (
@@ -375,6 +513,7 @@ export default function RevealAlbum({
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
+          aria-label="find someone by name"
           placeholder={`find someone (${shots.length} shots)`}
           className="w-full max-w-xs border-2 border-ink bg-paper px-3 py-2 font-mono text-sm outline-none focus:border-flash"
         />
@@ -420,9 +559,18 @@ export default function RevealAlbum({
                 delay: reduced ? 0 : Math.min(i * 0.04, 1),
                 ease: "easeOut",
               }}
-              className="polaroid-film relative cursor-pointer"
+              className="polaroid-film relative cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-flash"
               data-size="sm"
+              role="button"
+              tabIndex={0}
+              aria-label={`open @${s.name}'s shot`}
               onClick={() => setZoom(s)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  setZoom(s);
+                }
+              }}
             >
               <div className="polaroid-shell flex flex-col">
                 <div className="polaroid-photo relative overflow-hidden">
@@ -434,7 +582,7 @@ export default function RevealAlbum({
                   />
                   <div aria-hidden className="polaroid-digicam-haze" />
                   <div aria-hidden className="polaroid-digicam-tint" />
-                  {tapRow(s)}
+                  {sentBadge(s)}
                 </div>
 
                 {/* handwritten film band ✶ name, №, and the dedication */}
@@ -472,10 +620,14 @@ export default function RevealAlbum({
       {/* the lightbox ✶ one polaroid, big, with the stickers */}
       {zoom && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/60 p-6"
+          ref={dialogRef}
+          tabIndex={-1}
+          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-ink/60 p-6 outline-none"
           onClick={() => setZoom(null)}
+          onKeyDown={trapKeys}
           role="dialog"
           aria-modal
+          aria-labelledby="zoom-caption"
         >
           <figure
             className="polaroid-film w-full max-w-xs"
@@ -492,11 +644,11 @@ export default function RevealAlbum({
                 />
                 <div aria-hidden className="polaroid-digicam-haze" />
                 <div aria-hidden className="polaroid-digicam-tint" />
-                {tapRow(zoom, "h-8 w-8 text-base")}
               </div>
               <figcaption className="polaroid-band flex min-h-[2rem] flex-col items-center justify-center px-1.5 pb-0.5 pt-0.5">
                 <span className="flex max-w-full items-baseline gap-1.5">
                   <span
+                    id="zoom-caption"
                     className="polaroid-caption min-w-0 truncate leading-none text-[#2c241c]"
                     style={{ fontFamily: HAND, fontSize: 20 }}
                   >
@@ -519,9 +671,10 @@ export default function RevealAlbum({
                 )}
               </figcaption>
             </div>
+            {tapButtons(zoom)}
             <button
               onClick={() => setZoom(null)}
-              className="mx-auto mt-3 block border-2 border-paper px-4 py-1.5 font-mono text-xs text-paper hover:bg-paper hover:text-ink"
+              className="mx-auto mt-3 block min-h-11 border-2 border-paper px-4 py-1.5 font-mono text-xs text-paper hover:bg-paper hover:text-ink"
             >
               close ✕
             </button>
@@ -529,21 +682,33 @@ export default function RevealAlbum({
         </div>
       )}
 
-      {error && <p className="text-sm text-vermilion">{error}</p>}
+      {error && (
+        <p role="alert" className="text-sm text-vermilion">
+          {error}
+        </p>
+      )}
 
       {/* ephemeral feedback — floats above everything, lightbox included */}
       {notice && (
         <div className="pointer-events-none fixed inset-x-0 bottom-6 z-60 flex justify-center px-6">
-          <motion.p
-            key={notice}
+          <motion.div
+            key={notice.msg}
             initial={reduced ? false : { opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ type: "spring", stiffness: 300, damping: 22 }}
             role="status"
-            className="border-2 border-ink bg-butter px-4 py-2 text-center font-mono text-xs tracking-wide text-night shadow-[3px_3px_0_var(--color-ink)]"
+            className="pointer-events-auto flex items-center gap-3 border-2 border-ink bg-butter px-4 py-2 text-center font-mono text-xs tracking-wide text-night shadow-[3px_3px_0_var(--color-ink)]"
           >
-            {notice}
-          </motion.p>
+            <span>{notice.msg}</span>
+            {notice.undo && (
+              <button
+                onClick={() => doUntap(notice.undo!.toUserId, notice.undo!.kind)}
+                className="cta-underline shrink-0 font-bold"
+              >
+                undo
+              </button>
+            )}
+          </motion.div>
         </div>
       )}
 
@@ -561,30 +726,83 @@ export default function RevealAlbum({
           </span>
         </p>
       ) : isHost ? (
-        <button
-          onClick={async () => {
-            const body = window.prompt(
-              "one toast, printed under the album for everyone ♥",
-            );
-            if (!body?.trim()) return;
-            setToastBusy(true);
-            const res = await hostToastAction(slug, body);
-            setToastBusy(false);
-            if (!res.ok) return setError(res.error);
-            setToastText(body.trim());
-            say("♥ toast raised — printed under the album for everyone");
-          }}
-          disabled={toastBusy}
-          className="w-fit border-2 border-ink bg-butter px-4 py-2 font-mono text-xs tracking-wide transition-colors hover:bg-ink hover:text-paper disabled:opacity-50"
-        >
-          ♥ raise a toast to the room
-        </button>
+        toastOpen ? (
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const body = toastDraft.trim();
+              if (!body) return;
+              setToastBusy(true);
+              const res = await hostToastAction(slug, body);
+              setToastBusy(false);
+              if (!res.ok) return setError(res.error);
+              setToastText(body.toLowerCase().slice(0, 120));
+              setToastOpen(false);
+              say("♥ toast raised — printed under the album for everyone");
+            }}
+            className="border-2 border-ink bg-butter/50 p-4"
+          >
+            <label
+              htmlFor="host-toast"
+              className="font-mono text-[10px] tracking-[0.3em] text-smoke"
+            >
+              ♥ one toast, printed under the album for everyone
+            </label>
+            <textarea
+              id="host-toast"
+              autoFocus
+              value={toastDraft}
+              onChange={(e) => setToastDraft(e.target.value)}
+              maxLength={120}
+              rows={2}
+              placeholder="to the ones who showed up…"
+              className="mt-2 w-full resize-none border-2 border-ink bg-paper px-3 py-2 text-xl leading-snug outline-none focus:border-flash"
+              style={{ fontFamily: HAND }}
+            />
+            <div className="mt-2 flex items-center gap-3">
+              <button
+                type="submit"
+                disabled={toastBusy || !toastDraft.trim()}
+                className="min-h-11 border-2 border-ink bg-ink px-4 py-1.5 font-mono text-sm text-paper transition-colors hover:border-flash hover:bg-flash disabled:opacity-50"
+              >
+                {toastBusy ? "printing…" : "print it ♥"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setToastOpen(false)}
+                className="cta-underline font-mono text-xs text-smoke"
+              >
+                never mind
+              </button>
+              <span className="tnum ml-auto font-mono text-[10px] text-smoke">
+                {120 - toastDraft.length}
+              </span>
+            </div>
+          </form>
+        ) : (
+          <button
+            onClick={() => setToastOpen(true)}
+            className="min-h-11 w-fit border-2 border-ink bg-butter px-4 py-2 font-mono text-xs tracking-wide transition-colors hover:bg-ink hover:text-paper"
+          >
+            ♥ raise a toast to the room
+          </button>
+        )
       ) : null}
 
       <p className="font-mono text-xs tracking-widest text-smoke">
-        {tapsOpen
-          ? `taps are double-blind. they close ${tapsCloseLabel}.`
-          : "the taps window has closed."}
+        {tapsOpen ? (
+          <>
+            taps are double-blind. they close {tapsCloseLabel}.{" "}
+            <button
+              onClick={() => setPrimerOpen(true)}
+              className="cta-underline"
+            >
+              how do taps work?
+            </button>
+          </>
+        ) : (
+          "the taps window has closed."
+        )}
       </p>
     </div>
   );

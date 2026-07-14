@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { daypart } from "@/lib/daypart";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { motion, useReducedMotion, AnimatePresence } from "motion/react";
@@ -44,6 +45,7 @@ interface LiveState {
   revealed: boolean;
   canceled: boolean;
   isHost: boolean;
+  hostTookShot: boolean;
   doorCode: string | null;
   address: string | null;
   lineupHidden: boolean;
@@ -391,7 +393,7 @@ function CrowdWall({
   if (lineup.length === 0)
     return (
       <p className="font-quote italic text-smoke">
-        {started ? "quiet night. nobody on the list." : "nobody yet. be first."}
+        {started ? "crickets. nobody on the list." : "nobody yet. be first."}
       </p>
     );
 
@@ -445,7 +447,7 @@ function CrowdWall({
 }
 
 /* host view: invite lives on the poster above; here is only the door +
- *  night ops. code + qr are one thing — how people get in. */
+ *  day-of ops. code + qr are one thing — how people get in. */
 function HostConsole({
   slug,
   state,
@@ -548,6 +550,22 @@ function HostConsole({
         )}
       </p>
 
+      {/* the host is at the party too — one shot, same rules as the room */}
+      {started && !state.revealed && !state.canceled && (
+        state.hostTookShot ? (
+          <p className="mt-4 w-fit border-2 border-leaf px-3 py-1.5 font-mono text-xs tracking-widest text-leaf">
+            ✶ your shot is in the can
+          </p>
+        ) : (
+          <Link
+            href={`/e/${slug}/shot`}
+            className="mt-4 block border-4 border-ink bg-pink px-4 py-3 text-center font-bold text-night shadow-[5px_5px_0_var(--color-ink)] transition-colors hover:bg-butter sm:w-fit"
+          >
+            you&apos;re in the room too ✶ take your one shot →
+          </Link>
+        )
+      )}
+
       {!state.revealed && started && (
         /* phones: a full-width bar under the stats; laptop: tucked right */
         <div className="mt-3 sm:flex sm:justify-end">
@@ -570,7 +588,7 @@ export default function EventLive({
 }: {
   slug: string;
   joined: boolean;
-  /** private nights: proves this viewer arrived through the invite link */
+  /** private events: proves this viewer arrived through the invite link */
   inviteKey?: string | null;
 }) {
   const [state, setState] = useState<LiveState | null>(null);
@@ -663,7 +681,7 @@ export default function EventLive({
     <div className="flex flex-1 flex-col gap-10">
       {state.canceled && (
         <p className="border-4 border-ink bg-butter px-4 py-4 text-center font-bold">
-          this night was called off. rain check ✶
+          this {daypart(state.startsAt)} was called off. rain check ✶
         </p>
       )}
 
@@ -688,15 +706,15 @@ export default function EventLive({
         !state.canceled &&
         (!me || declined ? (
           over ? (
-            /* the night happened without you — the list is history now */
+            /* it happened without you — the list is history now */
             <p className="font-quote italic text-smoke">
-              this night already happened. catch the next one ✶
+              this {daypart(state.startsAt)} already happened. catch the next one ✶
             </p>
           ) : rsvpClosed ? (
             /* rsvps froze 15 min in — but the door itself still works */
             <div className="flex flex-col gap-2">
               <p className="font-quote italic text-smoke">
-                the list closed when the night started.
+                the list closed when the {daypart(state.startsAt)} started.
               </p>
               <Link
                 href={`/e/${slug}/checkin`}
@@ -792,13 +810,13 @@ export default function EventLive({
                 <OneShotCTA slug={slug} />
               ) : (
                 <p className="w-fit border-2 border-dashed border-ink/40 bg-paper/60 px-3 py-1.5 font-mono text-xs tracking-widest text-smoke">
-                  you&apos;re in ✶ your one shot unlocks when the night starts
+                  you&apos;re in ✶ your one shot unlocks when the {daypart(state.startsAt)} starts
                 </p>
               ))
             ) : over ? (
               /* missed it — the ticket stays, the buttons don't */
               <p className="font-quote italic text-smoke">
-                this night already happened ✶ the door is closed.
+                this {daypart(state.startsAt)} already happened ✶ the door is closed.
               </p>
             ) : (
               <>
@@ -849,7 +867,7 @@ export default function EventLive({
             href={`/e/${slug}/reveal`}
             className="border-2 border-vermilion px-4 py-4 text-center font-bold text-vermilion transition-colors hover:bg-vermilion hover:text-paper"
           >
-            the night has developed → see the reveal
+            the {daypart(state.startsAt)} has developed → see the reveal
           </Link>
         ) : (
           /* signed out: the reveal exists, but it takes a name to knock */
@@ -860,7 +878,7 @@ export default function EventLive({
                   the reveal is for people, not passersby ✶ who are you?
                 </p>
                 <IdentityGate
-                  cta="that's me — show me the night"
+                  cta="that's me — show me the room"
                   onIdentified={async () => {
                     setIsJoined(true);
                     await refresh();
@@ -872,7 +890,7 @@ export default function EventLive({
                 onClick={() => setRevealGate(true)}
                 className="w-full py-1 text-center font-bold text-vermilion"
               >
-                the night has developed ✶ sign in to see the reveal
+                the {daypart(state.startsAt)} has developed ✶ sign in to see the reveal
               </button>
             )}
           </div>

@@ -37,7 +37,7 @@ export default async function DoorPage({
       </div>
       <DoorQR slug={slug} />
       <Link href={`/e/${slug}`} className="cta-underline w-fit font-mono text-sm">
-        ← back to the night
+        ← back to the page
       </Link>
     </main>
   );

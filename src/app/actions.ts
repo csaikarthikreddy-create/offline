@@ -172,10 +172,28 @@ export async function tapAction(slug: string, toUserId: string, kind: svc.TapKin
   });
 }
 
+/** the undo window ✶ take a tap back while it's still one-sided */
+export async function untapAction(slug: string, toUserId: string, kind: svc.TapKind) {
+  return attempt(async () => {
+    const user = await requireUser();
+    await svc.untap(slug, user.id, toUserId, kind);
+    revalidatePath(`/e/${slug}/reveal`);
+  });
+}
+
 export async function consentAction(connectionId: string, yes: boolean) {
   return attempt(async () => {
     const user = await requireUser();
     return svc.answerConsent(connectionId, user.id, yes);
+  });
+}
+
+/** host-only: print the address on the public flyer, or keep it ticket-only */
+export async function posterAddressAction(slug: string, show: boolean) {
+  return attempt(async () => {
+    const user = await requireUser();
+    await svc.setPosterAddress(user.id, slug, show);
+    revalidatePath(`/e/${slug}`);
   });
 }
 
@@ -221,7 +239,7 @@ export async function updateEventAction(
   });
 }
 
-/** host-only: mint a named personal invite for a private night */
+/** host-only: mint a named personal invite for a private event */
 export async function createInviteAction(
   slug: string,
   label: string,
@@ -245,7 +263,7 @@ export async function revokeInviteAction(slug: string, inviteId: string) {
   });
 }
 
-/** host-only: call the night off. everyone going hears at once. */
+/** host-only: call it off. everyone going hears at once. */
 export async function cancelEventAction(slug: string, reason?: string) {
   return attempt(async () => {
     const user = await requireUser();

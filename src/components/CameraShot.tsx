@@ -52,7 +52,7 @@ export default function CameraShot({
     return () => streamRef.current?.getTracks().forEach((t) => t.stop());
   }, []);
 
-  // shot's in the can → walk them back to the party on their own. the door
+  // shot's in the can → walk them back to the room on their own. the door
   // holds while they're writing the dedication; signing leaves right away.
   useEffect(() => {
     if (phase !== "done" || noteState === "saving") return;
@@ -233,15 +233,21 @@ export default function CameraShot({
           className="cta-underline w-fit font-mono text-sm text-paper"
         >
           {phase === "done"
-            ? "taking you back to the party →"
-            : "back to the party →"}
+            ? "taking you back to the room →"
+            : "back to the room →"}
         </Link>
       </div>
     );
 
   return (
     <div className="flex flex-col items-center gap-5">
-      <div className={filmGate}>
+      {/* the gate is capped to the SMALL viewport height so the whole rig —
+        * frame + shutter — stays on screen even with a mobile browser's
+        * toolbars expanded, on every phone. svh never lies upward. */}
+      <div
+        className={filmGate}
+        style={{ maxWidth: "min(100%, calc((100svh - 16rem) * 0.75))" }}
+      >
         <Sprockets />
         <div className="relative mx-1 aspect-[3/4] overflow-hidden border-2 border-flash/30 bg-[#141414]">
           <video
@@ -262,10 +268,26 @@ export default function CameraShot({
             <p className="tnum absolute left-3 top-1/2 -translate-y-1/2 font-mono text-[10px] tracking-[0.3em] text-vermilion [writing-mode:vertical-rl]">
               {side === "room" ? "the room · 1/2" : "now you · 2/2"}
             </p>
-            <p className="absolute bottom-3 left-1/2 -translate-x-1/2 font-mono text-[9px] tracking-[0.3em] text-paper/60">
-              no retakes · no gallery · develops in 12h
-            </p>
           </div>
+
+          {/* the shutter lives inside the viewfinder, camera-app style —
+            * if you can see the frame, you can press the button */}
+          {phase === "live" && (
+            <div className="absolute inset-x-0 bottom-0 flex flex-col items-center gap-2 bg-linear-to-t from-ink/80 via-ink/40 to-transparent pb-4 pt-10">
+              <p className="font-mono text-[10px] tracking-[0.3em] text-paper/70">
+                {side === "room"
+                  ? "the room first. you only get one."
+                  : "now you. one frame, no retakes."}
+              </p>
+              <button
+                onClick={capture}
+                aria-label="take your one shot"
+                className="group flex h-20 w-20 items-center justify-center rounded-full border-4 border-paper/90 transition-transform active:scale-90"
+              >
+                <span className="block h-14 w-14 rounded-full bg-vermilion transition-colors group-hover:bg-[#ff5eb8]" />
+              </button>
+            </div>
+          )}
 
           {phase === "flash" && (
             <motion.div
@@ -303,19 +325,8 @@ export default function CameraShot({
       </div>
 
       {phase === "live" && (
-        <button
-          onClick={capture}
-          aria-label="take your one shot"
-          className="group flex h-24 w-24 items-center justify-center rounded-full border-4 border-flash transition-transform active:scale-90"
-        >
-          <span className="block h-16 w-16 rounded-full bg-vermilion transition-colors group-hover:bg-[#ff5eb8]" />
-        </button>
-      )}
-      {phase === "live" && (
         <p className="font-mono text-[10px] tracking-[0.3em] text-paper/50">
-          {side === "room"
-            ? "the room first. you only get one."
-            : "now you. one frame, no retakes."}
+          no retakes · no gallery · develops in 12h
         </p>
       )}
       {error && (

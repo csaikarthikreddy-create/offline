@@ -84,6 +84,12 @@ export default function SharePoster({
     } catch {
       /* offline or blocked — rip anyway with fallback type */
     }
+    // never snapshot mid-font-swap: the rip must wear the same face as the page
+    try {
+      await document.fonts.ready;
+    } catch {
+      /* older browsers — proceed */
+    }
     // 2x for crisp stories; cacheBust so images re-fetch cleanly
     return toPng(node, { pixelRatio: 2, cacheBust: true, fontEmbedCSS });
   };

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { daypart } from "@/lib/daypart";
 import type { LiveItem } from "@/lib/services";
 
 /** The "happening now" strip — every clock that's running for you, one row
@@ -20,7 +21,7 @@ export default function LiveNowStrip({ items }: { items: LiveItem[] }) {
             ? [
                 `/e/${w.slug}`,
                 +w.startsAt > Date.now()
-                  ? `🎟 tonight ${fmtTime(w.startsAt)}`
+                  ? `🎟 ${daypart(w.startsAt) === "night" ? "tonight" : `this ${daypart(w.startsAt)}`} ${fmtTime(w.startsAt)}`
                   : w.checkedIn && !w.tookShot
                     ? "📸 one shot loaded"
                     : "🎟 doors are open",

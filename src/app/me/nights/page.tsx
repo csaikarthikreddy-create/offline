@@ -17,7 +17,7 @@ export default async function NightsPage() {
   return (
     <main className="mx-auto flex flex-1 w-full max-w-xl flex-col px-5 py-10 lg:max-w-6xl lg:px-10">
       <ProfileBack />
-      <SectionLabel>your nights</SectionLabel>
+      <SectionLabel>your hangs</SectionLabel>
       <EventSections
         columns
         upcomingLabel="coming up"
@@ -34,7 +34,7 @@ export default async function NightsPage() {
             events={past}
             viewerId={user.id}
             past
-            empty="no past nights yet."
+            empty="no past hangs yet."
           />
         }
       />

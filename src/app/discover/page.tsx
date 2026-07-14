@@ -39,7 +39,7 @@ export default async function DiscoverPage() {
             events={past}
             viewerId={user?.id}
             past
-            empty="no past nights yet."
+            empty="no past hangs yet."
           />
         }
       />

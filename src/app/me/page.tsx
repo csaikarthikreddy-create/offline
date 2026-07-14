@@ -73,7 +73,7 @@ export default async function MePage() {
             </p>
             <p className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
               <span className="whitespace-nowrap bg-butter px-1 text-ink">
-                {events.length} {events.length === 1 ? "night" : "nights"}
+                {events.length} {events.length === 1 ? "hang" : "hangs"}
               </span>
               <span className="whitespace-nowrap bg-butter px-1 text-ink">
                 {shots.length} {shots.length === 1 ? "shot" : "shots"}
@@ -165,7 +165,7 @@ export default async function MePage() {
               />
               <ProfileNavLink
                 href="/me/nights"
-                label="nights"
+                label="hangs"
                 count={events.length}
                 sub={`${hosted} hosted`}
               />

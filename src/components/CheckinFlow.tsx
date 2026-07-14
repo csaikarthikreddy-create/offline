@@ -166,9 +166,9 @@ export default function CheckinFlow({
         >
           <div className="min-w-0 text-left">
             <p className="font-mono text-[10px] tracking-[0.3em] text-paper/60">
-              <span className="text-vermilion">✶</span> back to the night
+              <span className="text-vermilion">✶</span> back to the page
             </p>
-            <p className="mt-0.5 text-lg font-bold">head to the party</p>
+            <p className="mt-0.5 text-lg font-bold">head on in</p>
           </div>
           <span className="shrink-0 font-mono text-lg text-vermilion transition-transform group-hover:translate-x-1">
             →

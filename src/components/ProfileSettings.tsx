@@ -78,6 +78,11 @@ export default function ProfileSettings({
     if (!(await save({ crushOpen: next }))) setCrushOn(!next);
   };
 
+  // the save button is its own receipt: it stamps green for a beat,
+  // then settles. the input's border echoes it so the eye can't miss it.
+  const [liStamp, setLiStamp] = useState(false);
+  const liDirty = li.trim() !== (linkedin ?? "");
+
   const saveLinkedin = async () => {
     const ok = await save({
       linkedin: li.trim() || null,
@@ -85,11 +90,13 @@ export default function ProfileSettings({
     });
     if (!ok) return;
     if (netOn && !li.trim()) setNetOn(false);
+    setLiStamp(true);
+    setTimeout(() => setLiStamp(false), 2500);
     setSaved(
       !li.trim()
         ? "linkedin cleared ✓"
         : netOn
-          ? "saved ✓"
+          ? "saved ✓ it swaps on a mutual network tap"
           : "saved ✓ now flip network taps on to use it",
     );
   };
@@ -164,15 +171,21 @@ export default function ProfileSettings({
                   value={li}
                   onChange={(e) => setLi(e.target.value)}
                   placeholder="linkedin.com/in/you"
-                  className="min-w-0 flex-1 border-2 border-ink bg-paper px-2 py-2 font-mono text-xs outline-none focus:border-flash"
+                  className={`min-w-0 flex-1 border-2 bg-paper px-2 py-2 font-mono text-xs outline-none transition-colors focus:border-flash ${
+                    liStamp ? "border-leaf" : "border-ink"
+                  }`}
                 />
                 <button
                   type="button"
-                  disabled={busy}
+                  disabled={busy || (!liDirty && !liStamp)}
                   onClick={saveLinkedin}
-                  className="shrink-0 border-2 border-ink px-2 py-2 font-mono text-[10px] hover:bg-ink hover:text-paper disabled:opacity-50"
+                  className={`shrink-0 border-2 px-2 py-2 font-mono text-[10px] transition-colors ${
+                    liStamp
+                      ? "border-leaf bg-leaf text-paper"
+                      : "border-ink hover:bg-ink hover:text-paper disabled:opacity-40"
+                  }`}
                 >
-                  {busy ? "…" : "save"}
+                  {busy ? "…" : liStamp ? "saved ✓" : "save"}
                 </button>
               </div>
             </label>
@@ -207,7 +220,7 @@ export default function ProfileSettings({
             <p className="mt-3 text-sm text-flash">{error}</p>
           )}
           {saved && !error && (
-            <p className="mt-3 font-mono text-xs text-ink" role="status">
+            <p className="mt-3 font-mono text-xs text-leaf" role="status">
               {saved}
             </p>
           )}

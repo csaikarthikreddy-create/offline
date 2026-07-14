@@ -56,7 +56,7 @@ export default async function UserProfilePage({
         {fmtMonth(user.createdAt)}{" "}
         <span className="text-flash">✶</span>{" "}
         <span className="bg-butter px-1 text-ink">
-          {stats.nights} {stats.nights === 1 ? "night" : "nights"}
+          {stats.nights} {stats.nights === 1 ? "hang" : "hangs"}
         </span>{" "}
         <span className="bg-butter px-1 text-ink">
           {stats.shots} {stats.shots === 1 ? "shot" : "shots"}
@@ -134,9 +134,9 @@ export default async function UserProfilePage({
         {/* right column on laptop: the shared record */}
         <div className="flex min-w-0 flex-col gap-10 sm:gap-12">
         <section>
-          <SectionLabel>nights</SectionLabel>
+          <SectionLabel>hangs</SectionLabel>
           {nights.length === 0 ? (
-            <p className="font-quote italic text-smoke">no nights yet.</p>
+            <p className="font-quote italic text-smoke">no hangs yet.</p>
           ) : (
             <ul className="flex flex-col gap-2">
               {nights.map((n) => (

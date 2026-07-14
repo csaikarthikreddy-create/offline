@@ -10,6 +10,7 @@ import {
 import CrayonDefs from "@/components/CrayonDefs";
 import Grain from "@/components/Grain";
 import Nav from "@/components/Nav";
+import TabBar from "@/components/TabBar";
 import { GradientBackground } from "@/components/ui/cotton-bubblegum-lilac";
 import "./globals.css";
 
@@ -48,7 +49,7 @@ const playfair = Playfair_Display({
 export const metadata: Metadata = {
   title: "OFFLINE",
   description:
-    "text one sentence, get a party. one shot at the door. taps turn strangers into your people.",
+    "text one sentence, get people together. one shot at the door. taps turn strangers into your people.",
   icons: {
     icon: [{ url: "/favicon.gif", type: "image/gif", sizes: "32x32" }],
     shortcut: ["/favicon.gif"],
@@ -82,6 +83,9 @@ export default function RootLayout({
         <CrayonDefs />
         <Nav />
         <div className="flex min-h-0 flex-1 flex-col">{children}</div>
+        {/* members' bottom tabs — sticky in flow, so it reserves its own
+            height and never overlaps the page's last content */}
+        <TabBar />
         <Grain />
       </body>
     </html>

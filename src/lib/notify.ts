@@ -66,9 +66,31 @@ export async function notify(e: DomainEvent) {
   if (!e.eventId) return;
 
   if (e.verb === "rsvp.created" && e.meta?.status === "in") {
+    // the room hears every yes in the chat. the host's phone only buzzes
+    // per-yes on intimate ones; big rooms get milestones — first yes,
+    // half full, one left, full — so 150 rsvps ≠ 150 whatsapps.
+    const n = Number(e.meta?.guestNumber ?? 0);
+    const cap =
+      (
+        await db.event.findUnique({
+          where: { id: e.eventId },
+          select: { capacity: true },
+        })
+      )?.capacity ?? 0;
+    const milestones = new Set([1, Math.ceil(cap / 2), cap - 1, cap]);
+    const buzz = cap <= 12 || milestones.has(n);
+    const beat =
+      n === cap
+        ? " that's a full house ♥"
+        : n === cap - 1
+          ? " one spot left."
+          : n === Math.ceil(cap / 2) && cap > 12
+            ? ` half full — ${n}/${cap}.`
+            : "";
     await deliver({
       eventId: e.eventId,
-      body: `№ ${pad(Number(e.meta?.guestNumber ?? 0))} locked in ✶ ${e.meta?.name} is coming.`,
+      body: `№ ${pad(n)} locked in ✶ ${e.meta?.name} is coming.${beat}`,
+      ...(buzz ? { blast: "host" as const, path: `/e/${e.meta?.slug ?? ""}` } : {}),
     });
   }
 
@@ -82,9 +104,19 @@ export async function notify(e: DomainEvent) {
   if (e.verb === "reveal.published") {
     await deliver({
       eventId: e.eventId,
-      body: `the night has developed. taps are open for 3 days → see the reveal.`,
+      body: `it developed → everyone's one shot is up. tap 💼💘🫶 on the people you met — it's double-blind, so one-sided taps stay secret. mutual? i text you both. 3 days, then it's just an album.`,
       blast: "checked-in",
       path: `/e/${e.meta?.slug ?? ""}/reveal`,
+    });
+  }
+
+  if (e.verb === "event.starting_soon") {
+    await deliver({
+      eventId: e.eventId,
+      body: `one hour to go ✶ doors are open. the address and your way in are on the page.`,
+      kind: "reminder",
+      blast: "going",
+      path: `/e/${e.meta?.slug ?? ""}`,
     });
   }
 
@@ -121,31 +153,34 @@ export async function notify(e: DomainEvent) {
       : "a new time";
     await deliver({
       eventId: e.eventId,
-      body: `new time: ${when}. same night, different clock.`,
+      body: `new time: ${when}. same plan, different clock.`,
       blast: "going",
       path: `/e/${e.meta?.slug ?? ""}`,
     });
   }
 
-  // matches are private — never the group chat. whatsapp goes to the person
-  // who ISN'T on the page (the actor just saw the in-app toast).
+  // matches are private — never the group chat. whatsapp goes to BOTH
+  // sides (the on-page toast is gone in seconds; the text is the record),
+  // each message naming the other person.
   if (e.verb === "connection.matched" || e.verb === "connection.made") {
     const { aId, bId, kind, slug } = (e.meta ?? {}) as Record<string, string>;
-    const otherId = [aId, bId].find((id) => id && id !== e.actorId);
-    if (!otherId || !e.actorId) return;
-    const [other, actor] = await Promise.all([
-      db.user.findUnique({ where: { id: otherId } }),
-      db.user.findUnique({ where: { id: e.actorId } }),
+    if (!aId || !bId) return;
+    const [a, b] = await Promise.all([
+      db.user.findUnique({ where: { id: aId } }),
+      db.user.findUnique({ where: { id: bId } }),
     ]);
-    if (!other?.phone || !actor) return;
+    if (!a || !b) return;
     const link = `${appUrl()}/e/${slug}/reveal`;
-    const body =
+    const text = (otherName: string) =>
       e.verb === "connection.matched"
-        ? `♥ it's mutual — @${actor.name} tapped ${kind} back. answer the private ask on the reveal page.\n${link}`
-        : `connected ♥ you and @${actor.name} matched on ${kind}. ${
+        ? `♥ it's mutual — you and @${otherName} both tapped ${kind}. answer the private ask on the reveal page.\n${link}`
+        : `connected ♥ you and @${otherName} matched on ${kind}. ${
             kind === "network" ? "their linkedin" : "their number"
           } is in the connected list.\n${link}`;
-    await sendWhatsApp(other.phone, body);
+    await Promise.allSettled([
+      ...(a.phone ? [sendWhatsApp(a.phone, text(b.name))] : []),
+      ...(b.phone ? [sendWhatsApp(b.phone, text(a.name))] : []),
+    ]);
     return;
   }
 
@@ -155,7 +190,7 @@ export async function notify(e: DomainEvent) {
     await deliver(
       {
         eventId: e.eventId,
-        body: `tonight's the night ✶ ${e.meta?.title ?? "see you there"}. still in? tap yes on the page.`,
+        body: `today's the day ✶ ${e.meta?.title ?? "see you there"}. still in? tap yes on the page.`,
         blast: "going",
         path: `/e/${e.meta?.slug ?? ""}`,
       },

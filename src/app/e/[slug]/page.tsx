@@ -27,15 +27,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const event = await getEventBySlug(slug);
   if (!event) return { title: "OFFLINE" };
-  // private nights leak nothing to link unfurlers; unlisted stay out of search
+  // private events leak nothing to link unfurlers; unlisted stay out of search
   const robots =
     event.visibility === "open" ? undefined : { index: false, follow: false };
   if (event.visibility === "private")
     return {
       title: "OFFLINE",
-      description: "a private night. ask your host for the invite link.",
+      description: "it's private. ask your host for the invite link.",
       robots,
-      openGraph: { title: "a private night · offline", type: "website" },
+      openGraph: { title: "a private one · offline", type: "website" },
     };
   const inCount = event.rsvps.filter(
     (r) => r.status === "in" && r.userId !== event.hostId,
@@ -111,6 +111,8 @@ export default async function EventPage({ params, searchParams }: Props) {
         <PosterPanel
           slug={slug}
           isHost={isHost}
+          customPoster={!!event.customPosterRef}
+          addressOnPoster={event.addressOnPoster}
           inviteKey={inviteKey}
           editSlot={
             isHost ? (
@@ -133,10 +135,10 @@ export default async function EventPage({ params, searchParams }: Props) {
             startsAt: event.startsAt.toISOString(),
             stylePack: event.stylePack,
             vibe: event.vibe,
-            // the flyer never prints the address — it's public by design
-            // (shared, captured for link previews). the address lives on
-            // the ticket, which unlocks on a yes.
-            address: undefined,
+            // default: the flyer never prints the address — it lives on the
+            // ticket, which unlocks on a yes. hosts of public venues can
+            // opt in via the fine-tune switch.
+            address: event.addressOnPoster ? event.address ?? undefined : undefined,
             byob: event.byob,
             spotsLeft: Math.max(0, event.capacity - inCount),
             capacity: event.capacity,

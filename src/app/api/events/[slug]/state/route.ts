@@ -52,6 +52,10 @@ export async function GET(
     revealed: !!event.revealedAt,
     canceled: !!event.canceledAt,
     isHost,
+    // the host is in the room too — their one shot rides their own rsvp row
+    hostTookShot: isHost
+      ? !!event.rsvps.find((r) => r.userId === viewerId)?.shotData
+      : false,
     doorCode: isHost ? event.secretCode : null,
     // the address prints on the ticket once you're a yes (host always sees it)
     address: isHost || mine?.status === "in" ? event.address : null,

@@ -26,8 +26,10 @@ export type EventCardData = {
   vibe: string;
   revealedAt: Date | null;
   posterCardRef?: string | null;
+  customPosterRef?: string | null;
   stylePack: string;
   address?: string | null;
+  addressOnPoster?: boolean;
   byob?: boolean;
   designSpec?: string | null;
   host: { id: string; name: string };
@@ -84,7 +86,7 @@ export default function DiscoverList({
                 aria-hidden
                 className="pointer-events-none h-12 w-12 shrink-0 overflow-hidden border-2 border-ink bg-paper"
               >
-                {e.posterCardRef ? (
+                {e.customPosterRef || e.posterCardRef ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={`/api/poster-card/${e.slug}`}
@@ -101,7 +103,10 @@ export default function DiscoverList({
                         startsAt={e.startsAt}
                         stylePack={e.stylePack}
                         vibe={e.vibe}
-                        address={e.address ?? undefined}
+                        // ticket-only by default; hosts can opt the flyer in
+                        address={
+                          e.addressOnPoster ? e.address ?? undefined : undefined
+                        }
                         byob={e.byob}
                         spotsLeft={spotsLeft}
                         capacity={e.capacity}

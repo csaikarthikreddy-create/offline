@@ -3,20 +3,12 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import Logo from "./Logo";
-import SignOutButton from "./SignOutButton";
+import { hideNav } from "@/lib/nav";
 
-/** Routes that go full-bleed — no chrome, you're in the moment. */
-const HIDE_NAV = [
-  /^\/e\/[^/]+\/shot$/,
-  /^\/e\/[^/]+\/checkin$/,
-  /^\/e\/[^/]+\/door$/,
-];
-
-function hideNav(pathname: string) {
-  return HIDE_NAV.some((re) => re.test(pathname));
-}
-
-/** The bar itself. On the landing the hero is the wordmark, so skip it there. */
+/** The top bar. Members navigate with the bottom tabs on phones, so up
+ *  here it's just the wordmark (plus the links on laptop, where there are
+ *  no tabs). Log out lives on /me — it doesn't deserve permanent chrome.
+ *  On the landing the hero is the wordmark, so skip it there. */
 export default function NavBar({ name }: { name: string | null }) {
   const pathname = usePathname();
   if (hideNav(pathname)) return null;
@@ -33,7 +25,7 @@ export default function NavBar({ name }: { name: string | null }) {
           <span />
         )}
         {name ? (
-          <div className="flex items-center gap-3">
+          <div className="hidden items-center gap-3 lg:flex">
             {pathname !== "/discover" && (
               <Link href="/discover" className="cta-underline font-mono text-xs">
                 discover →
@@ -42,7 +34,6 @@ export default function NavBar({ name }: { name: string | null }) {
             <Link href="/me" className="cta-underline font-mono text-xs">
               @{name} →
             </Link>
-            <SignOutButton label="log out" />
           </div>
         ) : (
           <div className="flex items-center gap-3">

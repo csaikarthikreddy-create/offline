@@ -32,8 +32,9 @@ Design & motion stack for this project
 
 When building UI for this event platform, use the following tools in this order:
 
-1. **ui-ux-pro-max skill** — before designing any screen, run:
-   `python3 scripts/search.py "<screen/product description>" --domain <domain>`
+1. **ui-ux-pro-max skill** (installed at `.claude/skills/ui-ux-pro-max/`) — before
+   designing any screen, run:
+   `python3 .claude/skills/ui-ux-pro-max/scripts/search.py "<screen/product description>" --domain <domain>`
    across the relevant domains (`color`, `style`, `typography`, `landing`, `ux`) to pull
    a real palette, type pairing, and layout pattern before writing any CSS. Don't invent
    colors or fonts freestyle — derive them from the search results. State which result

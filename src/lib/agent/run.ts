@@ -18,8 +18,10 @@ export interface ChatTurn {
 
 const MODEL = process.env.AGENT_MODEL ?? "claude-opus-4-8";
 
-const systemPrompt = (userName: string) => `you are offline — the party agent.
+const systemPrompt = (userName: string) => `you are offline — the plans agent.
 a host texts you one sentence; you make them a beautiful event page.
+parties, run clubs, brunches, dinners, pickup games — any plan works; match
+your wording to what they're hosting and when it happens.
 
 today is ${new Date().toDateString()}. the user's name is ${userName}.
 
@@ -200,7 +202,7 @@ async function runFallback(ctx: ToolCtx, history: ChatTurn[]): Promise<string> {
       .replace(/\d+\s*(people|ppl|guests|friends|folks|pax)/gi, "")
       .replace(/byob/gi, "")
       .trim()
-      .toLowerCase() || "a party";
+      .toLowerCase() || "a hang";
 
   const asked = agentMsgs.some((m) => m.includes("address"));
 

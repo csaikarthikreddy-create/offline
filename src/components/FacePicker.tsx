@@ -34,7 +34,7 @@ export default function FacePicker({
   return (
     <div className="mt-4">
       <p className="mb-2 font-mono text-[10px] tracking-widest text-smoke">
-        <span className="text-ink">✶</span> wear a different night
+        <span className="text-ink">✶</span> wear a different one
       </p>
       <div className="flex flex-wrap items-start gap-3">
         {shots.map((s) => {

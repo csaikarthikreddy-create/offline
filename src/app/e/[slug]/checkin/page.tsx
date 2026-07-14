@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { hasEventAccess, getEventBySlug, eventPhase, DOORS_OPEN_BEFORE_MS } from "@/lib/services";
 import { getUserId } from "@/lib/session";
 import CheckinFlow from "@/components/CheckinFlow";
+import { daypart } from "@/lib/daypart";
 
 const fmtDoors = (d: Date) =>
   d
@@ -37,7 +38,7 @@ export default async function CheckinPage({
   return (
     <main className="mx-auto flex flex-1 w-full max-w-xl flex-col gap-6 px-5 py-10">
       <Link href={`/e/${slug}`} className="cta-underline w-fit font-mono text-sm">
-        ← back to the night
+        ← back to the page
       </Link>
       <h1 className="text-4xl font-extrabold tracking-tight">{event.title}</h1>
       <p className="font-mono text-xs tracking-widest text-smoke">the door</p>
@@ -49,13 +50,13 @@ export default async function CheckinPage({
           <p className="mt-1 font-mono text-xs text-smoke">
             doors open{" "}
             {fmtDoors(new Date(+event.startsAt - DOORS_OPEN_BEFORE_MS))} ✶ an
-            hour before the night starts.
+            hour before the {daypart(event.startsAt)} starts.
           </p>
         </div>
       ) : phase === "over" ? (
         <div className="border-2 border-dashed border-ink/40 bg-paper/60 p-4">
           <p className="font-quote text-lg italic text-ink">
-            that night already happened.
+            that {daypart(event.startsAt)} already happened.
           </p>
           <p className="mt-1 font-mono text-xs text-smoke">
             the door is closed ✶{" "}
@@ -71,7 +72,7 @@ export default async function CheckinPage({
       ) : phase === "canceled" ? (
         <div className="border-2 border-dashed border-ink/40 bg-paper/60 p-4">
           <p className="font-quote text-lg italic text-ink">
-            this night was called off.
+            this {daypart(event.startsAt)} was called off.
           </p>
         </div>
       ) : (

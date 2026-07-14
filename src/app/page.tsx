@@ -12,7 +12,7 @@ import { agentHistory } from "./actions";
 
 export const dynamic = "force-dynamic";
 
-/** The landing IS the agent. Text one sentence → get a party. */
+/** The landing IS the agent. Text one sentence → get people together. */
 export default async function Home() {
   const user = await getUser();
   // cold visitors get the pitch; members get the agent
@@ -32,9 +32,9 @@ export default async function Home() {
               <Logo size="hero" />
             </h1>
             <p className="mt-3 font-quote text-lg italic text-smoke">
-              text one sentence. get a party. phones down at the door.
+              text one sentence. get people together. phones down at the door.
               <br />
-              <Star /> the night develops in 12 hours <Star />
+              <Star /> every shot develops in 12 hours <Star />
             </p>
             <div className="mt-5">
               <Mission compact />
@@ -42,7 +42,7 @@ export default async function Home() {
           </header>
 
           {/* the clocks running for you — reveal/taps never hide behind
-              the event page; the latest night is always one tap away */}
+              the event page; the latest one is always one tap away */}
           <LiveNowStrip items={live} />
 
           <AgentChat
@@ -53,7 +53,7 @@ export default async function Home() {
 
       {user && (myUpcoming.length > 0 || myPast.length > 0) && (
         <section className="min-w-0 lg:sticky lg:top-24">
-          <SectionLabel>your nights</SectionLabel>
+          <SectionLabel>your hangs</SectionLabel>
           <EventSections
             upcomingLabel="coming up"
             pastLabel="past"
@@ -69,7 +69,7 @@ export default async function Home() {
                 events={myPast}
                 viewerId={user.id}
                 past
-                empty="no past nights yet."
+                empty="no past hangs yet."
               />
             }
           />

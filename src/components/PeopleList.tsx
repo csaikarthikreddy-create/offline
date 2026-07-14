@@ -89,7 +89,7 @@ export default function PeopleList({
               )}
               {(c.nightsTogether ?? 1) > 1 && (
                 <span className="whitespace-nowrap bg-butter px-1.5 py-0.5 text-night">
-                  met at {c.nightsTogether} nights ♥
+                  met at {c.nightsTogether} hangs ♥
                 </span>
               )}
               {c.eventTitle && (

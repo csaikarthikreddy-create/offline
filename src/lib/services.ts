@@ -1,4 +1,5 @@
 import { db } from "./db";
+import { daypart } from "./daypart";
 import {
   DOORS_OPEN_BEFORE_MS,
   DOORS_CLOSE_AFTER_MS,
@@ -41,7 +42,7 @@ const slugify = (s: string) =>
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/(^-|-$)/g, "")
-    .slice(0, 32) || "party";
+    .slice(0, 32) || "hang";
 
 const CODE_WORDS = ["disco", "tigre", "lemon", "vinyl", "comet", "mango"];
 const makeCode = () =>
@@ -549,14 +550,15 @@ export async function rsvp(
   });
   if (!event) throw new Error("no such event");
   if (!(await hasEventAccess(event, userId, inviteKey)))
-    throw new Error("this night is private — you need the invite link");
-  if (event.canceledAt) throw new Error("this night was called off");
+    throw new Error(`this ${daypart(event.startsAt)} is private — you need the invite link`);
+  if (event.canceledAt)
+    throw new Error(`this ${daypart(event.startsAt)} was called off`);
   // the list freezes 15 min into the night — from then on the only way in
   // is the door itself (checkInAtDoor creates walk-in rsvps with proof)
   if (Date.now() > +event.startsAt + RSVP_CLOSE_AFTER_MS)
-    throw new Error("rsvps closed when the night started ✶ at the door? the code still gets you in");
+    throw new Error(`rsvps closed when the ${daypart(event.startsAt)} started ✶ at the door? the code still gets you in`);
   if (event.hostId === userId)
-    throw new Error("you're the host. you don't rsvp to your own party");
+    throw new Error("you're the host. you don't rsvp to what you're hosting");
 
   const existing = event.rsvps.find((r) => r.userId === userId);
   const user = await db.user.findUniqueOrThrow({ where: { id: userId } });
@@ -595,7 +597,7 @@ export async function rsvp(
     objectType: "rsvp",
     objectId: created.id,
     eventId: event.id,
-    meta: { status: effective, name: user.name, guestNumber },
+    meta: { status: effective, name: user.name, guestNumber, slug: event.slug },
   });
   return created;
 }
@@ -659,7 +661,7 @@ export async function sendMessage(
   if (!event) throw new Error("no such event");
   // userId null = the agent — always allowed to speak
   if (userId && !(await hasEventAccess(event, userId, inviteKey)))
-    throw new Error("this night is private — you need the invite link");
+    throw new Error(`this ${daypart(event.startsAt)} is private — you need the invite link`);
   // the chat is for the list — host or anyone with an rsvp, not passersby
   if (userId && userId !== event.hostId) {
     const onList = await db.rsvp.findUnique({
@@ -728,11 +730,12 @@ export async function checkInAtDoor(
   if (event.hostId === userId)
     throw new Error("you're the host. you are the door");
   const phase = eventPhase(event);
-  if (phase === "canceled") throw new Error("this night was called off");
+  if (phase === "canceled")
+    throw new Error(`this ${daypart(event.startsAt)} was called off`);
   if (phase === "upcoming")
-    throw new Error("doors open an hour before the night starts");
+    throw new Error(`doors open an hour before the ${daypart(event.startsAt)} starts`);
   if (phase === "over")
-    throw new Error("that night already happened ✶ the door is closed");
+    throw new Error(`that ${daypart(event.startsAt)} already happened ✶ the door is closed`);
 
   const tokenOk = !!(proof.token && verifyDoorToken(event.id, proof.token));
   const codeOk =
@@ -800,16 +803,37 @@ export async function saveShot(
 ) {
   const event = await db.event.findUnique({ where: { slug: eventSlug } });
   if (!event) throw new Error("no such event");
-  const r = await db.rsvp.findUnique({
-    where: { eventId_userId: { eventId: event.id, userId } },
-  });
-  if (!r?.checkedInAt) throw new Error("check in at the door first");
-  if (r.shotData) throw new Error("you had one shot. you took it.");
   // the one shot belongs to the night itself — not before, not days after
   if (Date.now() < +event.startsAt)
-    throw new Error("the night hasn't started ✶ your shot waits");
+    throw new Error(`the ${daypart(event.startsAt)} hasn't started ✶ your shot waits`);
   if (eventPhase(event) === "over")
-    throw new Error("that night is over ✶ the roll is closed");
+    throw new Error(`that ${daypart(event.startsAt)} is over ✶ the roll is closed`);
+  let r = await db.rsvp.findUnique({
+    where: { eventId_userId: { eventId: event.id, userId } },
+  });
+  if (!r?.checkedInAt) {
+    if (userId !== event.hostId)
+      throw new Error("check in at the door first");
+    // the host IS the door — their shot self-stamps, same row as a walk-in,
+    // so the album, taps, and counters treat them like anyone in the room
+    const count = await db.rsvp.count({ where: { eventId: event.id } });
+    r = r
+      ? await db.rsvp.update({
+          where: { id: r.id },
+          data: { status: "in", checkedInAt: new Date(), checkinVia: "host" },
+        })
+      : await db.rsvp.create({
+          data: {
+            eventId: event.id,
+            userId,
+            status: "in",
+            guestNumber: count + 1,
+            checkedInAt: new Date(),
+            checkinVia: "host",
+          },
+        });
+  }
+  if (r.shotData) throw new Error("you had one shot. you took it.");
   if (!dataUrl.startsWith("data:image/jpeg;base64,"))
     throw new Error("bad capture");
   if (dataUrl.length > 3_000_000) throw new Error("capture too large");
@@ -860,7 +884,7 @@ export async function publishReveal(eventSlug: string, force = false) {
   if (event.revealedAt) return event;
   if (!force && Date.now() < +developAt(event.startsAt))
     throw new Error(
-      "the shots are still developing. reveal opens 12 hours after the night starts",
+      `the shots are still developing. reveal opens 12 hours after the ${daypart(event.startsAt)} starts`,
     );
   const updated = await db.event.update({
     where: { id: event.id },
@@ -904,6 +928,28 @@ export async function tick(now = new Date()) {
     },
   });
   for (const e of dueReminders) await sendDayOfReminder(e.slug);
+
+  // one hour out = doors open. the last buzz before the night starts.
+  const doorsSoon = await db.event.findMany({
+    where: {
+      hourNudgedAt: null,
+      canceledAt: null,
+      startsAt: { gt: now, lte: new Date(+now + DOORS_OPEN_BEFORE_MS) },
+    },
+  });
+  for (const e of doorsSoon) {
+    await db.event.update({
+      where: { id: e.id },
+      data: { hourNudgedAt: now },
+    });
+    await emit({
+      verb: "event.starting_soon",
+      objectType: "event",
+      objectId: e.id,
+      eventId: e.id,
+      meta: { slug: e.slug, title: e.title },
+    });
+  }
 
   const unrevealed = await db.event.findMany({
     where: { revealedAt: null, startsAt: { lt: now } },
@@ -965,6 +1011,7 @@ export async function tick(now = new Date()) {
 
   return {
     reminders: dueReminders.length,
+    doorNudges: doorsSoon.length,
     reveals: revealed,
     tapsNudges: tapsClosing.length,
     rematchNudges: rematchDue.length,
@@ -1192,6 +1239,35 @@ export async function tap(
   };
 }
 
+/** Take a tap back — the undo window right after a mis-tap. Only while it's
+ *  still one-sided: a mutual tap already told the other person, so there's
+ *  nothing left to unsay. */
+export async function untap(
+  eventSlug: string,
+  fromId: string,
+  toId: string,
+  kind: TapKind,
+) {
+  const event = await db.event.findUnique({ where: { slug: eventSlug } });
+  if (!event) throw new Error("no such event");
+  const [aId, bId] = [fromId, toId].sort();
+  const conn = await db.connection.findUnique({
+    where: { eventId_aId_bId_kind: { eventId: event.id, aId, bId, kind } },
+  });
+  if (conn) throw new Error("too late — it's mutual, they already know");
+  await db.tap.deleteMany({
+    where: { eventId: event.id, fromId, toId, kind },
+  });
+  await emit({
+    actorId: fromId,
+    verb: "tap.undone",
+    objectType: "tap",
+    objectId: `${fromId}->${toId}`,
+    eventId: event.id,
+    meta: { kind },
+  });
+}
+
 /** The profile's "happening now" strip — every time-based thing that's
  *  live for this user, most actionable first:
  *  tonight (doors) → asks waiting → taps open → albums developing. */
@@ -1242,8 +1318,10 @@ export async function liveNow(userId: string): Promise<LiveItem[]> {
         slug: e.slug,
         title: e.title,
         startsAt: e.startsAt,
-        checkedIn: isHost || !!mine?.checkedInAt,
-        tookShot: !!mine?.shotData || (isHost && doorsOpen),
+        // hosts self-stamp with their shot, so the strip nudges them too —
+        // but only once doors open, same moment a guest could be stamped
+        checkedIn: isHost ? doorsOpen : !!mine?.checkedInAt,
+        tookShot: !!mine?.shotData,
       });
     } else if (e.revealedAt && now < +e.revealedAt + TAPS_WINDOW_MS) {
       if (isHost || mine?.checkedInAt)
@@ -1358,6 +1436,42 @@ export async function savePosterCard(hostId: string, slug: string, dataUrl: stri
   return db.event.update({ where: { id: event.id }, data: { posterCardRef: ref } });
 }
 
+/** Host's own artwork instead of the drawn poster. The route sniffed the
+ *  bytes; this only gates ownership and stores the file. */
+export async function saveCustomPoster(hostId: string, slug: string, dataUrl: string) {
+  const event = await db.event.findUnique({ where: { slug } });
+  if (!event) throw new Error("no such event");
+  if (event.hostId !== hostId) throw new Error("host only");
+  const { saveMedia } = await import("./storage");
+  const ref = await saveMedia("posters", event.id, dataUrl);
+  return db.event.update({
+    where: { id: event.id },
+    data: { customPosterRef: ref },
+  });
+}
+
+/** Host opt-in: print the address on the public flyer (default: ticket-only). */
+export async function setPosterAddress(hostId: string, slug: string, show: boolean) {
+  const event = await db.event.findUnique({ where: { slug } });
+  if (!event) throw new Error("no such event");
+  if (event.hostId !== hostId) throw new Error("host only");
+  return db.event.update({
+    where: { id: event.id },
+    data: { addressOnPoster: show },
+  });
+}
+
+/** Take the upload down — back to the drawn poster. */
+export async function clearCustomPoster(hostId: string, slug: string) {
+  const event = await db.event.findUnique({ where: { slug } });
+  if (!event) throw new Error("no such event");
+  if (event.hostId !== hostId) throw new Error("host only");
+  return db.event.update({
+    where: { id: event.id },
+    data: { customPosterRef: null },
+  });
+}
+
 /** One handwritten line on your polaroid ✶ revealed with the album. */
 export async function addShotNote(eventSlug: string, userId: string, note: string) {
   const event = await db.event.findUnique({ where: { slug: eventSlug } });
@@ -1382,7 +1496,7 @@ export async function hostToast(hostId: string, eventSlug: string, body: string)
   const existing = await db.chatMessage.findFirst({
     where: { eventId: event.id, kind: "toast" },
   });
-  if (existing) throw new Error("one toast per night");
+  if (existing) throw new Error("one toast — you already raised it");
   const clean = body.trim().toLowerCase().slice(0, 120);
   if (!clean) throw new Error("say something warm");
   return db.chatMessage.create({

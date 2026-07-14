@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "OFFLINE",
     short_name: "OFFLINE",
-    description: "the party link that puts phones down",
+    description: "the invite link that puts phones down",
     start_url: "/",
     display: "standalone",
     background_color: "#fafafa",

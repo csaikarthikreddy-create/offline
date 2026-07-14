@@ -33,6 +33,9 @@
   /* misprint echo stroke — soft sky behind headings */
   --color-echo: #8fc0ea;
 
+  /* success stamp — riso green. saved states + confirmations only */
+  --color-leaf: #00a95c;
+
   /* poster-only inks (do NOT use in app chrome) */
   --color-riso-a: #ff2d92;
   --color-riso-b: #0a0a0a;
@@ -60,6 +63,7 @@
   --color-hairline: #383226;
   --color-powder: #27384a;
   --color-echo: #5d87ad;
+  --color-leaf: #2fbf71; /* brighter so the stamp still reads on darkroom paper */
 }
 
 /* butter stays light in the dark — anything butter-backed keeps dark type */
@@ -111,6 +115,26 @@ label {
   }
   to {
     transform: translate3d(2.5%, 1.5%, 0);
+  }
+}
+
+/* the landing ticker — riso ink running past, the one loud loop */
+.ticker-wrap {
+  overflow: hidden;
+  white-space: nowrap;
+}
+.ticker-track {
+  display: inline-flex;
+  animation: tickerRun 26s linear infinite;
+}
+@keyframes tickerRun {
+  to {
+    transform: translateX(-50%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ticker-track {
+    animation: none;
   }
 }
 

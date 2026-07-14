@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { daypart } from "@/lib/daypart";
 import { useRouter } from "next/navigation";
 import { cancelEventAction, updateEventAction } from "@/app/actions";
 
@@ -50,7 +51,7 @@ export default function EventEdit({
   if (canceled)
     return (
       <p className="font-mono text-xs tracking-widest text-smoke">
-        <span className="text-ink">✶</span> this night was called off.
+        <span className="text-ink">✶</span> this {daypart(current.startsAt)} was called off.
       </p>
     );
 

@@ -23,7 +23,9 @@ export default async function ShotPage({
   const rsvp = await db.rsvp.findUnique({
     where: { eventId_userId: { eventId: event.id, userId: viewerId } },
   });
-  if (!rsvp?.checkedInAt) redirect(`/e/${slug}/checkin`);
+  // the host is the door — no stamp needed; saveShot self-stamps their row
+  if (event.hostId !== viewerId && !rsvp?.checkedInAt)
+    redirect(`/e/${slug}/checkin`);
 
   return (
     <main className="flex-1 bg-ink text-paper">
@@ -32,12 +34,12 @@ export default async function ShotPage({
           href={`/e/${slug}`}
           className="cta-underline w-fit font-mono text-sm text-paper/70 hover:text-flash"
         >
-          ← back to the night
+          ← back to the page
         </Link>
         <header>
           <ShotHeadline dark />
         </header>
-        <CameraShot slug={slug} alreadyShot={!!rsvp.shotData} />
+        <CameraShot slug={slug} alreadyShot={!!rsvp?.shotData} />
       </div>
     </main>
   );

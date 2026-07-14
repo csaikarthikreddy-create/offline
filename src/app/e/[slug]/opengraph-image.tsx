@@ -2,6 +2,7 @@ import { ImageResponse } from "next/og";
 import { readFile } from "fs/promises";
 import path from "path";
 import { getEventBySlug } from "@/lib/services";
+import { daypart } from "@/lib/daypart";
 import { paletteFor, parseDesignSpec, PAPER_TINTS } from "@/lib/design-spec";
 import { packFor } from "@/lib/stylepacks";
 import type { TitleFontId, TextEffectId } from "@/lib/poster-fonts";
@@ -102,11 +103,12 @@ export default async function Image({
     );
   }
 
-  // the real thing: the host's browser already rendered this exact poster
-  if (event?.posterCardRef) {
+  // the real thing: the host's upload, else their browser's exact capture
+  const cardRef = event?.customPosterRef ?? event?.posterCardRef;
+  if (cardRef) {
     try {
       const { readMedia } = await import("@/lib/storage");
-      const { buf, mime } = await readMedia(event.posterCardRef);
+      const { buf, mime } = await readMedia(cardRef);
       return new Response(new Uint8Array(buf), {
         headers: { "Content-Type": mime, "Cache-Control": "public, max-age=300" },
       });
@@ -314,7 +316,7 @@ export default async function Image({
                 ? event.canceledAt
                   ? "called off. rain check."
                   : +event.startsAt < Date.now()
-                    ? "that's a wrap ✶ the night happened"
+                    ? `that's a wrap ✶ the ${daypart(event.startsAt)} happened`
                     : spotsLeft > 0
                       ? `${String(spotsLeft).padStart(2, "0")}/${event.capacity} spots left · rsvp = one tap`
                       : "spots gone. join the waitlist."

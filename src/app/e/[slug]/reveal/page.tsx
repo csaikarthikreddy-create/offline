@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { hasEventAccess, getEventBySlug, revealFor, TAPS_WINDOW_MS, formatTapsClose } from "@/lib/services";
 import { getUserId } from "@/lib/session";
+import { daypart } from "@/lib/daypart";
 import RevealAlbum from "@/components/RevealAlbum";
 import { EchoTitle } from "@/components/SectionLabel";
 import EventTint from "@/components/EventTint";
@@ -28,7 +29,8 @@ export default async function RevealPage({
       <main className="mx-auto flex flex-1 w-full max-w-xl flex-col gap-4 px-5 py-10">
         <EchoTitle>still developing</EchoTitle>
         <p className="font-quote italic text-smoke">
-          the shots surface 12 hours after the night starts. sleep on it.
+          the shots surface 12 hours after the {daypart(event.startsAt)} starts
+          ✶ let them cook.
         </p>
         <Link href={`/e/${slug}`} className="cta-underline w-fit font-mono text-sm">
           back to the page →

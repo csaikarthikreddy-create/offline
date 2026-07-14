@@ -14,12 +14,12 @@ export async function GET(
   const { slug } = await params;
   const event = await db.event.findUnique({
     where: { slug },
-    select: { posterCardRef: true },
+    select: { posterCardRef: true, customPosterRef: true },
   });
-  if (!event?.posterCardRef)
-    return NextResponse.json({ error: "no poster" }, { status: 404 });
+  const ref = event?.customPosterRef ?? event?.posterCardRef;
+  if (!ref) return NextResponse.json({ error: "no poster" }, { status: 404 });
   try {
-    const { buf, mime } = await readMedia(event.posterCardRef);
+    const { buf, mime } = await readMedia(ref);
     return new NextResponse(new Uint8Array(buf), {
       headers: {
         "Content-Type": mime,

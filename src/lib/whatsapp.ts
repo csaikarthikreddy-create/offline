@@ -131,7 +131,10 @@ export async function sendWhatsApp(
 ): Promise<boolean> {
   const token = process.env.WHATSAPP_TOKEN;
   const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID;
-  if (!token || !phoneNumberId) return false;
+  if (!token || !phoneNumberId) {
+    console.warn("[whatsapp] skipped — no credentials in env");
+    return false;
+  }
 
   const recipient = canonicalPhone(to);
   const body = formatWhatsAppBody(text, origin);
@@ -158,5 +161,6 @@ export async function sendWhatsApp(
     console.error("[whatsapp] send failed", res.status, await res.text());
     return false;
   }
+  console.log(`[whatsapp] sent to ${recipient}`);
   return true;
 }

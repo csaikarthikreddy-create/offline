@@ -18,7 +18,7 @@ export default function Mission({ compact = false }: { compact?: boolean }) {
       </p>
       <p className="mt-2 text-sm text-smoke">
         offline is the opposite of a feed. one invite, one shot at the door, then
-        the morning after. no scrolling through someone else&apos;s night while
+        the morning after. no scrolling through someone else&apos;s time while
         you&apos;re still in yours.
       </p>
     </section>
