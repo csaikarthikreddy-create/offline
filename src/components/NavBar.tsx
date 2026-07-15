@@ -14,8 +14,13 @@ export default function NavBar({ name }: { name: string | null }) {
   if (hideNav(pathname)) return null;
 
   const showWordmark = pathname !== "/";
+  // members on the home page: the page shows its own logo and the tabs
+  // handle travel — an empty sticky strip is just lost pixels on a phone
+  const barHidden = name && pathname === "/" ? "hidden lg:block" : "";
   return (
-    <nav className="sticky top-0 z-40 border-b border-hairline bg-paper/75 backdrop-blur-md">
+    <nav
+      className={`sticky top-0 z-40 border-b border-hairline bg-paper/75 backdrop-blur-md ${barHidden}`}
+    >
       <div className="mx-auto flex h-11 w-full max-w-xl items-center justify-between px-5 lg:max-w-6xl lg:px-10">
         {showWordmark ? (
           <Link href="/" aria-label="offline home">

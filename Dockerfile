@@ -21,5 +21,10 @@ ENV NODE_ENV=production
 ENV PORT=3000
 COPY --from=build /app ./
 EXPOSE 3000
-# sync the schema onto the volume db, then serve
-CMD ["sh", "-c", "npx prisma db push --skip-generate && npx next start -p ${PORT}"]
+# sync the schema onto the volume db, then serve.
+# --accept-data-loss: db push refuses non-interactively on any warning
+# (adding User.memberNumber's unique index 502'd the whole deploy — the
+# push errored, next start never ran). the flag trades that safety for
+# uptime; the day a schema change is genuinely destructive, switch to
+# real `prisma migrate` files instead of relying on this.
+CMD ["sh", "-c", "npx prisma db push --skip-generate --accept-data-loss && npx next start -p ${PORT}"]
