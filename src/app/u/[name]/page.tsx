@@ -70,9 +70,9 @@ export default async function UserProfilePage({
         </span>
       </p>
 
-      <div className="mt-8 flex flex-col gap-10 sm:gap-12 lg:grid lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:items-start lg:gap-x-16">
+      <div className="mt-6 flex flex-col gap-7 sm:gap-12 lg:grid lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:items-start lg:gap-x-16">
         {/* left column on laptop: who they are */}
-        <div className="flex flex-col gap-10 sm:gap-12 lg:sticky lg:top-24">
+        <div className="flex flex-col gap-7 sm:gap-12 lg:sticky lg:top-24">
         <div>
           <h1
             className="break-words text-5xl font-extrabold lowercase leading-[0.92] tracking-tighter text-ink sm:text-6xl"
@@ -90,7 +90,7 @@ export default async function UserProfilePage({
         <div className="flex items-start gap-6 sm:gap-8">
           {face ? (
             <Polaroid
-              src={`/api/avatar/${user.id}`}
+              src={`/api/avatar/${user.id}?v=${face.rsvpId}`}
               caption={face.eventTitle}
               date={face.shotAt}
               size="md"
@@ -136,7 +136,7 @@ export default async function UserProfilePage({
         </div>
 
         {/* right column on laptop: the shared record */}
-        <div className="flex min-w-0 flex-col gap-10 sm:gap-12">
+        <div className="flex min-w-0 flex-col gap-7 sm:gap-12">
         <section>
           <SectionLabel>hangs</SectionLabel>
           {nights.length === 0 ? (

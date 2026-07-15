@@ -697,7 +697,7 @@ export default function EventLive({
     Date.now() > +new Date(state.startsAt) + RSVP_CLOSE_AFTER_MS;
 
   return (
-    <div className="flex flex-1 flex-col gap-10">
+    <div className="flex flex-1 flex-col gap-7">
       {state.canceled && (
         <p className="border-4 border-ink bg-butter px-4 py-4 text-center font-bold">
           this {daypart(state.startsAt)} was called off. rain check ✶

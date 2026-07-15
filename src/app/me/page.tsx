@@ -139,12 +139,12 @@ export default async function MePage() {
         <div className="mt-8 flex flex-1 flex-col lg:mt-12 lg:grid lg:grid-cols-[minmax(0,30rem)_minmax(0,1fr)] lg:items-start lg:gap-x-16">
           {/* left column on laptop: who you are + the doors */}
           <div className="flex flex-col lg:sticky lg:top-24">
-            <div className="flex flex-col justify-center gap-12 sm:gap-16">
+            <div className="flex flex-col justify-center gap-6 sm:gap-16">
           <div className="relative max-w-full pr-11">
             <div className="relative w-fit max-w-full">
               <span
                 aria-hidden
-                className="echo crayon absolute inset-0 select-none text-6xl font-extrabold lowercase leading-[0.92] tracking-tighter sm:text-7xl"
+                className="echo crayon absolute inset-0 select-none text-4xl font-extrabold lowercase leading-[0.92] tracking-tighter sm:text-7xl"
                 style={{
                   fontFamily: "var(--font-display)",
                   fontWeight: 800,
@@ -155,7 +155,7 @@ export default async function MePage() {
                 @{user.name}
               </span>
               <h1
-                className="relative break-words text-6xl font-extrabold lowercase leading-[0.92] tracking-tighter text-ink sm:text-7xl"
+                className="relative break-words text-4xl font-extrabold lowercase leading-[0.92] tracking-tighter text-ink sm:text-7xl"
                 style={{ fontFamily: "var(--font-display)", fontWeight: 800 }}
               >
                 @{user.name}
@@ -168,15 +168,30 @@ export default async function MePage() {
             )}
           </div>
 
-          <div className="flex min-h-[17.5rem] items-stretch gap-8 sm:gap-10">
+          <div className="flex items-stretch gap-5 sm:min-h-[17.5rem] sm:gap-10">
             {face ? (
-              <Polaroid
-                src={`/api/avatar/${user.id}`}
-                caption={face.eventTitle}
-                date={face.shotAt}
-                size="lg"
-                alt={`@${user.name}`}
-              />
+              <>
+                {/* ?v busts the browser cache the instant a new face is
+                    pinned — same route, new URL, no stale polaroid */}
+                <div className="sm:hidden">
+                  <Polaroid
+                    src={`/api/avatar/${user.id}?v=${face.rsvpId}`}
+                    caption={face.eventTitle}
+                    date={face.shotAt}
+                    size="md"
+                    alt={`@${user.name}`}
+                  />
+                </div>
+                <div className="hidden sm:block">
+                  <Polaroid
+                    src={`/api/avatar/${user.id}?v=${face.rsvpId}`}
+                    caption={face.eventTitle}
+                    date={face.shotAt}
+                    size="lg"
+                    alt={`@${user.name}`}
+                  />
+                </div>
+              </>
             ) : (
               <div className="stamp flex h-44 w-36 shrink-0 items-center justify-center bg-paper p-3">
                 <FaceStamp
@@ -188,7 +203,12 @@ export default async function MePage() {
                 />
               </div>
             )}
-            <div className="flex min-w-0 flex-1 flex-col justify-between gap-4 py-0.5">
+            <div className="flex min-w-0 flex-1 flex-col justify-center gap-2.5 py-0.5 lg:hidden">
+              <ProfileNavLink compact href="/me/roll" label="film roll" count={shots.length} />
+              <ProfileNavLink compact href="/me/nights" label="hangs" count={events.length} sub={`${hosted} hosted`} />
+              <ProfileNavLink compact href="/me/people" label="people" count={connections.length} />
+            </div>
+            <div className="hidden min-w-0 flex-1 flex-col justify-between gap-4 py-0.5 lg:flex">
               <ProfileNavLink
                 href="/me/roll"
                 label="film roll"
@@ -208,7 +228,7 @@ export default async function MePage() {
             </div>
           </div>
             </div>
-            <div className="mt-10 sm:mt-12">
+            <div className="mt-6 sm:mt-12">
               <FacePicker shots={shots} currentRsvpId={avatarRsvpId} />
             </div>
           </div>

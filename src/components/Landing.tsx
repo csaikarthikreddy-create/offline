@@ -146,7 +146,7 @@ export default function Landing() {
       <EventTint accent="#ff2d92" accentB="#f6e39c" />
       <div
         onPointerDown={bomb}
-        className="relative mx-auto flex w-full max-w-xl flex-col gap-12 px-5 py-12 lg:max-w-6xl lg:px-10"
+        className="relative mx-auto flex w-full max-w-xl flex-col gap-9 px-5 py-9 lg:max-w-6xl lg:px-10"
       >
         {/* the marks visitors leave — session-only graffiti */}
         {marks.map((m) => (
@@ -164,7 +164,7 @@ export default function Landing() {
         ))}
         <div className="flex flex-col gap-10 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)] lg:items-center lg:gap-16">
           {/* hero — the shout */}
-          <header className="flex flex-col gap-6">
+          <header className="flex flex-col gap-4">
             <motion.div {...drop(0)} className="text-ink">
               <Logo size="hero" />
             </motion.div>
@@ -195,7 +195,7 @@ export default function Landing() {
             <StampRun />
             <motion.div
               {...drop(0.24)}
-              className="flex flex-wrap items-center gap-5"
+              className="flex flex-wrap items-center gap-3.5"
             >
               <motion.div
                 whileHover={reduced ? undefined : { scale: 1.04, rotate: -1 }}

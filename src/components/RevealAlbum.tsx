@@ -387,7 +387,7 @@ export default function RevealAlbum({
   }, [slug]);
 
   return (
-    <div className="flex flex-col gap-10">
+    <div className="flex flex-col gap-7">
       {/* scarcity is the point — the note doesn't last either */}
       {tapsOpen && hoursLeft !== null && hoursLeft <= 48 && (
         <p className="w-fit border-2 border-ink bg-butter px-3 py-1.5 font-mono text-xs tracking-widest">

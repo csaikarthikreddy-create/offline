@@ -217,6 +217,31 @@ label {
   animation: crayonWiggle 1.4s steps(2, jump-none) infinite;
 }
 
+/* the passport page — security paper: a faint wave pattern like the
+   guilloché inside a real passport, quiet enough to stamp over */
+.passport-page {
+  background:
+    repeating-radial-gradient(
+      ellipse 180px 60px at 30% 40%,
+      transparent 0 11px,
+      color-mix(in srgb, var(--color-flash) 7%, transparent) 11px 12px
+    ),
+    repeating-radial-gradient(
+      ellipse 200px 70px at 75% 70%,
+      transparent 0 13px,
+      color-mix(in srgb, var(--color-pink) 6%, transparent) 13px 14px
+    ),
+    var(--color-paper);
+}
+/* stamp ink sits ON the paper — overlaps darken like real ink pressed
+   twice. in the dark theme ink is light, so multiply would erase it */
+.stamp-ink-real {
+  mix-blend-mode: multiply;
+}
+:root[data-theme="dark"] .stamp-ink-real {
+  mix-blend-mode: normal;
+}
+
 /* misprints — the develop lottery. deterministic, rare, and worn proudly:
    these read clearly at grid size, not as a faded haze */
 .misprint-leak::before,

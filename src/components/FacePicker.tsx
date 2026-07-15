@@ -21,6 +21,8 @@ export default function FacePicker({
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
+  // rare action, big footprint — folded until asked for
+  const [open, setOpen] = useState(false);
 
   if (shots.length <= 1) return null;
 
@@ -31,10 +33,25 @@ export default function FacePicker({
     router.refresh();
   };
 
+  if (!open)
+    return (
+      <button
+        onClick={() => setOpen(true)}
+        className="cta-underline mt-4 font-mono text-[10px] tracking-widest text-smoke"
+      >
+        ✶ wear a different one ({shots.length})
+      </button>
+    );
+
   return (
     <div className="mt-4">
-      <p className="mb-2 font-mono text-[10px] tracking-widest text-smoke">
-        <span className="text-ink">✶</span> wear a different one
+      <p className="mb-2 flex items-center gap-3 font-mono text-[10px] tracking-widest text-smoke">
+        <span>
+          <span className="text-ink">✶</span> wear a different one
+        </span>
+        <button onClick={() => setOpen(false)} className="cta-underline">
+          fold away
+        </button>
       </p>
       <div className="flex flex-wrap items-start gap-3">
         {shots.map((s) => {
