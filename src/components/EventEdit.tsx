@@ -4,6 +4,7 @@ import { useState } from "react";
 import { daypart } from "@/lib/daypart";
 import { useRouter } from "next/navigation";
 import { cancelEventAction, updateEventAction } from "@/app/actions";
+import ErrorStamp from "./ErrorStamp";
 
 /** Host-only, collapsed by default: fix the details or call it off.
  *  Rescheduling notifies everyone who said yes — no extra step. */
@@ -170,7 +171,7 @@ export default function EventEdit({
                 </button>
               ))}
             </div>
-            <p className="font-mono text-[9px] tracking-wide text-smoke">
+            <p className="font-mono text-[10px] tracking-wide text-smoke">
               {VISIBILITY_CHOICES.find((v) => v.id === visibility)?.hint}
             </p>
           </fieldset>
@@ -186,12 +187,12 @@ export default function EventEdit({
               type="button"
               disabled={busy}
               onClick={callOff}
-              className="border-2 border-ink/40 px-4 py-2 font-mono text-xs text-smoke transition-colors hover:border-ink hover:text-ink"
+              className="border-2 border-ink/40 px-4 py-2 font-mono text-xs text-smoke transition-colors hover:border-alarm hover:text-alarm"
             >
               ✕ call it off
             </button>
           </div>
-          {error && <p className="text-sm text-vermilion">{error}</p>}
+          <ErrorStamp>{error}</ErrorStamp>
         </form>
       )}
     </section>

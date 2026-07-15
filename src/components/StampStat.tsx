@@ -16,7 +16,7 @@ export default function StampStat({
     <>
       <span
         aria-hidden
-        className="absolute -top-1.5 left-2 bg-butter px-1 font-mono text-[9px] tracking-[0.3em] text-ink"
+        className="absolute -top-1.5 left-2 bg-butter px-1 font-mono text-[10px] tracking-[0.3em] text-ink"
       >
         ✶
       </span>
@@ -28,7 +28,7 @@ export default function StampStat({
       >
         {String(value).padStart(2, "0")}
       </span>
-      <span className="mt-1 font-mono text-[9px] tracking-[0.22em] text-smoke">
+      <span className="mt-1 font-mono text-[10px] tracking-widest text-smoke">
         {label}
       </span>
     </>

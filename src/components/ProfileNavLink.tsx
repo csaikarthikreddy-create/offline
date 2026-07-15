@@ -21,15 +21,15 @@ export default function ProfileNavLink({
     return (
       <Link
         href={href}
-        className="group flex w-full items-center justify-between gap-3 border-2 border-ink bg-paper px-3 py-2.5 text-ink shadow-[3px_3px_0_var(--color-butter)] transition-colors hover:border-flash"
+        className="group flex w-full items-center justify-between gap-3 border-2 border-ink bg-paper px-3 py-2.5 text-ink transition-colors hover:border-flash"
       >
         <span className="min-w-0">
-          <span className="font-mono text-[10px] tracking-[0.22em] text-smoke">
+          <span className="font-mono text-[10px] tracking-widest text-smoke">
             <Star className="mr-1" />
             {label}
           </span>
           {sub && (
-            <span className="mt-0.5 block font-mono text-[9px] tracking-wide text-smoke/80">
+            <span className="mt-0.5 block font-mono text-[10px] tracking-wide text-smoke/80">
               {sub}
             </span>
           )}
@@ -55,10 +55,10 @@ export default function ProfileNavLink({
   return (
     <Link
       href={href}
-      className="group flex flex-1 items-center justify-between gap-4 border-2 border-ink bg-paper px-4 py-5 text-ink shadow-[4px_4px_0_var(--color-butter)] transition-colors hover:border-flash"
+      className="group flex flex-1 items-center justify-between gap-4 border-2 border-ink bg-paper px-4 py-5 text-ink transition-colors hover:border-flash"
     >
       <span className="min-w-0">
-        <span className="font-mono text-[10px] tracking-[0.25em] text-smoke">
+        <span className="font-mono text-[10px] tracking-[0.3em] text-smoke">
           <Star className="mr-1" />
           {label}
         </span>
@@ -68,7 +68,7 @@ export default function ProfileNavLink({
           </span>
         )}
         {sub && (
-          <span className="mt-1 block font-mono text-[9px] tracking-wide text-smoke/80">
+          <span className="mt-1 block font-mono text-[10px] tracking-wide text-smoke/80">
             {sub}
           </span>
         )}

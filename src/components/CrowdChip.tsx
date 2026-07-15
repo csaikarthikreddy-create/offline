@@ -71,7 +71,7 @@ export default function CrowdChip({
         polaroid
       )}
 
-      <span className="tnum flex items-center gap-1 font-mono text-[9px] text-smoke">
+      <span className="tnum flex items-center gap-1 font-mono text-[10px] text-smoke">
         <span
           aria-hidden
           className={`inline-block h-1.5 w-1.5 rounded-full ${

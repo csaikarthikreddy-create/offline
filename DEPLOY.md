@@ -29,6 +29,8 @@ means the WhatsApp webhook gets a stable URL, so the ngrok tunnel is retired.
    | `WHATSAPP_TOKEN` | from Meta dashboard | outbound sends |
    | `WHATSAPP_PHONE_NUMBER_ID` | `1253540547832764` | outbound sends |
    | `WHATSAPP_VERIFY_TOKEN` | any string you choose | webhook handshake |
+   | `WHATSAPP_APP_SECRET` | Meta app dashboard → App settings → Basic | webhook signature check — unsigned POSTs are rejected when set |
+   | `NEXT_PUBLIC_WHATSAPP_NUMBER` | your business number, digits only | landing CTA opens a wa.me chat with the agent |
    | `ANTHROPIC_API_KEY` / `GEMINI_API_KEY` | your keys | agent + design extraction |
 
 5. **Generate a domain**: Settings → Networking → Generate Domain. Note the

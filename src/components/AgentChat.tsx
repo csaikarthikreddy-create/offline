@@ -5,6 +5,8 @@ import { motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
 import IdentityGate from "./IdentityGate";
 import { agentSendAction } from "@/app/actions";
+import { SPRING } from "@/lib/motion";
+import ErrorStamp from "./ErrorStamp";
 
 /** The primary interface: text the agent a sentence, get a party.
  *  This same chat surface can call every registered tool via the agent. */
@@ -15,7 +17,7 @@ interface Turn {
   id: string;
 }
 
-const spring = { type: "spring" as const, stiffness: 300, damping: 20 };
+const spring = SPRING;
 
 /** render /e/slug mentions as links */
 function Linkify({ text }: { text: string }) {
@@ -126,7 +128,7 @@ export default function AgentChat({
         )}
         <div ref={endRef} />
       </div>
-      {error && <p className="text-sm text-vermilion">{error}</p>}
+      <ErrorStamp>{error}</ErrorStamp>
       <form onSubmit={send} className="flex gap-2">
         <input
           value={input}

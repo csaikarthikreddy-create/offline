@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import Link from "next/link";
 import { getUser } from "@/lib/session";
 import {
   myEvents,
@@ -8,6 +9,7 @@ import {
   ensureAvatar,
   remintUsernameIfNeeded,
   liveNow,
+  memberNumberFor,
 } from "@/lib/services";
 import { faceSeed } from "@/lib/faces";
 import { personalInk } from "@/lib/design-spec";
@@ -18,7 +20,10 @@ import FaceStamp from "@/components/FaceStamp";
 import FacePicker from "@/components/FacePicker";
 import ProfileNavLink from "@/components/ProfileNavLink";
 import LiveNowStrip from "@/components/LiveNowStrip";
-import Link from "next/link";
+import Passport from "@/components/Passport";
+import FilmRolls, { type Frame } from "@/components/FilmRolls";
+import { stampsFor } from "@/lib/stamps";
+import { db } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
@@ -35,12 +40,13 @@ export default async function MePage() {
   user = (await remintUsernameIfNeeded(user.id)) ?? user;
   await ensureAvatar(user.id);
 
-  const [events, connections, shots, face, live] = await Promise.all([
+  const [events, connections, shots, face, live, memberNo] = await Promise.all([
     myEvents(user.id),
     myConnections(user.id),
     visibleShots(user.id, user.id),
     userFace(user.id),
     liveNow(user.id),
+    memberNumberFor(user.id),
   ]);
   const hosted = events.filter((e) => e.hostId === user.id).length;
   // the stamp wall: every past night you actually walked into (or ran)
@@ -52,11 +58,32 @@ export default async function MePage() {
           e.rsvps.some((r) => r.userId === user.id && r.checkedInAt)),
     )
     .sort((a, b) => +b.startsAt - +a.startsAt);
-  const tilt = (seed: string) => {
-    let h = 0;
-    for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) | 0;
-    return (Math.abs(h) % 17) - 8;
-  };
+
+  // the game layer, all derived: stamps from circumstances, rolls from
+  // showing up 12 times, titles from the db (or the season as fallback)
+  const chrono = [...stamped].sort((a, b) => +a.startsAt - +b.startsAt);
+  const shotByEvent = new Map(shots.map((s) => [s.eventId, s.shotData]));
+  const rollFrames: Frame[] = chrono.map((e) => ({
+    eventId: e.id,
+    slug: e.slug,
+    title: e.title,
+    startsAt: e.startsAt.toISOString(),
+    shotSrc: shotByEvent.get(e.id) ?? null,
+  }));
+  const stamps = stampsFor(
+    chrono.map((e) => ({
+      eventId: e.id,
+      title: e.title,
+      startsAt: e.startsAt,
+      guestNumber:
+        e.rsvps.find((r) => r.userId === user.id)?.guestNumber ?? null,
+      isHost: e.hostId === user.id,
+    })),
+    memberNo,
+  );
+  const rollRows = await db.roll.findMany({ where: { userId: user.id } });
+  const rollNames = Object.fromEntries(rollRows.map((r) => [r.index, r.name]));
+
   const fresh = await getUser();
   const avatarRsvpId = fresh?.avatarRsvpId ?? user.avatarRsvpId;
 
@@ -68,7 +95,11 @@ export default async function MePage() {
           <div className="flex min-w-0 flex-1 flex-col gap-1.5 font-mono text-[10px] tracking-[0.3em] text-smoke">
             <p>
               <span className="text-flash">✶</span> offline{" "}
-              <span className="text-flash">✶</span> member since{" "}
+              <span className="text-flash">✶</span>{" "}
+              <span className="tnum text-ink">
+                member № {String(memberNo).padStart(4, "0")}
+              </span>{" "}
+              <span className="text-flash">✶</span> since{" "}
               {fmtMonth(user.createdAt)}
             </p>
             <p className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
@@ -182,70 +213,60 @@ export default async function MePage() {
             </div>
           </div>
 
-          {/* right column on laptop: the record — stamps + film */}
-          <div className="flex min-w-0 flex-col">
-        {stamped.length > 0 && (
-          <section className="mt-10 sm:mt-12 lg:mt-0">
-            <p className="mb-3 font-mono text-[10px] tracking-[0.3em] text-smoke">
-              <span className="crayon crayon-wiggle inline-block bg-butter px-1 text-ink">✶</span>{" "}
-              the stamp wall ✶ proof you showed up
-            </p>
-            <div className="flex flex-wrap gap-3">
-              {stamped.slice(0, 12).map((e) => {
-                const ink = personalInk(e.slug);
-                return (
+          {/* right column on laptop: the record — the passport + the rolls.
+              until the first hang there is no record: one card, one move. */}
+          <div className="flex min-w-0 flex-col gap-8">
+            {stamped.length === 0 ? (
+              <section className="mt-10 border-2 border-ink bg-paper/80 p-5 sm:mt-12 lg:mt-0">
+                <p className="font-mono text-[10px] tracking-[0.3em] text-smoke">
+                  <span className="crayon crayon-wiggle inline-block bg-butter px-1 text-ink">
+                    ✶
+                  </span>{" "}
+                  your next move
+                </p>
+                <p className="mt-2 font-quote italic text-smoke">
+                  everything here — the passport, the rolls, your people —
+                  starts with one hang.
+                </p>
+                <div className="mt-4 flex flex-col gap-2.5">
                   <Link
-                    href={`/e/${e.slug}/reveal`}
-                    key={e.id}
-                    className="crayon flex h-24 w-24 flex-col items-center justify-center rounded-full border-[3px] border-dashed bg-paper/60 px-2 text-center transition-transform hover:-translate-y-1 hover:scale-105"
-                    style={{
-                      borderColor: ink,
-                      color: ink,
-                      transform: `rotate(${tilt(e.slug)}deg)`,
-                    }}
-                    title={`${e.title} ✶ open the reveal`}
+                    href="/"
+                    className="block border-2 border-ink bg-ink px-4 py-3 text-center font-mono text-sm text-paper transition-colors hover:border-pink hover:bg-pink hover:text-night"
                   >
-                    <span className="font-mono text-[7px] font-bold tracking-[0.3em]">
-                      ✶ offline
-                    </span>
-                    <span
-                      className="mt-0.5 w-full overflow-hidden font-extrabold lowercase leading-tight"
-                      style={{
-                        fontFamily: "var(--font-display)",
-                        fontSize: 11,
-                        display: "-webkit-box",
-                        WebkitLineClamp: 2,
-                        WebkitBoxOrient: "vertical",
-                      }}
-                    >
-                      {e.title}
-                    </span>
-                    <span className="mt-0.5 font-mono text-[8px] tracking-widest opacity-80">
-                      {e.startsAt
-                        .toLocaleDateString("en-US", { month: "short", day: "numeric" })
-                        .toLowerCase()}
-                    </span>
+                    text the agent one sentence →
                   </Link>
-                );
-              })}
-              {stamped.length > 12 && (
-                <Link
-                  href="/me/nights"
-                  className="flex h-24 w-24 flex-col items-center justify-center rounded-full border-[3px] border-dashed border-ink/40 bg-paper/60 text-center font-mono text-[10px] tracking-widest text-smoke transition-colors hover:border-ink hover:text-ink"
-                >
-                  +{stamped.length - 12}
-                  <span className="mt-0.5">more →</span>
-                </Link>
-              )}
-            </div>
-          </section>
-        )}
+                  <Link
+                    href="/discover"
+                    className="cta-underline mx-auto w-fit font-mono text-xs text-smoke"
+                  >
+                    or see what&apos;s on
+                  </Link>
+                </div>
+              </section>
+            ) : (
+              <>
+                <section className="mt-10 sm:mt-12 lg:mt-0">
+                  <p className="mb-3 font-mono text-[10px] tracking-[0.3em] text-smoke">
+                    <span className="crayon crayon-wiggle inline-block bg-butter px-1 text-ink">
+                      ✶
+                    </span>{" "}
+                    the passport ✶ what made each night that night
+                  </p>
+                  <Passport stamps={stamps} />
+                </section>
 
-            {stamped.length === 0 && (
-              <p className="hidden font-quote italic text-smoke lg:block">
-                nothing on the wall yet ✶ walk into a night and it starts
-                filling itself.
-              </p>
+                {rollFrames.length > 0 && (
+                  <section>
+                    <p className="mb-3 font-mono text-[10px] tracking-[0.3em] text-smoke">
+                      <span className="crayon crayon-wiggle inline-block bg-butter px-1 text-ink">
+                        ✶
+                      </span>{" "}
+                      the rolls ✶ 12 hangs to a roll, seasons of your life
+                    </p>
+                    <FilmRolls frames={rollFrames} rollNames={rollNames} />
+                  </section>
+                )}
+              </>
             )}
           </div>
         </div>

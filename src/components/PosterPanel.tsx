@@ -21,6 +21,7 @@ import {
 } from "@/lib/poster-fonts";
 import { restyleAction, posterAddressAction } from "@/app/actions";
 import type { RestylePatch } from "@/lib/services";
+import ErrorStamp from "./ErrorStamp";
 
 /** The poster + its restyle controls, in one client island so the host can
  *  PREVIEW a shuffle before it commits: roll client-side (instant, free),
@@ -236,7 +237,7 @@ export default function PosterPanel({
       {isHost && (
         /* backstage ✶ dashed tray so host controls never read as guest ui */
         <section className="flex flex-col gap-3 border-2 border-dashed border-ink/40 bg-paper/50 p-3">
-          <p className="font-mono text-[9px] tracking-[0.3em] text-smoke">
+          <p className="font-mono text-[10px] tracking-[0.3em] text-smoke">
             ✶ host tools — only you see this
           </p>
           {preview ? (
@@ -419,7 +420,7 @@ export default function PosterPanel({
             </div>
           )}
 
-          {error && <p className="text-sm text-vermilion">{error}</p>}
+          <ErrorStamp>{error}</ErrorStamp>
         </section>
       )}
     </div>

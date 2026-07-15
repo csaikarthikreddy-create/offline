@@ -37,6 +37,15 @@ export async function GET(
     viewerId && !isHost ? guests.find((r) => r.userId === viewerId) : null;
   // the guest list is for guests: sign in (or host it) to see who's coming
   const canSeeLineup = isHost || !!viewerId;
+  // the chat is for the LIST — reading matches the speaking gate: host or
+  // anyone with a live rsvp. passersby see the room, not the conversation,
+  // and a "no" closes the door behind you (a fresh rsvp reopens it).
+  const onList =
+    isHost ||
+    (!!viewerId &&
+      event.rsvps.some(
+        (r) => r.userId === viewerId && r.status !== "not_perceived",
+      ));
 
   return NextResponse.json({
     title: event.title,
@@ -79,11 +88,14 @@ export async function GET(
               !!r.user.avatarRsvpId || (!!event.revealedAt && !!r.shotData),
             guestNumber: r.guestNumber,
             status: r.status,
-            checkedIn: !!r.checkedInAt,
+            // who's PHYSICALLY here right now is for the list, not for
+            // anyone signed-in and curious — the lineup shows who's coming,
+            // live arrival stays inside the room
+            checkedIn: onList ? !!r.checkedInAt : false,
           }))
       : [],
-    // the chat is for guests too: sign in to read, rsvp to speak
-    messages: canSeeLineup
+    chatHidden: !onList,
+    messages: onList
       ? event.messages.map((m) => ({
           id: m.id,
           from: m.user?.name ?? "offline (agent)",

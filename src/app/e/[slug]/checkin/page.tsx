@@ -40,8 +40,17 @@ export default async function CheckinPage({
       <Link href={`/e/${slug}`} className="cta-underline w-fit font-mono text-sm">
         ← back to the page
       </Link>
-      <h1 className="text-4xl font-extrabold tracking-tight">{event.title}</h1>
-      <p className="font-mono text-xs tracking-widest text-smoke">the door</p>
+      <div>
+        <p className="font-mono text-[10px] tracking-[0.3em] text-smoke">
+          <span className="text-ink">✶</span> the door
+        </p>
+        <h1
+          className="mt-1 text-4xl font-extrabold lowercase tracking-tight"
+          style={{ fontFamily: "var(--font-display)" }}
+        >
+          {event.title}
+        </h1>
+      </div>
       {phase === "upcoming" ? (
         <div className="border-2 border-dashed border-ink/40 bg-paper/60 p-4">
           <p className="font-quote text-lg italic text-ink">

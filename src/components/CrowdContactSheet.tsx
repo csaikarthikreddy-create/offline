@@ -71,11 +71,11 @@ export default function CrowdContactSheet({
                   />
                 </div>
               )}
-              <span className="absolute bottom-0 left-0 right-0 truncate bg-night/85 px-0.5 py-px text-center font-mono text-[6px] leading-none text-paper/90 sm:text-[7px]">
+              <span className="absolute bottom-0 left-0 right-0 truncate bg-night/85 px-0.5 py-px text-center font-mono text-[10px] leading-none text-paper/90 sm:text-[10px]">
                 @{g.name}
               </span>
               {g.tapped && (
-                <span className="absolute right-px top-px text-[8px] leading-none">
+                <span className="absolute right-px top-px text-[10px] leading-none">
                   💘
                 </span>
               )}

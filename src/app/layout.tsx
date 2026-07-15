@@ -60,7 +60,12 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#f8de7e",
+  // matches the paper token per scheme; ThemeToggle keeps it in sync when
+  // the user overrides the clock
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#faf8f2" },
+    { media: "(prefers-color-scheme: dark)", color: "#16130e" },
+  ],
 };
 
 export default function RootLayout({

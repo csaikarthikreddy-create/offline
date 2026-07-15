@@ -60,7 +60,7 @@ export default function FacePicker({
                 flat
               />
               {active && (
-                <span className="absolute -right-1.5 -top-1.5 bg-vermilion px-1 py-0.5 font-mono text-[8px] font-bold text-paper">
+                <span className="absolute -right-1.5 -top-1.5 bg-vermilion px-1 py-0.5 font-mono text-[10px] font-bold text-paper">
                   you
                 </span>
               )}

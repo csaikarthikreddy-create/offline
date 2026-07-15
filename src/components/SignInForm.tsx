@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { requestOtpAction, signInAction } from "@/app/actions";
+import ErrorStamp from "./ErrorStamp";
 
 /** Returning user — phone only. Restores your session; no re-minting.
  *  When OTP_ENFORCE is on, the server asks for a code and we add the step. */
@@ -77,7 +78,7 @@ export default function SignInForm({
       <p className="font-quote text-xs italic text-smoke">
         same number as before. we remember you on this device for a year.
       </p>
-      {error && <p className="text-sm text-vermilion">{error}</p>}
+      <ErrorStamp>{error}</ErrorStamp>
       <button
         type="submit"
         disabled={busy}

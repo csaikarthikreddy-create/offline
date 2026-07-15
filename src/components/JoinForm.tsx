@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { joinAction, requestOtpAction } from "@/app/actions";
 import { USERNAME_MAX, cleanStem } from "@/lib/usernames";
+import ErrorStamp from "./ErrorStamp";
 
 /** Phone + a short name. we compress it into a clean @handle (max 8). */
 export default function JoinForm({
@@ -102,7 +103,7 @@ export default function JoinForm({
         <span className="text-ink">✶</span> your face comes later, from a real
         hang.
       </p>
-      {error && <p className="text-sm text-vermilion">{error}</p>}
+      <ErrorStamp>{error}</ErrorStamp>
       <button
         type="submit"
         disabled={busy}

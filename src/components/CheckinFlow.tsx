@@ -6,6 +6,9 @@ import { useSearchParams } from "next/navigation";
 import IdentityGate from "./IdentityGate";
 import OneShotCTA from "./OneShotCTA";
 import { checkinAction } from "@/app/actions";
+import ErrorStamp from "./ErrorStamp";
+import { motion, AnimatePresence, useReducedMotion } from "motion/react";
+import { SPRING } from "@/lib/motion";
 
 const tokenKey = (slug: string) => `checkin:${slug}:t`;
 
@@ -29,6 +32,8 @@ export default function CheckinFlow({
   );
   const [error, setError] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
+  const [slam, setSlam] = useState(false);
+  const reduced = useReducedMotion();
   const autoTried = useRef(alreadyCheckedIn);
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -65,6 +70,14 @@ export default function CheckinFlow({
       return;
     }
     sessionStorage.removeItem(tokenKey(slug));
+    // the ceremony: the entry stamp slams down before the ticket settles
+    if (!alreadyCheckedIn) {
+      setSlam(true);
+      try {
+        navigator.vibrate?.(60);
+      } catch {}
+      setTimeout(() => setSlam(false), 1800);
+    }
     setPhase("in");
   };
 
@@ -148,6 +161,39 @@ export default function CheckinFlow({
   if (phase === "in")
     return (
       <div className="flex flex-col gap-3">
+        <AnimatePresence>
+          {slam && (
+            <motion.div
+              key="slam"
+              initial={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 z-50 flex items-center justify-center bg-ink/35 backdrop-blur-[2px]"
+              aria-hidden
+            >
+              <motion.div
+                initial={reduced ? false : { scale: 3.2, rotate: -28, opacity: 0 }}
+                animate={{ scale: 1, rotate: -9, opacity: 1 }}
+                transition={{ ...SPRING, damping: 16 }}
+                className="crayon flex h-52 w-52 flex-col items-center justify-center rounded-full border-4 border-dashed border-vermilion bg-paper/85 text-center text-vermilion"
+              >
+                <span className="font-mono text-[10px] font-bold tracking-[0.3em]">
+                  ✶ offline ✶
+                </span>
+                <span
+                  className="text-4xl font-extrabold uppercase leading-none tracking-tight"
+                  style={{ fontFamily: "var(--font-display)" }}
+                >
+                  entry
+                </span>
+                <span className="mt-1 font-mono text-[10px] tracking-widest">
+                  {new Date()
+                    .toLocaleDateString("en-US", { month: "short", day: "numeric" })
+                    .toLowerCase()}
+                </span>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
         <div className="border-2 border-ink px-4 py-3 text-center">
           <p className="font-mono text-[10px] tracking-[0.3em] text-smoke">
             <span className="text-ink">✶</span> entry stamped
@@ -194,14 +240,14 @@ export default function CheckinFlow({
         </p>
       )}
       {error && (
-        <p className="text-sm text-vermilion">
-          {error}
+        <div>
+          <ErrorStamp>{error}</ErrorStamp>
           {doorToken() && (
-            <span className="block mt-1 text-smoke">
+            <span className="mt-1 block font-mono text-xs text-smoke">
               qr expired? type the door code below.
             </span>
           )}
-        </p>
+        </div>
       )}
 
       {/* option 1 ✶ scan the qr on the host's phone, right from here */}
@@ -221,7 +267,7 @@ export default function CheckinFlow({
               <div className="absolute bottom-0 left-0 h-6 w-6 border-b-4 border-l-4 border-paper" />
               <div className="absolute bottom-0 right-0 h-6 w-6 border-b-4 border-r-4 border-paper" />
             </div>
-            <p className="absolute inset-x-0 bottom-2 text-center font-mono text-[10px] tracking-[0.25em] text-paper/80">
+            <p className="absolute inset-x-0 bottom-2 text-center font-mono text-[10px] tracking-[0.3em] text-paper/80">
               point at the host&apos;s qr
             </p>
           </div>
@@ -276,6 +322,9 @@ export default function CheckinFlow({
             onChange={(e) => setCode(e.target.value)}
             placeholder="disco42"
             autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            enterKeyHint="go"
             className="min-w-0 flex-1 border-2 border-ink bg-paper px-3 py-3 font-mono text-lg tracking-widest outline-none focus:border-vermilion"
           />
           <button className="border-2 border-ink bg-ink px-5 font-semibold text-paper hover:bg-vermilion hover:border-vermilion">

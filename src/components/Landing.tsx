@@ -9,8 +9,7 @@ import Mission from "./Mission";
 import Poster from "./Poster";
 import EventTint from "./EventTint";
 import { Star } from "./SectionLabel";
-
-const SPRING = { type: "spring", stiffness: 300, damping: 20 } as const;
+import { SPRING } from "@/lib/motion";
 
 /** The sticker word reads the visitor's clock — at 8am this place sells
  *  brunches and run clubs, at midnight it sells parties. */
@@ -29,22 +28,53 @@ const CTA_HREF = WA_NUMBER
   ? `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent("hey — ")}`
   : "/join";
 
-/** The riso ink running past — the landing's one loud loop. Decorative:
- *  every word on it also appears in real copy below. */
-function Ticker() {
-  const line =
-    "no feed ✶ no grid ✶ one shot ✶ phones down ✶ the reveal ✶ be there ✶ ";
+/** The manifesto, hand-stamped — no marquee. Each rule slams onto the
+ *  page like the entry stamp at the door: thunk, thunk, thunk, done.
+ *  Static after landing; motion that ends is a feature, not a bug. */
+const RULES = [
+  { word: "no feed", ink: "var(--color-ink)" },
+  { word: "no grid", ink: "var(--color-flash)" },
+  { word: "one shot", ink: "var(--color-pink)" },
+  { word: "phones down", ink: "var(--color-ink)" },
+  { word: "the reveal", ink: "var(--color-flash)" },
+];
+
+function StampRun() {
+  const reduced = useReducedMotion();
   return (
     <div
-      aria-hidden
-      className="ticker-wrap border-y-4 border-ink bg-pink py-2 text-night"
+      aria-label="no feed, no grid, one shot, phones down, the reveal"
+      className="flex flex-wrap items-center gap-x-1 gap-y-2 pt-2"
     >
-      <div className="ticker-track font-mono text-xs font-bold uppercase tracking-[0.3em]">
-        <span className="pr-0">{line.repeat(3)}</span>
-        <span className="pr-0">{line.repeat(3)}</span>
-      </div>
+      {RULES.map((r, i) => (
+        <motion.span
+          key={r.word}
+          style={{ rotate: ((i * 41) % 11) - 5, borderColor: r.ink, color: r.ink }}
+          initial={reduced ? false : { scale: 2.4, opacity: 0 }}
+          animate={{ scale: 1, opacity: 0.9 }}
+          transition={{ ...SPRING, damping: 15, delay: reduced ? 0 : 0.55 + i * 0.14 }}
+          className="crayon -ml-1 rounded-full border-2 border-dashed px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-widest first:ml-0"
+        >
+          {r.word}
+        </motion.span>
+      ))}
     </div>
   );
+}
+
+/** Sticker bombing — tap anywhere on the hero, leave a mark. The page is
+ *  a zine cover, not a billboard; visitors get to deface it a little.
+ *  (It also rehearses the one gesture the whole product is named after.) */
+const BOMB = ["✶", "♥", "☻", "byob", "late", "№ 001", "irl"];
+const BOMB_BG = ["bg-butter", "bg-pink", "bg-paper", "bg-powder"];
+
+interface Mark {
+  id: number;
+  x: number;
+  y: number;
+  label: string;
+  bg: string;
+  rot: number;
 }
 
 /** A sticker slapped on the demo poster — fixed inks, so the text stays
@@ -84,6 +114,27 @@ export default function Landing() {
   const [vibeWord, setVibeWord] = useState("hang");
   useEffect(() => setVibeWord(VIBE_WORD[daypart(new Date())]), []);
 
+  // sticker bombing — capped so the page stays a zine, not a landfill
+  const [marks, setMarks] = useState<Mark[]>([]);
+  const bomb = (e: React.PointerEvent<HTMLElement>) => {
+    if ((e.target as HTMLElement).closest("a, button, input, textarea")) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    setMarks((m) => {
+      const id = (m[m.length - 1]?.id ?? 0) + 1;
+      return [
+        ...m.slice(-24),
+        {
+          id,
+          x: e.clientX - rect.left,
+          y: e.clientY - rect.top,
+          label: BOMB[id % BOMB.length],
+          bg: BOMB_BG[id % BOMB_BG.length],
+          rot: ((id * 47) % 25) - 12,
+        },
+      ];
+    });
+  };
+
   const drop = (delay: number) => ({
     initial: reduced ? false : { opacity: 0, y: 24 },
     animate: { opacity: 1, y: 0 },
@@ -93,8 +144,24 @@ export default function Landing() {
   return (
     <main className="relative flex-1">
       <EventTint accent="#ff2d92" accentB="#f6e39c" />
-      <Ticker />
-      <div className="relative mx-auto flex w-full max-w-xl flex-col gap-12 px-5 py-12 lg:max-w-6xl lg:px-10">
+      <div
+        onPointerDown={bomb}
+        className="relative mx-auto flex w-full max-w-xl flex-col gap-12 px-5 py-12 lg:max-w-6xl lg:px-10"
+      >
+        {/* the marks visitors leave — session-only graffiti */}
+        {marks.map((m) => (
+          <motion.span
+            key={m.id}
+            aria-hidden
+            initial={reduced ? false : { scale: 2, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ ...SPRING, damping: 15 }}
+            style={{ left: m.x, top: m.y, rotate: m.rot }}
+            className={`pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-1/2 border-2 border-ink px-1.5 py-0.5 font-mono text-[10px] font-bold lowercase tracking-widest text-night shadow-[2px_2px_0_var(--color-ink)] ${m.bg}`}
+          >
+            {m.label}
+          </motion.span>
+        ))}
         <div className="flex flex-col gap-10 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)] lg:items-center lg:gap-16">
           {/* hero — the shout */}
           <header className="flex flex-col gap-6">
@@ -125,6 +192,7 @@ export default function Landing() {
             >
               phones down at the door ✶ it all develops 12 hours later.
             </motion.p>
+            <StampRun />
             <motion.div
               {...drop(0.24)}
               className="flex flex-wrap items-center gap-5"
@@ -135,7 +203,7 @@ export default function Landing() {
                 transition={SPRING}
               >
                 <Link
-                  href="/join"
+                  href={CTA_HREF}
                   className="block border-4 border-ink bg-pink px-7 py-4 text-lg font-black text-night shadow-[6px_6px_0_var(--color-ink)] transition-colors hover:bg-butter"
                 >
                   text me your plans →
@@ -148,6 +216,21 @@ export default function Landing() {
                 see what&apos;s on
               </Link>
             </motion.div>
+            {WA_NUMBER && (
+              <motion.p
+                {...drop(0.3)}
+                className="font-mono text-[10px] tracking-widest text-smoke"
+              >
+                ✶ that button opens whatsapp. one sentence in the chat = the
+                whole event page back, poster and all.
+              </motion.p>
+            )}
+            <motion.p
+              {...drop(0.4)}
+              className="font-mono text-[10px] tracking-widest text-smoke/70"
+            >
+              psst — tap anywhere ✶ leave a mark
+            </motion.p>
           </header>
 
           {/* the pitch is the product — one real poster, mid-shuffle,

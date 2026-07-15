@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createInviteAction, revokeInviteAction } from "@/app/actions";
+import ErrorStamp from "./ErrorStamp";
 
 export interface InviteRow {
   id: string;
@@ -76,7 +77,7 @@ export default function InviteManager({
 
   return (
     <section className="flex flex-col gap-3 border-2 border-dashed border-ink/40 bg-paper/50 p-3">
-      <p className="font-mono text-[9px] tracking-[0.3em] text-smoke">
+      <p className="font-mono text-[10px] tracking-[0.3em] text-smoke">
         ✶ the list — personal invites, only you see this
       </p>
       <p className="font-quote text-sm italic leading-relaxed text-smoke">
@@ -137,7 +138,7 @@ export default function InviteManager({
           ))}
         </ul>
       )}
-      {error && <p className="text-sm text-vermilion">{error}</p>}
+      <ErrorStamp>{error}</ErrorStamp>
     </section>
   );
 }

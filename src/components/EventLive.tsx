@@ -25,6 +25,8 @@ import {
   stillInAction,
   revealNowAction,
 } from "@/app/actions";
+import { SPRING } from "@/lib/motion";
+import ErrorStamp from "./ErrorStamp";
 
 /** Everything live on the event page. Two very different views:
  *  - guest: rsvp → ticket (address prints on a yes) → check-in → one shot
@@ -46,6 +48,7 @@ interface LiveState {
   canceled: boolean;
   isHost: boolean;
   hostTookShot: boolean;
+  chatHidden: boolean;
   doorCode: string | null;
   address: string | null;
   lineupHidden: boolean;
@@ -75,7 +78,7 @@ interface LiveState {
 
 type Status = "in" | "manifesting" | "not_perceived";
 
-const spring = { type: "spring" as const, stiffness: 300, damping: 20 };
+const spring = SPRING;
 const pad = (n: number) => String(n).padStart(3, "0");
 /* deterministic fake barcode — seeded by guest number, stable across renders */
 function Barcode({ seed }: { seed: number }) {
@@ -120,7 +123,7 @@ function PassportStamp({
           minHeight: 54,
         }}
       >
-        <span className="font-mono text-[7px] font-bold tracking-[0.32em]">
+        <span className="font-mono text-[10px] font-bold tracking-[0.3em]">
           ✶ offline
         </span>
         <span
@@ -130,7 +133,7 @@ function PassportStamp({
           {label}
         </span>
         {sub && (
-          <span className="mt-0.5 font-mono text-[6px] tracking-widest opacity-90">
+          <span className="mt-0.5 font-mono text-[10px] tracking-widest opacity-90">
             {sub}
           </span>
         )}
@@ -205,7 +208,7 @@ function Ticket({
               </p>
             )}
             {status === "in" && !checkedIn && (
-              <p className="mt-2 w-fit border border-ink bg-butter px-2 py-0.5 font-mono text-[9px] tracking-[0.2em]">
+              <p className="mt-2 w-fit border border-ink bg-butter px-2 py-0.5 font-mono text-[10px] tracking-widest">
                 admit one
               </p>
             )}
@@ -492,13 +495,13 @@ function HostConsole({
           className="group flex min-w-0 flex-1 flex-col border-2 border-ink bg-paper transition-colors hover:border-flash"
         >
           <div className="flex flex-1 flex-col justify-center px-3.5 py-2.5">
-            <span className="font-mono text-[9px] tracking-[0.25em] text-smoke">
+            <span className="font-mono text-[10px] tracking-[0.3em] text-smoke">
               door code
             </span>
-            <span className="mt-1 break-all font-mono text-2xl font-bold leading-none tracking-[0.14em] text-flash">
+            <span className="mt-1 break-all font-mono text-2xl font-bold leading-none tracking-widest text-flash">
               {state.doorCode}
             </span>
-            <span className="mt-2 font-mono text-[9px] tracking-[0.15em] text-smoke">
+            <span className="mt-2 font-mono text-[10px] tracking-widest text-smoke">
               no camera? type this ↑
             </span>
           </div>
@@ -518,7 +521,7 @@ function HostConsole({
             {state.checkedInCount}
             <span className="text-sm text-smoke">/{state.spotsTaken}</span>
           </span>
-          <span className="mt-1 text-center font-mono text-[8px] leading-tight tracking-[0.14em] text-smoke">
+          <span className="mt-1 text-center font-mono text-[10px] leading-tight tracking-widest text-smoke">
             through
             <br />
             the door
@@ -527,7 +530,7 @@ function HostConsole({
       </div>
 
       {/* the numbers — a strip, not a dashboard */}
-      <p className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1.5 font-mono text-[10px] tracking-[0.18em] text-smoke">
+      <p className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1.5 font-mono text-[10px] tracking-widest text-smoke">
         <span className="bg-butter px-1.5 py-0.5 text-ink">
           {state.spotsTaken} yes
         </span>
@@ -658,13 +661,29 @@ export default function EventLive({
   };
 
   if (!state)
-    return (
-      <div className="py-8 font-mono text-sm">
-        {loadError ? (
-          <p className="text-vermilion">{loadError}</p>
-        ) : (
-          <p className="animate-pulse text-smoke">loading the lineup…</p>
-        )}
+    return loadError ? (
+      <div className="py-8">
+        <ErrorStamp>{loadError}</ErrorStamp>
+      </div>
+    ) : (
+      /* never a blank beat — the page sketches itself while the state loads:
+         a ticket-shaped card, a stat strip, a chat pane */
+      <div aria-hidden className="flex flex-1 flex-col gap-8 py-1">
+        <div className="skeleton h-28 w-full border-2 border-ink/20" />
+        <div className="flex gap-2">
+          <div className="skeleton h-7 w-20 border border-ink/10" />
+          <div className="skeleton h-7 w-24 border border-ink/10" />
+          <div className="skeleton h-7 w-16 border border-ink/10" />
+        </div>
+        <div className="flex flex-wrap gap-3">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div key={i} className="skeleton h-16 w-16 rounded-full" />
+          ))}
+        </div>
+        <div className="skeleton h-48 w-full border-2 border-ink/20" />
+        <p className="sr-only" role="status">
+          loading the lineup…
+        </p>
       </div>
     );
 
@@ -697,7 +716,7 @@ export default function EventLive({
               await refresh();
             }}
           />
-          {error && <p className="text-sm text-vermilion">{error}</p>}
+          <ErrorStamp>{error}</ErrorStamp>
         </>
       )}
 
@@ -773,7 +792,7 @@ export default function EventLive({
                 />
               </div>
             )}
-            {error && <p className="text-sm text-vermilion">{error}</p>}
+            <ErrorStamp>{error}</ErrorStamp>
           </div>
           )
         ) : (
@@ -857,7 +876,7 @@ export default function EventLive({
                 </div>
               </>
             )}
-            {error && <p className="text-sm text-vermilion">{error}</p>}
+            <ErrorStamp>{error}</ErrorStamp>
           </div>
         ))}
 
@@ -923,6 +942,11 @@ export default function EventLive({
           /* signed out: the room is talking, but you can't hear it yet */
           <p className="font-quote italic text-smoke">
             the group chat is for guests. sign in to read it.
+          </p>
+        ) : state.chatHidden ? (
+          /* signed in but not on the list — the room isn't yours yet */
+          <p className="font-quote italic text-smoke">
+            the group chat opens when you&apos;re on the list ✶ rsvp up top.
           </p>
         ) : (
         <div

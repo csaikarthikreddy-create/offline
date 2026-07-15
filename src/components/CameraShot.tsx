@@ -6,6 +6,8 @@ import { motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
 import { shotNoteAction } from "@/app/actions";
 import { grabPolaroidFrame } from "@/lib/polaroid";
+import { SPRING } from "@/lib/motion";
+import ErrorStamp from "./ErrorStamp";
 
 /** ONE SHOT — a disposable camera, not a camera app.
  *  Two presses, one frame: the room first, then the camera flips and you
@@ -168,7 +170,7 @@ export default function CameraShot({
         <motion.div
           initial={reduced ? false : { opacity: 0, scale: 0.96 }}
           animate={{ opacity: 1, scale: 1 }}
-          transition={{ type: "spring", stiffness: 300, damping: 20 }}
+          transition={SPRING}
           className={filmGate}
         >
           <Sprockets />
@@ -331,7 +333,7 @@ export default function CameraShot({
       )}
       {error && (
         <div className="flex flex-col items-center gap-2">
-          <p className="text-sm text-vermilion">{error}</p>
+          <ErrorStamp>{error}</ErrorStamp>
           {phase === "error" && lastShot.current && (
             /* the frame survived — only the upload failed */
             <button

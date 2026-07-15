@@ -172,6 +172,21 @@ export async function tapAction(slug: string, toUserId: string, kind: svc.TapKin
   });
 }
 
+/** title a finished roll of film — a chapter name for 12 hangs */
+export async function renameRollAction(index: number, name: string) {
+  return attempt(async () => {
+    const user = await requireUser();
+    const clean = name.trim().toLowerCase().slice(0, 40);
+    const { db } = await import("@/lib/db");
+    await db.roll.upsert({
+      where: { userId_index: { userId: user.id, index } },
+      update: { name: clean || null },
+      create: { userId: user.id, index, name: clean || null },
+    });
+    revalidatePath("/me");
+  });
+}
+
 /** the undo window ✶ take a tap back while it's still one-sided */
 export async function untapAction(slug: string, toUserId: string, kind: svc.TapKind) {
   return attempt(async () => {
