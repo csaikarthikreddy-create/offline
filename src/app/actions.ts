@@ -118,6 +118,15 @@ export async function chatSendAction(
   });
 }
 
+/** tap-react on a chat message ✶ the room's low-effort color */
+export async function reactAction(slug: string, messageId: string, emoji: string) {
+  return attempt(async () => {
+    const user = await requireUser();
+    rateLimit(`react:${user.id}`, 60, 60 * 1000, "reacting");
+    return svc.toggleChatReaction(slug, user.id, messageId, emoji);
+  });
+}
+
 /** the "still in? tap yes" one-tap reply */
 export async function stillInAction(slug: string) {
   return attempt(async () => {

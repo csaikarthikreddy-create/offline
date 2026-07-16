@@ -539,7 +539,7 @@ export default function RevealAlbum({
           onChange={(e) => setQuery(e.target.value)}
           aria-label="find someone by name"
           placeholder={`find someone (${shots.length} shots)`}
-          className="w-full max-w-xs border-2 border-ink bg-paper px-3 py-2 font-mono text-sm outline-none focus:border-flash"
+          className="w-full max-w-xs border-2 border-ink bg-paper px-3 py-2 font-mono text-sm outline-none focus:border-pink"
         />
       )}
 
@@ -784,7 +784,7 @@ export default function RevealAlbum({
               maxLength={120}
               rows={2}
               placeholder="to the ones who showed up…"
-              className="mt-2 w-full resize-none border-2 border-ink bg-paper px-3 py-2 text-xl leading-snug outline-none focus:border-flash"
+              className="mt-2 w-full resize-none border-2 border-ink bg-paper px-3 py-2 text-xl leading-snug outline-none focus:border-pink"
               style={{ fontFamily: HAND }}
             />
             <div className="mt-2 flex items-center gap-3">

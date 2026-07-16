@@ -137,11 +137,11 @@ export default function AgentChat({
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder="game night friday, my place, 8 people"
-          className="min-w-0 flex-1 border-2 border-ink bg-paper px-3 py-3 text-base outline-none focus:border-vermilion"
+          className="min-w-0 flex-1 border-2 border-ink bg-paper px-3 py-3 text-base outline-none focus:border-pink"
         />
         <button
           disabled={busy}
-          className="border-2 border-ink bg-ink px-5 py-3 font-semibold text-paper hover:border-vermilion hover:bg-vermilion disabled:opacity-50"
+          className="border-2 border-ink bg-ink px-5 py-3 font-semibold text-paper hover:border-pink hover:bg-pink disabled:opacity-50"
         >
           send
         </button>

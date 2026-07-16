@@ -29,6 +29,7 @@ model User {
   events            Event[]
   rsvps             Rsvp[]
   messages          ChatMessage[]
+  chatReactions     ChatReaction[]
   agentChats        AgentChat[]
   tapsFrom          Tap[]              @relation("tapsFrom")
   tapsTo            Tap[]              @relation("tapsTo")
@@ -131,8 +132,24 @@ model ChatMessage {
   userId    String? // null = the agent
   user      User?    @relation(fields: [userId], references: [id])
   body      String
-  kind      String   @default("chat") // chat | reminder | system
+  kind      String   @default("chat") // chat | reminder | system | spark
   createdAt DateTime @default(now())
+
+  reactions ChatReaction[]
+}
+
+// tap-reactions on a chat message — the room's low-effort "alive" signal.
+// no photos in the chat (those wait for the reveal); this is the color.
+model ChatReaction {
+  id        String      @id @default(cuid())
+  messageId String
+  message   ChatMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User        @relation(fields: [userId], references: [id])
+  emoji     String
+  createdAt DateTime    @default(now())
+
+  @@unique([messageId, userId, emoji])
 }
 
 // pre-event host <-> agent conversation (the "text the agent" surface)

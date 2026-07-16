@@ -119,7 +119,7 @@ function SeasonTitle({
           autoFocus
           placeholder={fallback}
           aria-label={`title for season ${index + 1}`}
-          className="min-w-0 flex-1 border-2 border-ink bg-paper px-2 py-1 font-mono text-xs outline-none focus:border-flash"
+          className="min-w-0 flex-1 border-2 border-ink bg-paper px-2 py-1 font-mono text-xs outline-none focus:border-pink"
         />
         <button
           disabled={busy}

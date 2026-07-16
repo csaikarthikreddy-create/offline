@@ -33,7 +33,7 @@ export default function EmptyPrompt({
           onChange={(e) => setText(e.target.value)}
           placeholder={placeholder}
           aria-label="describe your plan"
-          className="min-w-0 flex-1 border-2 border-ink bg-paper px-3 py-2 text-sm outline-none placeholder:text-smoke/60 focus:border-flash"
+          className="min-w-0 flex-1 border-2 border-ink bg-paper px-3 py-2 text-sm outline-none placeholder:text-smoke/60 focus:border-pink"
         />
         <button className="border-2 border-ink bg-ink px-4 py-2 font-mono text-sm text-paper transition-colors hover:border-pink hover:bg-pink hover:text-night">
           text it →

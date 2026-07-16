@@ -100,7 +100,7 @@ export default function SeasonRecord({
                 autoFocus
                 placeholder={season}
                 aria-label={`name for ${season}`}
-                className="min-w-0 flex-1 border-2 border-ink bg-paper px-2 py-1 text-center font-mono text-sm outline-none focus:border-flash"
+                className="min-w-0 flex-1 border-2 border-ink bg-paper px-2 py-1 text-center font-mono text-sm outline-none focus:border-pink"
               />
               <button
                 disabled={busy}

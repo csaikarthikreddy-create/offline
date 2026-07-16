@@ -255,6 +255,20 @@ export function tidyTitle(raw: string, address?: string): string {
   return clean || raw.trim().toLowerCase();
 }
 
+/** The agent's opening line in a new room — a prompt that sparks talk,
+ *  rotating so it never feels canned. This is the agent-as-character. */
+const SPARK_OPENERS = [
+  "room's open ✶ who's on aux?",
+  "the door's unlocked. what's everyone bringing?",
+  "first one here. who's actually pulling up?",
+  "set the tone — one song that IS this night?",
+  "no photos in here — that's what the reveal is for. just talk ✶",
+  "who needs a ride, who's driving?",
+  "dress code check — what are we wearing?",
+];
+const sparkOpener = () =>
+  SPARK_OPENERS[Math.floor(Math.random() * SPARK_OPENERS.length)];
+
 export async function createEvent(hostId: string, input: CreateEventInput) {
   const title = tidyTitle(input.title, input.address);
   if (!title) throw new Error("an event needs a name");
@@ -294,6 +308,12 @@ export async function createEvent(hostId: string, input: CreateEventInput) {
       inviteKey: rand(12), // every event gets one, so going private later is instant
       designSpec: JSON.stringify(spec),
     },
+  });
+
+  // the agent opens the room with a spark — a vibe prompt, not a system
+  // notice — so the chat starts as a conversation, not an empty box
+  await db.chatMessage.create({
+    data: { eventId: event.id, userId: null, kind: "spark", body: sparkOpener() },
   });
 
   // the host is the house, not a guest — they take no spot on the list
@@ -675,6 +695,46 @@ export async function sendMessage(
   return db.chatMessage.create({
     data: { eventId: event.id, userId, body: clean.slice(0, 500), kind },
   });
+}
+
+/** the room's reactions — a fixed, tasteful set (no free emoji soup). */
+export const REACTIONS = ["❤️", "😂", "🔥", "🙌", "👀"] as const;
+export type Reaction = (typeof REACTIONS)[number];
+
+/** Toggle a tap-reaction on a message. Same access as speaking: you have to
+ *  be on the list. Returns nothing — the poll picks up the new counts. */
+export async function toggleChatReaction(
+  eventSlug: string,
+  userId: string,
+  messageId: string,
+  emoji: string,
+) {
+  if (!REACTIONS.includes(emoji as Reaction)) throw new Error("not a reaction");
+  const event = await db.event.findUnique({ where: { slug: eventSlug } });
+  if (!event) throw new Error("no such event");
+  // the message must belong to this event (no cross-room reacting)
+  const msg = await db.chatMessage.findUnique({
+    where: { id: messageId },
+    select: { eventId: true },
+  });
+  if (!msg || msg.eventId !== event.id) throw new Error("no such message");
+  // on the list = host or an rsvp; passersby can't react
+  if (userId !== event.hostId) {
+    const onList = await db.rsvp.findUnique({
+      where: { eventId_userId: { eventId: event.id, userId } },
+      select: { id: true },
+    });
+    if (!onList) throw new Error("rsvp to react");
+  }
+  const existing = await db.chatReaction.findUnique({
+    where: { messageId_userId_emoji: { messageId, userId, emoji } },
+  });
+  if (existing) {
+    await db.chatReaction.delete({ where: { id: existing.id } });
+    return { on: false };
+  }
+  await db.chatReaction.create({ data: { messageId, userId, emoji } });
+  return { on: true };
 }
 
 export async function sendDayOfReminder(eventSlug: string) {

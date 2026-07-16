@@ -212,7 +212,7 @@ export default function CameraShot({
                   onChange={(e) => setNote(e.target.value.slice(0, 48))}
                   placeholder="sign it ✶ one line for the album (optional)"
                   maxLength={48}
-                  className="min-w-0 flex-1 border-2 border-flash/40 bg-transparent px-3 py-2 text-center font-hand text-lg text-paper outline-none placeholder:font-mono placeholder:text-[10px] placeholder:tracking-widest placeholder:text-paper/40 focus:border-flash"
+                  className="min-w-0 flex-1 border-2 border-flash/40 bg-transparent px-3 py-2 text-center font-hand text-lg text-paper outline-none placeholder:font-mono placeholder:text-[10px] placeholder:tracking-widest placeholder:text-paper/40 focus:border-pink"
                 />
                 <button
                   disabled={noteState === "saving" || !note.trim()}

@@ -74,7 +74,7 @@ export default function JoinForm({
           placeholder="+1 555 010 7788"
           type="tel"
           autoComplete="tel"
-          className="border-2 border-ink bg-paper px-3 py-3 text-base outline-none focus:border-vermilion"
+          className="border-2 border-ink bg-paper px-3 py-3 text-base outline-none focus:border-pink"
         />
       </label>
       {otpStage && (
@@ -88,7 +88,7 @@ export default function JoinForm({
             placeholder="6 digits"
             inputMode="numeric"
             autoComplete="one-time-code"
-            className="border-2 border-ink bg-butter/40 px-3 py-3 font-mono text-base tracking-[0.4em] outline-none focus:border-vermilion"
+            className="border-2 border-ink bg-butter/40 px-3 py-3 font-mono text-base tracking-[0.4em] outline-none focus:border-pink"
           />
           {devCode && (
             <span className="font-mono text-[10px] text-smoke">
@@ -107,7 +107,7 @@ export default function JoinForm({
       <button
         type="submit"
         disabled={busy}
-        className="mt-1 border-2 border-ink bg-ink px-4 py-3 font-semibold text-paper transition-colors hover:bg-vermilion hover:border-vermilion disabled:opacity-50"
+        className="mt-1 border-2 border-ink bg-ink px-4 py-3 font-semibold text-paper transition-colors hover:bg-pink hover:border-pink disabled:opacity-50"
       >
         {busy ? "one sec…" : otpStage ? "verify →" : cta}
       </button>

@@ -17,7 +17,11 @@ export async function GET(
     where: { slug },
     include: {
       rsvps: { include: { user: true }, orderBy: { guestNumber: "asc" } },
-      messages: { orderBy: { createdAt: "asc" }, take: 100, include: { user: true } },
+      messages: {
+        orderBy: { createdAt: "asc" },
+        take: 100,
+        include: { user: true, reactions: true },
+      },
     },
   });
   if (!event) return NextResponse.json({ error: "not found" }, { status: 404 });
@@ -98,14 +102,25 @@ export async function GET(
       : [],
     chatHidden: !onList,
     messages: onList
-      ? event.messages.map((m) => ({
-          id: m.id,
-          from: m.user?.name ?? "offline (agent)",
-          isAgent: !m.userId,
-          kind: m.kind,
-          body: m.body,
-          at: m.createdAt,
-        }))
+      ? event.messages.map((m) => {
+          // fold reactions into { emoji: count } + which ones I've tapped
+          const counts: Record<string, number> = {};
+          const mine: string[] = [];
+          for (const r of m.reactions) {
+            counts[r.emoji] = (counts[r.emoji] ?? 0) + 1;
+            if (r.userId === viewerId) mine.push(r.emoji);
+          }
+          return {
+            id: m.id,
+            from: m.user?.name ?? "offline (agent)",
+            isAgent: !m.userId,
+            kind: m.kind,
+            body: m.body,
+            at: m.createdAt,
+            reactions: counts,
+            myReactions: mine,
+          };
+        })
       : [],
   });
 }

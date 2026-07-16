@@ -90,7 +90,7 @@ export default function InviteManager({
           value={label}
           onChange={(e) => setLabel(e.target.value.slice(0, 40))}
           placeholder="who's it for? e.g. maya"
-          className="min-w-0 flex-1 border-2 border-ink bg-paper px-3 py-2 font-mono text-xs outline-none focus:border-flash"
+          className="min-w-0 flex-1 border-2 border-ink bg-paper px-3 py-2 font-mono text-xs outline-none focus:border-pink"
         />
         <button
           disabled={busy === "mint" || !label.trim()}

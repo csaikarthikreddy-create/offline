@@ -325,9 +325,9 @@ export default function CheckinFlow({
             autoCorrect="off"
             spellCheck={false}
             enterKeyHint="go"
-            className="min-w-0 flex-1 border-2 border-ink bg-paper px-3 py-3 font-mono text-lg tracking-widest outline-none focus:border-vermilion"
+            className="min-w-0 flex-1 border-2 border-ink bg-paper px-3 py-3 font-mono text-lg tracking-widest outline-none focus:border-pink"
           />
-          <button className="border-2 border-ink bg-ink px-5 font-semibold text-paper hover:bg-vermilion hover:border-vermilion">
+          <button className="border-2 border-ink bg-ink px-5 font-semibold text-paper hover:bg-pink hover:border-pink">
             check in
           </button>
         </div>

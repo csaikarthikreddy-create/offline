@@ -24,6 +24,7 @@ import {
   chatSendAction,
   stillInAction,
   revealNowAction,
+  reactAction,
 } from "@/app/actions";
 import { SPRING } from "@/lib/motion";
 import ErrorStamp from "./ErrorStamp";
@@ -75,6 +76,8 @@ interface LiveState {
     isAgent: boolean;
     kind: string;
     body: string;
+    reactions?: Record<string, number>;
+    myReactions?: string[];
   }[];
 }
 
@@ -82,6 +85,85 @@ type Status = "in" | "manifesting" | "not_perceived";
 
 const spring = SPRING;
 const pad = (n: number) => String(n).padStart(3, "0");
+// the room's fixed reaction set — client-safe mirror of services' REACTIONS
+const REACTIONS = ["❤️", "😂", "🔥", "🙌", "👀"] as const;
+
+/* tap-reactions under a message — existing ones show as counts, a ＋ opens
+   the picker. no photos in the chat; this is the color. */
+function MessageReactions({
+  msg,
+  canReact,
+  onReact,
+}: {
+  msg: LiveState["messages"][number];
+  canReact: boolean;
+  onReact: (emoji: string) => void;
+}) {
+  const [picking, setPicking] = useState(false);
+  const counts = msg.reactions ?? {};
+  const mine = msg.myReactions ?? [];
+  const shown = REACTIONS.filter((e) => counts[e]);
+
+  return (
+    <div className="mt-1 flex flex-wrap items-center gap-1">
+      {shown.map((e) => {
+        const on = mine.includes(e);
+        return (
+          <button
+            key={e}
+            type="button"
+            disabled={!canReact}
+            onClick={() => onReact(e)}
+            className={`flex items-center gap-0.5 rounded-full border px-1.5 py-px text-xs leading-none transition-colors ${
+              on
+                ? "border-pink bg-pink/15 text-ink"
+                : "border-ink/20 bg-paper/60 text-smoke hover:border-ink"
+            } ${canReact ? "" : "cursor-default"}`}
+          >
+            <span>{e}</span>
+            <span className="tnum font-mono text-[10px]">{counts[e]}</span>
+          </button>
+        );
+      })}
+      {canReact && (
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => setPicking((p) => !p)}
+            aria-label="add a reaction"
+            className="rounded-full border border-ink/20 px-1.5 py-px text-xs leading-none text-smoke transition-colors hover:border-ink hover:text-ink"
+          >
+            ＋
+          </button>
+          {picking && (
+            <>
+              <div
+                className="fixed inset-0 z-20"
+                aria-hidden
+                onClick={() => setPicking(false)}
+              />
+              <div className="absolute bottom-full left-0 z-30 mb-1 flex gap-1 border-2 border-ink bg-paper px-1.5 py-1 shadow-[3px_3px_0_var(--color-ink)]">
+                {REACTIONS.map((e) => (
+                  <button
+                    key={e}
+                    type="button"
+                    onClick={() => {
+                      onReact(e);
+                      setPicking(false);
+                    }}
+                    className="text-lg leading-none transition-transform hover:scale-125"
+                  >
+                    {e}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
 /* deterministic fake barcode — seeded by guest number, stable across renders */
 function Barcode({ seed }: { seed: number }) {
   const bars = Array.from({ length: 12 }, (_, i) => ((seed * 31 + i * 17) % 3) + 1);
@@ -561,7 +643,7 @@ function HostConsole({
         <div className="mt-3 sm:flex sm:justify-end">
           <button
             onClick={onReveal}
-            className="w-full border-2 border-vermilion px-4 py-2 font-mono text-sm text-vermilion transition-colors hover:bg-vermilion hover:text-paper sm:w-auto"
+            className="w-full border-2 border-vermilion px-4 py-2 font-mono text-sm text-vermilion transition-colors hover:bg-pink hover:text-paper sm:w-auto"
           >
             develop the shots now →
           </button>
@@ -664,6 +746,33 @@ export default function EventLive({
     chatEnd.current?.scrollIntoView({ behavior: "smooth" });
   };
 
+  const react = async (messageId: string, emoji: string) => {
+    // optimistic: flip it locally, then confirm on the next poll
+    setState((s) => {
+      if (!s) return s;
+      return {
+        ...s,
+        messages: s.messages.map((m) => {
+          if (m.id !== messageId) return m;
+          const mine = m.myReactions ?? [];
+          const counts = { ...(m.reactions ?? {}) };
+          const on = mine.includes(emoji);
+          counts[emoji] = Math.max(0, (counts[emoji] ?? 0) + (on ? -1 : 1));
+          if (counts[emoji] === 0) delete counts[emoji];
+          return {
+            ...m,
+            reactions: counts,
+            myReactions: on
+              ? mine.filter((e) => e !== emoji)
+              : [...mine, emoji],
+          };
+        }),
+      };
+    });
+    await reactAction(slug, messageId, emoji);
+    await refresh();
+  };
+
   if (!state)
     return loadError ? (
       <div className="py-8">
@@ -755,7 +864,7 @@ export default function EventLive({
             <div className="flex items-stretch gap-2">
               <button
                 onClick={() => doRsvp("in")}
-                className="flex-1 border-2 border-ink bg-ink px-6 py-3 text-base font-bold text-paper transition-colors hover:border-vermilion hover:bg-vermilion"
+                className="flex-1 border-2 border-ink bg-ink px-6 py-3 text-base font-bold text-paper transition-colors hover:border-pink hover:bg-pink"
               >
                 {state.spotsTaken >= state.capacity ? "join the waitlist" : "yes ✶"}
               </button>
@@ -886,7 +995,7 @@ export default function EventLive({
         (isJoined ? (
           <Link
             href={`/e/${slug}/reveal`}
-            className="border-2 border-vermilion px-4 py-4 text-center font-bold text-vermilion transition-colors hover:bg-vermilion hover:text-paper"
+            className="border-2 border-vermilion px-4 py-4 text-center font-bold text-vermilion transition-colors hover:bg-pink hover:text-paper"
           >
             the {daypart(state.startsAt)} has developed → see the reveal
           </Link>
@@ -942,7 +1051,22 @@ export default function EventLive({
           laptop it flexes (basis-0, so content never sets the height) to
           bottom-align with the poster column and soak up the whitespace */}
       <section className="flex flex-col border-t-2 border-ink pt-6 lg:min-h-0 lg:flex-1">
-        <SectionLabel className="mb-3">the group chat</SectionLabel>
+        <SectionLabel
+          className="mb-3"
+          note={
+            started && state.checkedInCount > 0 ? (
+              <span className="flex items-center gap-1 text-leaf">
+                <span
+                  aria-hidden
+                  className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-leaf"
+                />
+                {state.checkedInCount} in the room
+              </span>
+            ) : undefined
+          }
+        >
+          the group chat
+        </SectionLabel>
         {state.lineupHidden ? (
           /* signed out: the room is talking, but you can't hear it yet */
           <p className="font-quote italic text-smoke">
@@ -967,24 +1091,31 @@ export default function EventLive({
                 transition={spring}
                 className="text-sm"
               >
-                <span
-                  className={`font-mono text-xs font-semibold ${m.isAgent ? "text-vermilion" : ""}`}
-                  style={m.isAgent ? undefined : { color: personalInk(m.from) }}
-                >
-                  {m.from}:
-                </span>{" "}
-                {m.body}
-                {m.kind === "reminder" && isJoined && !state.isHost && (
-                  <button
-                    onClick={async () => {
-                      await stillInAction(slug);
-                      await refresh();
-                    }}
-                    className="ml-2 border border-ink bg-butter px-2 py-0.5 font-mono text-xs hover:bg-ink hover:text-paper"
+                <div>
+                  <span
+                    className={`font-mono text-xs font-semibold ${m.isAgent ? "text-vermilion" : ""}`}
+                    style={m.isAgent ? undefined : { color: personalInk(m.from) }}
                   >
-                    yes ✓
-                  </button>
-                )}
+                    {m.from}:
+                  </span>{" "}
+                  {m.body}
+                  {m.kind === "reminder" && isJoined && !state.isHost && (
+                    <button
+                      onClick={async () => {
+                        await stillInAction(slug);
+                        await refresh();
+                      }}
+                      className="ml-2 border border-ink bg-butter px-2 py-0.5 font-mono text-xs hover:bg-ink hover:text-paper"
+                    >
+                      yes ✓
+                    </button>
+                  )}
+                </div>
+                <MessageReactions
+                  msg={m}
+                  canReact={!!(state.isHost || state.me)}
+                  onReact={(emoji) => react(m.id, emoji)}
+                />
               </motion.div>
             ))}
           </AnimatePresence>
@@ -998,7 +1129,7 @@ export default function EventLive({
               value={chatInput}
               onChange={(e) => setChatInput(e.target.value)}
               placeholder="say something"
-              className="min-w-0 flex-1 border-2 border-ink bg-paper px-3 py-2 text-sm outline-none focus:border-vermilion"
+              className="min-w-0 flex-1 border-2 border-ink bg-paper px-3 py-2 text-sm outline-none focus:border-pink"
             />
             <button className="border-2 border-ink px-4 py-2 font-mono text-sm hover:bg-ink hover:text-paper">
               send

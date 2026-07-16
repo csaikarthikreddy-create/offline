@@ -171,7 +171,7 @@ export default function ProfileSettings({
                   value={li}
                   onChange={(e) => setLi(e.target.value)}
                   placeholder="linkedin.com/in/you"
-                  className={`min-w-0 flex-1 border-2 bg-paper px-2 py-2 font-mono text-xs outline-none transition-colors focus:border-flash ${
+                  className={`min-w-0 flex-1 border-2 bg-paper px-2 py-2 font-mono text-xs outline-none transition-colors focus:border-pink ${
                     liStamp ? "border-leaf" : "border-ink"
                   }`}
                 />

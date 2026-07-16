@@ -87,7 +87,7 @@ export default function EventEdit({
   };
 
   const field =
-    "border-2 border-ink bg-paper px-3 py-2 font-mono text-sm outline-none focus:border-flash";
+    "border-2 border-ink bg-paper px-3 py-2 font-mono text-sm outline-none focus:border-pink";
 
   return (
     /* display:contents ✶ the button joins the poster toolbar row;

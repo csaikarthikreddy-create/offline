@@ -37,7 +37,7 @@ export default async function JoinPage({
         <div className="flex flex-wrap items-center gap-3 font-mono text-sm">
           <Link
             href={returnTo?.startsWith("/") ? returnTo : "/"}
-            className="border-2 border-ink bg-ink px-4 py-2 text-paper hover:bg-vermilion hover:border-vermilion"
+            className="border-2 border-ink bg-ink px-4 py-2 text-paper hover:bg-pink hover:border-pink"
           >
             continue →
           </Link>
