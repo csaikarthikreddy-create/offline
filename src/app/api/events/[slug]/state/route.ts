@@ -54,6 +54,7 @@ export async function GET(
   return NextResponse.json({
     title: event.title,
     startsAt: event.startsAt,
+    timezone: event.timezone,
     capacity: event.capacity,
     stylePack: event.stylePack,
     vibe: event.vibe,

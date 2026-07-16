@@ -3,6 +3,7 @@ import { betaZodTool } from "@anthropic-ai/sdk/helpers/beta/zod";
 import * as svc from "@/lib/services";
 import { runWithGemini } from "./gemini";
 import { TOOLS, type ToolCtx } from "./tools";
+import { DEFAULT_TZ } from "@/lib/timezone";
 
 /** The agent brain. Three paths, best available wins:
  *  1. ANTHROPIC_API_KEY → Claude tool-use loop (SDK beta tool runner);
@@ -224,6 +225,7 @@ async function runFallback(ctx: ToolCtx, history: ChatTurn[]): Promise<string> {
   const event = await svc.createEvent(ctx.userId, {
     title,
     startsAt,
+    timezone: ctx.timezone,
     address,
     capacity,
     byob,
@@ -242,8 +244,9 @@ async function runFallback(ctx: ToolCtx, history: ChatTurn[]): Promise<string> {
 export async function runAgent(
   user: { id: string; name: string },
   history: ChatTurn[],
+  timezone?: string,
 ): Promise<string> {
-  const ctx: ToolCtx = { userId: user.id };
+  const ctx: ToolCtx = { userId: user.id, timezone: timezone || DEFAULT_TZ };
   if (process.env.ANTHROPIC_API_KEY) {
     try {
       return await runWithClaude(ctx, user.name, history);

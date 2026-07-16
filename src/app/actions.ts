@@ -321,10 +321,11 @@ export async function revealNowAction(slug: string) {
   });
 }
 
-export async function agentSendAction(message: string) {
+export async function agentSendAction(message: string, timezone?: string) {
   return attempt(async () => {
     const user = await requireUser();
-    rateLimit(`agent:${user.id}`, 10, 60 * 1000, "agent chatting");
+    rateLimit(`agent:${user.id}`, 10, 60 * 1000, "agent chatting"); // burst
+    await svc.chargeAgentCall(user.id); // durable daily spend cap
     const clean = message.trim().slice(0, 600);
     if (!clean) throw new Error("say something");
 
@@ -340,7 +341,7 @@ export async function agentSendAction(message: string) {
       role: r.role as "user" | "agent",
       body: r.body,
     }));
-    const reply = await runAgent(user, history);
+    const reply = await runAgent(user, history, timezone);
     await db.agentChat.create({
       data: { userId: user.id, role: "agent", body: reply },
     });
@@ -362,4 +363,41 @@ export async function agentHistory() {
     take: 50,
   });
   return rows.map((r) => ({ role: r.role, body: r.body, id: r.id }));
+}
+
+// ---------- account data rights ----------
+
+/** Download everything we hold on you — the export right the policy promises. */
+export async function exportMyDataAction() {
+  return attempt(async () => {
+    const user = await requireUser();
+    return svc.exportUserData(user.id);
+  });
+}
+
+/** Permanently delete the account and all attributable data, then sign out. */
+export async function deleteAccountAction() {
+  return attempt(async () => {
+    const user = await requireUser();
+    await svc.deleteAccount(user.id);
+    await clearSession();
+    revalidatePath("/");
+    revalidatePath("/me");
+  });
+}
+
+// ---------- web push ----------
+
+export async function savePushSubscriptionAction(sub: {
+  endpoint: string;
+  keys: { p256dh: string; auth: string };
+}) {
+  return attempt(async () => {
+    const user = await requireUser();
+    await svc.savePushSubscription(user.id, sub);
+  });
+}
+
+export async function dropPushSubscriptionAction(endpoint: string) {
+  return attempt(() => svc.dropPushSubscription(endpoint));
 }

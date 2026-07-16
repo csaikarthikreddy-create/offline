@@ -1,6 +1,8 @@
 import { db } from "./db";
 import type { DomainEvent } from "./events";
 import { appOrigin, sendWhatsApp } from "./whatsapp";
+import { recordDelivery } from "./delivery";
+import { sendPushToUser } from "./push";
 
 /** Notifications module — isolated on purpose.
  *  Triggers map domain events → notification intents; adapters deliver them.
@@ -26,34 +28,88 @@ const inAppChat: Adapter = async ({ eventId, body, kind }) => {
   await db.chatMessage.create({
     data: { eventId, userId: null, body, kind: kind ?? "system" },
   });
+  await recordDelivery({
+    channel: "inapp",
+    status: "sent",
+    target: `chat:${eventId}`,
+    kind,
+    eventId,
+  });
 };
 
 const appUrl = () => appOrigin() || "http://localhost:3000";
 
-/** Outbound WhatsApp to the intent's audience. No creds → no-op per send. */
-const whatsapp: Adapter = async ({ eventId, body, blast, path }) => {
-  if (!blast) return;
+/** Resolve an intent's blast audience to the rsvp rows it targets. */
+async function audienceRsvps(eventId: string, blast: Audience) {
   const event = await db.event.findUnique({
     where: { id: eventId },
     include: { host: true, rsvps: { include: { user: true } } },
   });
-  if (!event) return;
+  if (!event) return null;
+  if (blast === "host")
+    return { host: event.host, rows: [] as typeof event.rsvps };
+  const rows = event.rsvps.filter((r) =>
+    blast === "checked-in" ? !!r.checkedInAt : r.status === "in",
+  );
+  return { host: null, rows };
+}
 
-  const phones =
-    blast === "host"
-      ? [event.host.phone]
-      : event.rsvps
-          .filter((r) =>
-            blast === "checked-in" ? !!r.checkedInAt : r.status === "in",
-          )
-          .map((r) => r.user.phone);
+/** Outbound WhatsApp to the intent's audience. No creds → no-op per send. */
+const whatsapp: Adapter = async ({ eventId, body, blast, path, kind }) => {
+  if (!blast) return;
+  const aud = await audienceRsvps(eventId, blast);
+  if (!aud) return;
 
+  const phones = aud.host ? [aud.host.phone] : aud.rows.map((r) => r.user.phone);
   const link = path ? `${appUrl()}${path}` : null;
   const text = link ? `${body}\n${link}` : body;
-  await Promise.allSettled(phones.map((p) => sendWhatsApp(p, text)));
+
+  const results = await Promise.allSettled(
+    phones.map((p) => sendWhatsApp(p, text)),
+  );
+  await Promise.all(
+    results.map((r, i) =>
+      recordDelivery({
+        channel: "whatsapp",
+        status: r.status === "fulfilled" ? "sent" : "failed",
+        target: phones[i],
+        kind,
+        eventId,
+        error: r.status === "rejected" ? String(r.reason) : null,
+      }),
+    ),
+  );
 };
 
-const adapters: Adapter[] = [inAppChat, whatsapp];
+/** Web push to the same audience. Silent no-op without VAPID keys. */
+const push: Adapter = async ({ eventId, body, blast, path, kind }) => {
+  if (!blast) return;
+  const aud = await audienceRsvps(eventId, blast);
+  if (!aud) return;
+
+  const userIds = aud.host
+    ? [aud.host.id]
+    : aud.rows.map((r) => r.userId);
+  const payload = {
+    title: "offline",
+    body,
+    url: path ? `${appUrl()}${path}` : "/",
+  };
+  const outcomes = await Promise.all(
+    userIds.map((uid) => sendPushToUser(uid, payload)),
+  );
+  const sent = outcomes.reduce((n, o) => n + o.sent, 0);
+  if (sent > 0)
+    await recordDelivery({
+      channel: "push",
+      status: "sent",
+      kind,
+      eventId,
+      target: `${sent} device(s)`,
+    });
+};
+
+const adapters: Adapter[] = [inAppChat, whatsapp, push];
 
 const deliver = async (intent: Intent, via: Adapter[] = adapters) => {
   for (const a of via) await a(intent);

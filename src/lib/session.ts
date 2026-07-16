@@ -1,23 +1,25 @@
 import { cookies } from "next/headers";
-import { createHmac } from "crypto";
 import { db } from "./db";
+import { sign, verify } from "./secrets";
 import { uniqueFromHint, needsRemint, stemFromLegacy } from "./usernames";
 
 /** Phone-first, zero-wall identity: a signed cookie binds the device to a User.
- *  No passwords in v1 — the phone number is the account. */
+ *  No passwords in v1 — the phone number is the account. The cookie carries an
+ *  expiry inside the signature, so a leaked cookie dies (90 days) instead of
+ *  being valid forever, and the signing key is namespaced (see secrets.ts). */
 
 const COOKIE = "offline_uid";
-const secret = () => process.env.SESSION_SECRET ?? "dev-secret-change-me";
-
-const sign = (id: string) =>
-  createHmac("sha256", secret()).update(id).digest("hex").slice(0, 24);
+const MAX_AGE_S = 60 * 60 * 24 * 90; // 90 days
 
 export async function setSession(userId: string) {
   const jar = await cookies();
-  jar.set(COOKIE, `${userId}.${sign(userId)}`, {
+  const exp = Math.floor(Date.now() / 1000) + MAX_AGE_S;
+  const payload = `${userId}.${exp}`;
+  jar.set(COOKIE, `${payload}.${sign("session", payload)}`, {
     httpOnly: true,
     sameSite: "lax",
-    maxAge: 60 * 60 * 24 * 365,
+    secure: process.env.NODE_ENV === "production",
+    maxAge: MAX_AGE_S,
     path: "/",
   });
 }
@@ -31,8 +33,12 @@ export async function getUserId(): Promise<string | null> {
   const jar = await cookies();
   const raw = jar.get(COOKIE)?.value;
   if (!raw) return null;
-  const [id, sig] = raw.split(".");
-  if (!id || sig !== sign(id)) return null;
+  const [id, exp, sig] = raw.split(".");
+  // require the new signed-with-expiry format; legacy 2-part cookies are
+  // rejected (re-sign in on next visit) rather than trusted forever
+  if (!id || !exp || !sig) return null;
+  if (!verify("session", `${id}.${exp}`, sig)) return null;
+  if (Number(exp) * 1000 < Date.now()) return null;
   return id;
 }
 

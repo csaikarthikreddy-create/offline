@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { daypart } from "@/lib/daypart";
+import { formatInZone, DEFAULT_TZ } from "@/lib/timezone";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { motion, useReducedMotion, AnimatePresence } from "motion/react";
@@ -38,6 +39,7 @@ import StampDie from "./StampDie";
 interface LiveState {
   title: string;
   startsAt: string;
+  timezone?: string | null;
   capacity: number;
   stylePack: string;
   vibe: string;
@@ -216,6 +218,7 @@ function PassportStamp({
 function Ticket({
   title,
   startsAt,
+  timezone,
   guestNumber,
   capacity,
   status,
@@ -226,6 +229,7 @@ function Ticket({
 }: {
   title: string;
   startsAt: string;
+  timezone?: string | null;
   guestNumber: number;
   capacity: number;
   status: string;
@@ -236,20 +240,21 @@ function Ticket({
 }) {
   const reduced = useReducedMotion();
   const d = new Date(startsAt);
-  const date = d
-    .toLocaleDateString("en-US", {
-      weekday: "long",
-      month: "short",
-      day: "numeric",
-    })
-    .toLowerCase();
-  const time = d
-    .toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })
+  // format in the VENUE's zone (fallback default), not the viewer's — so a
+  // guest in another city still sees the host's stated clock time
+  const tz = timezone ?? DEFAULT_TZ;
+  const date = formatInZone(d, tz, {
+    weekday: "long",
+    month: "short",
+    day: "numeric",
+  }).toLowerCase();
+  const time = formatInZone(d, tz, { hour: "numeric", minute: "2-digit" })
     .toLowerCase()
     .replace(" ", "");
-  const stampDate = d
-    .toLocaleDateString("en-US", { month: "short", day: "numeric" })
-    .toLowerCase();
+  const stampDate = formatInZone(d, tz, {
+    month: "short",
+    day: "numeric",
+  }).toLowerCase();
 
   return (
     <motion.div
@@ -269,7 +274,7 @@ function Ticket({
               {date} · {time}
             </p>
             {status === "in" ? (
-              <p className="mt-0.5 font-mono text-[11px] tracking-wide text-vermilion">
+              <p className="mt-0.5 font-mono text-[11px] tracking-wide text-flash">
                 {address ?? "…"}
               </p>
             ) : (
@@ -647,7 +652,7 @@ function HostConsole({
         <div className="mt-3 sm:flex sm:justify-end">
           <button
             onClick={onReveal}
-            className="w-full border-2 border-vermilion px-4 py-2 font-mono text-sm text-vermilion transition-colors hover:bg-pink hover:text-paper sm:w-auto"
+            className="w-full border-2 border-flash px-4 py-2 font-mono text-sm text-flash transition-colors hover:bg-pink hover:text-paper sm:w-auto"
           >
             develop the shots now →
           </button>
@@ -916,6 +921,7 @@ export default function EventLive({
             <Ticket
               title={state.title}
               startsAt={state.startsAt}
+              timezone={state.timezone}
               guestNumber={me.guestNumber}
               capacity={state.capacity}
               status={me.status}
@@ -935,6 +941,15 @@ export default function EventLive({
                 />
               }
             />
+
+            {me.status === "in" && !over && !state.revealed && (
+              <a
+                href={`/api/events/${slug}/calendar${inviteKey ? `?k=${inviteKey}` : ""}`}
+                className="w-fit border-2 border-ink bg-paper px-3 py-1.5 font-mono text-[11px] tracking-widest text-ink transition-colors hover:bg-butter"
+              >
+                ✶ add to calendar ↓
+              </a>
+            )}
 
             {me.checkedIn ? (
               !me.tookShot &&
@@ -999,7 +1014,7 @@ export default function EventLive({
         (isJoined ? (
           <Link
             href={`/e/${slug}/reveal`}
-            className="border-2 border-vermilion px-4 py-4 text-center font-bold text-vermilion transition-colors hover:bg-pink hover:text-paper"
+            className="border-2 border-flash px-4 py-4 text-center font-bold text-flash transition-colors hover:bg-pink hover:text-paper"
           >
             the {daypart(state.startsAt)} has developed → see the reveal
           </Link>
@@ -1022,7 +1037,7 @@ export default function EventLive({
             ) : (
               <button
                 onClick={() => setRevealGate(true)}
-                className="w-full py-1 text-center font-bold text-vermilion"
+                className="w-full py-1 text-center font-bold text-flash"
               >
                 the {daypart(state.startsAt)} has developed ✶ sign in to see the reveal
               </button>
@@ -1097,7 +1112,7 @@ export default function EventLive({
               >
                 <div>
                   <span
-                    className={`font-mono text-xs font-semibold ${m.isAgent ? "text-vermilion" : ""}`}
+                    className={`font-mono text-xs font-semibold ${m.isAgent ? "text-flash" : ""}`}
                     style={m.isAgent ? undefined : { color: personalInk(m.from) }}
                   >
                     {m.from}:

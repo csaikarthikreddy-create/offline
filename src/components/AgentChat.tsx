@@ -67,7 +67,9 @@ export default function AgentChat({
     setError(null);
     setTurns((t) => [...t, { role: "user", body, id: `local-${Date.now()}` }]);
     setBusy(true);
-    const res = await agentSendAction(body);
+    // the host's own zone travels with the message, so "9pm" means their 9pm
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const res = await agentSendAction(body, tz);
     setBusy(false);
     if (res.ok) {
       setTurns((t) => [

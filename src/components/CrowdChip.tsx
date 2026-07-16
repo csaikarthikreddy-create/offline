@@ -36,7 +36,7 @@ export default function CrowdChip({
     <div
       className={
         checkedIn
-          ? "ring-2 ring-vermilion ring-offset-2 ring-offset-paper"
+          ? "ring-2 ring-flash ring-offset-2 ring-offset-paper"
           : soft
             ? "opacity-75 ring-1 ring-dashed ring-smoke ring-offset-2 ring-offset-paper"
             : ""

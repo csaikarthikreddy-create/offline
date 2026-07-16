@@ -65,7 +65,7 @@ export default function FacePicker({
               title={active ? "your current still" : `recast as ${s.eventTitle}`}
               className={`relative transition-transform active:scale-95 ${
                 active
-                  ? "ring-2 ring-vermilion ring-offset-2 ring-offset-paper"
+                  ? "ring-2 ring-flash ring-offset-2 ring-offset-paper"
                   : ""
               }`}
             >
@@ -77,7 +77,7 @@ export default function FacePicker({
                 flat
               />
               {active && (
-                <span className="absolute -right-1.5 -top-1.5 bg-vermilion px-1 py-0.5 font-mono text-[10px] font-bold text-paper">
+                <span className="absolute -right-1.5 -top-1.5 bg-flash px-1 py-0.5 font-mono text-[10px] font-bold text-paper">
                   you
                 </span>
               )}

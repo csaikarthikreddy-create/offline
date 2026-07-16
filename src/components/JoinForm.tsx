@@ -47,7 +47,7 @@ export default function JoinForm({
         <span className="font-mono text-xs tracking-widest text-smoke">
           a short name
         </span>
-        <div className="flex items-center border-2 border-ink bg-paper focus-within:border-vermilion">
+        <div className="flex items-center border-2 border-ink bg-paper focus-within:border-flash">
           <span className="pl-3 font-mono text-base text-smoke">@</span>
           <input
             value={hint}

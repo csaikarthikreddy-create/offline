@@ -20,12 +20,11 @@
   /* the accent — dusty sky blue: CTAs, stamps, "inside", counters */
   /* color roles — one job per ink:
      pink   = primary action / the shout
-     flash  = links, info, focus (vermilion is a legacy alias of flash)
+     flash  = live/now/status + links, info, focus (one blue, one name)
      leaf   = success / confirmed
      alarm  = errors + destructive, and nothing else
      butter = highlight wash, never a signal */
   --color-flash: #4a8bc2;
-  --color-vermilion: #4a8bc2; /* alias kept for existing classnames */
   --color-alarm: #d64533;
 
   /* the warm second — mellow butter. highlights + selected states;
@@ -111,7 +110,7 @@ body {
 /* ACCENT ROLES — one rule across the whole app:
  *   pink  (--color-pink)  = brand + interactive: misprint echoes, links,
  *                           focus rings, hover states, primary CTAs.
- *   blue  (--color-flash / --color-vermilion) = live/now/status ONLY:
+ *   blue  (--color-flash)  = live/now/status ONLY:
  *                           developing, checked-in, live clocks, now-filming.
  * Hover states are interactive, so hover:*-flash was migrated to pink;
  * static *-flash stays blue because it signals live state. */
@@ -164,6 +163,29 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .skeleton::after {
     animation: none;
+  }
+}
+
+/* loading fallback — three dots developing like film */
+.develop-dot {
+  opacity: 0.25;
+  animation: developPulse 1.1s ease-in-out infinite;
+}
+@keyframes developPulse {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: translateY(0);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .develop-dot {
+    animation: none;
+    opacity: 0.6;
   }
 }
 

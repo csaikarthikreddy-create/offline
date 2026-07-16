@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getUser } from "@/lib/session";
-import { myEvents, splitEventsByDate, liveNow } from "@/lib/services";
+import { myEvents, splitEventsByDate, liveNow, landingStats } from "@/lib/services";
 import { daypart } from "@/lib/daypart";
 import LiveNowStrip from "@/components/LiveNowStrip";
 import AgentChat from "@/components/AgentChat";
@@ -8,7 +8,8 @@ import FirstRun from "@/components/FirstRun";
 import DiscoverList from "@/components/DiscoverList";
 import Landing from "@/components/Landing";
 import Logo from "@/components/Logo";
-import SectionLabel, { Star } from "@/components/SectionLabel";
+import SectionLabel from "@/components/SectionLabel";
+import SiteFooter from "@/components/SiteFooter";
 import { agentHistory } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -23,7 +24,7 @@ export default async function Home({
 }) {
   const user = await getUser();
   // cold visitors get the pitch; members get the agent
-  if (!user) return <Landing />;
+  if (!user) return <Landing stats={await landingStats()} />;
   // empty states elsewhere hand their typed sentence here, prefilled
   const { say } = await searchParams;
   const history = await agentHistory();
@@ -88,13 +89,7 @@ export default async function Home({
         </section>
       </div>
 
-      <footer className="mt-auto pt-8">
-        <p className="font-mono text-[10px] tracking-widest text-smoke">
-          one page <Star className="text-smoke" /> one shot{" "}
-          <Star className="text-smoke" /> no feed{" "}
-          <Star className="text-smoke" /> no guilt
-        </p>
-      </footer>
+      <SiteFooter />
     </main>
   );
 }

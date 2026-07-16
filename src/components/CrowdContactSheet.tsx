@@ -82,7 +82,7 @@ export default function CrowdContactSheet({
                 </span>
               )}
               {g.checkedIn && (
-                <span className="absolute left-px top-px h-1.5 w-1.5 rounded-full bg-vermilion" />
+                <span className="absolute left-px top-px h-1.5 w-1.5 rounded-full bg-flash" />
               )}
             </>
           );

@@ -2,10 +2,21 @@ node_modules
 .next
 prisma/dev.db
 .env
+.env.*
+!.env.example
 next-env.d.ts
 tsconfig.tsbuildinfo
 .env.tunnel
 
+# os / editor cruft
+.DS_Store
+**/.DS_Store
+*.log
+
 # local sqlite + media (deployed: volume via DATABASE_URL/MEDIA_DIR)
 dev.db
 .data/
+
+# python bytecode (from local skills/tools)
+__pycache__/
+*.pyc

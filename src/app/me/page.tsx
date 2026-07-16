@@ -180,6 +180,7 @@ export default async function MePage() {
           </div>
           <div className="shrink-0">
             <ProfileSettings
+              username={user.name}
               networkOpen={user.networkOpen}
               crushOpen={user.crushOpen}
               linkedin={user.linkedin}

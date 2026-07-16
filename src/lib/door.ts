@@ -1,4 +1,4 @@
-import { createHmac } from "crypto";
+import { sign } from "./secrets";
 
 /** Rotating door QR: HMAC(eventId : 30s-window). The QR on the host's phone
  *  re-renders every rotation; a scanned token stays valid for several minutes
@@ -7,13 +7,9 @@ import { createHmac } from "crypto";
 const WINDOW_MS = 30_000;
 /** How many past windows still admit a scan (30s each → 10 = 5 min grace). */
 const WINDOWS_BACK = 10;
-const secret = () => process.env.SESSION_SECRET ?? "dev-secret-change-me";
 
 const tokenFor = (eventId: string, window: number) =>
-  createHmac("sha256", secret())
-    .update(`${eventId}:${window}`)
-    .digest("hex")
-    .slice(0, 16);
+  sign("door", `${eventId}:${window}`, 16);
 
 export function currentDoorToken(eventId: string) {
   const window = Math.floor(Date.now() / WINDOW_MS);

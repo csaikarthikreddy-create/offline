@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from "fs/promises";
+import { mkdir, readFile, writeFile, unlink } from "fs/promises";
 import path from "path";
 
 /** Media storage adapter. Shots/selfies used to live as base64 in the db —
@@ -45,6 +45,15 @@ export const isMediaRef = (ref: string) => ref.startsWith("media:");
 /** Public URL for any stored ref — inline data-urls pass through. */
 export function mediaUrl(ref: string): string {
   return isMediaRef(ref) ? `/api/media/${ref.slice(6)}` : ref;
+}
+
+/** Remove a stored media object. Inline data-urls have nothing on disk, so
+ *  they're a no-op. Used by account deletion — a missing file is fine. */
+export async function deleteMedia(ref: string): Promise<void> {
+  if (!isMediaRef(ref)) return;
+  const key = ref.slice(6);
+  if (key.includes("..")) return;
+  await unlink(path.join(ROOT, key)).catch(() => {});
 }
 
 /** Raw bytes + mime for a stored ref (data-url or media key). */
