@@ -46,10 +46,17 @@ const playfair = Playfair_Display({
   variable: "--font-playfair",
 });
 
+// tolerate a scheme-less NEXT_PUBLIC_APP_URL (e.g. a bare railway domain) —
+// new URL() throws on those and takes every page down with it
+const rawAppUrl = process.env.NEXT_PUBLIC_APP_URL?.trim();
+const appUrl = rawAppUrl
+  ? /^https?:\/\//.test(rawAppUrl)
+    ? rawAppUrl
+    : `https://${rawAppUrl}`
+  : "http://localhost:3000";
+
 export const metadata: Metadata = {
-  metadataBase: new URL(
-    process.env.NEXT_PUBLIC_APP_URL?.trim() || "http://localhost:8080",
-  ),
+  metadataBase: new URL(appUrl),
   title: "OFFLINE",
   description:
     "text one sentence, get people together. one shot at the door. taps turn strangers into your people.",

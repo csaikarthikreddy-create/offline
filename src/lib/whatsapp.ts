@@ -83,7 +83,10 @@ export async function findOrCreateUserByPhone(phone: string, nameHint?: string) 
 export const appOrigin = () => {
   const raw = process.env.NEXT_PUBLIC_APP_URL?.trim();
   if (!raw) return "";
-  return raw.replace(/\/$/, "");
+  const base = raw.replace(/\/$/, "");
+  // chat apps only autolink full https urls — a bare domain in the env
+  // var must not leak scheme-less links into messages
+  return /^https?:\/\//i.test(base) ? base : `https://${base}`;
 };
 
 /** Relative event links don't survive a chat app — absolutize them. */
