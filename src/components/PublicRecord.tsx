@@ -1,11 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 import type { Stamp } from "@/lib/stamps";
 import { seasonOf } from "@/lib/stamps";
-import { fmtDate } from "@/lib/dates";
 import { SPRING } from "@/lib/motion";
 import Passport from "./Passport";
 import SectionLabel from "./SectionLabel";
@@ -21,11 +19,9 @@ export interface PublicNight {
   shared: boolean;
 }
 
-const pad = (n: number) => String(n).padStart(2, "0");
-
-/** Someone else's record, scoped one season at a time — the SAME shape as
- *  your own profile (switcher → passport + hangs), just read-only: no
- *  retitle, no tiles. You browse their chapters exactly like your own. */
+/** Someone else's record, scoped one season at a time — a read-only season
+ *  switcher over their passport. The stamps already tell the story of their
+ *  nights, so there's no hangs list here; the whole hang log stays private. */
 export default function PublicRecord({
   stamps,
   nights,
@@ -148,51 +144,6 @@ export default function PublicRecord({
           <Passport stamps={seasonStamps} />
         </section>
       )}
-
-      <section>
-        <SectionLabel>hangs</SectionLabel>
-        {seasonNights.length === 0 ? (
-          <p className="font-quote italic text-smoke">nothing this season.</p>
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {seasonNights.map((n, i) => (
-              <li key={n.slug}>
-                <Link
-                  href={`/e/${n.slug}`}
-                  className="flex items-baseline justify-between gap-3 border-2 border-ink bg-paper px-3 py-2.5 transition-colors hover:border-pink"
-                >
-                  <span className="min-w-0">
-                    <span className="block truncate font-bold lowercase">
-                      <span className="tnum mr-1.5 font-mono text-[10px] text-smoke">
-                        ep {pad(seasonNights.length - i)}
-                      </span>
-                      {n.title}
-                    </span>
-                    <span className="font-mono text-[10px] text-smoke">
-                      {fmtDate(new Date(n.startsAt))}
-                      {n.hosting
-                        ? " · hosted"
-                        : n.checkedIn
-                          ? " · inside"
-                          : n.status === "manifesting"
-                            ? " · maybe"
-                            : ""}
-                      {n.shared && (
-                        <span className="text-vermilion"> · you too</span>
-                      )}
-                    </span>
-                  </span>
-                  {n.guestNumber != null && (
-                    <span className="tnum shrink-0 font-mono text-xs text-smoke">
-                      № {String(n.guestNumber).padStart(3, "0")}
-                    </span>
-                  )}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
     </div>
   );
 }
