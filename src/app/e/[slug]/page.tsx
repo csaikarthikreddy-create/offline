@@ -156,7 +156,7 @@ export default async function EventPage({ params, searchParams }: Props) {
           </div>
           </div>
 
-          <div className="flex min-w-0 flex-col gap-8">
+          <div className="flex min-w-0 flex-col gap-5 lg:gap-8">
         {!isHost && (
           <p className="font-mono text-xs tracking-widest text-smoke">
             <span className="text-ink">✶</span> hosted by {event.host.name}
@@ -172,8 +172,7 @@ export default async function EventPage({ params, searchParams }: Props) {
         {event.about && (
           <section className="border-2 border-ink bg-paper/70 p-4">
             <p className="mb-1.5 font-mono text-[10px] tracking-[0.3em] text-smoke">
-              <span className="text-flash">✶</span> the fine print — from the
-              host
+              <span className="text-flash">✶</span> from the host
             </p>
             <p className="whitespace-pre-line font-quote text-base italic leading-relaxed text-ink">
               {event.about}

@@ -20,9 +20,6 @@ export default async function DiscoverPage() {
       <header>
         <SectionLabel>discover</SectionLabel>
         <EchoTitle>what&apos;s happening</EchoTitle>
-        <p className="mt-2 font-quote text-sm italic text-smoke">
-          upcoming first, then the archive. tap in ✶ no feed, just the calendar.
-        </p>
       </header>
 
       <EventSections

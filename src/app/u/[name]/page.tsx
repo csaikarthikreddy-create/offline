@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 
 const fmtMonth = (d: Date) =>
   d
-    .toLocaleDateString("en-US", { month: "long", year: "numeric" })
+    .toLocaleDateString("en-US", { month: "short", year: "numeric" })
     .toLowerCase();
 
 const fmtNight = (d: Date) =>
@@ -51,21 +51,19 @@ export default async function UserProfilePage({
     <main className="mx-auto flex flex-1 w-full max-w-xl flex-col px-5 py-10 sm:py-12 lg:max-w-6xl lg:px-10">
       <BackLink />
 
-      <p className="font-mono text-[10px] tracking-[0.3em] text-smoke">
-        <span className="text-flash">✶</span> offline{" "}
-        <span className="text-flash">✶</span>{" "}
-        <span className="tnum text-ink">
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-1.5 font-mono text-[10px] tracking-[0.2em] text-smoke">
+        <span className="text-flash">✶</span>
+        <span className="tnum whitespace-nowrap text-ink">
           member № {String(memberNo).padStart(4, "0")}
-        </span>{" "}
-        <span className="text-flash">✶</span> since {fmtMonth(user.createdAt)}{" "}
-        <span className="text-flash">✶</span>{" "}
-        <span className="bg-butter px-1 text-ink">
+        </span>
+        <span className="whitespace-nowrap">since {fmtMonth(user.createdAt)}</span>
+        <span className="whitespace-nowrap bg-butter px-1 text-ink">
           {stats.nights} {stats.nights === 1 ? "hang" : "hangs"}
-        </span>{" "}
-        <span className="bg-butter px-1 text-ink">
+        </span>
+        <span className="whitespace-nowrap bg-butter px-1 text-ink">
           {stats.shots} {stats.shots === 1 ? "shot" : "shots"}
-        </span>{" "}
-        <span className="bg-butter px-1 text-ink">
+        </span>
+        <span className="whitespace-nowrap bg-butter px-1 text-ink">
           {stats.people} {stats.people === 1 ? "person" : "people"}
         </span>
       </p>

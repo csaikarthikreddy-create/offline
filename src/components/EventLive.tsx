@@ -27,6 +27,7 @@ import {
 } from "@/app/actions";
 import { SPRING } from "@/lib/motion";
 import ErrorStamp from "./ErrorStamp";
+import StampDie from "./StampDie";
 
 /** Everything live on the event page. Two very different views:
  *  - guest: rsvp → ticket (address prints on a yes) → check-in → one shot
@@ -92,52 +93,34 @@ function Barcode({ seed }: { seed: number }) {
   );
 }
 
-/* passport stamp — translucent ink on the ticket */
+/* passport stamp — the same seeded die that lands in your passport,
+   pressed onto the ticket. one stamp language everywhere. */
 function PassportStamp({
-  kind,
+  id,
+  glyph,
   label,
   sub,
   rotate,
   faded = false,
 }: {
-  kind: "entry" | "shot";
+  id: string;
+  glyph?: string;
   label: string;
   sub?: string;
   rotate: number;
   faded?: boolean;
 }) {
-  const ink = kind === "entry" ? "var(--color-vermilion)" : "var(--color-ink)";
   return (
-    <div
-      aria-hidden
-      className="crayon pointer-events-none select-none"
-      style={{ transform: `rotate(${rotate}deg)` }}
-    >
-      <div
-        className="flex flex-col items-center justify-center rounded-full border-2 border-dashed px-2 py-1 text-center"
-        style={{
-          borderColor: ink,
-          color: ink,
-          opacity: faded ? 0.38 : 0.62,
-          minWidth: 54,
-          minHeight: 54,
-        }}
-      >
-        <span className="font-mono text-[10px] font-bold tracking-[0.3em]">
-          ✶ offline
-        </span>
-        <span
-          className="mt-0.5 text-xs font-extrabold uppercase leading-none tracking-tight"
-          style={{ fontFamily: "var(--font-display)" }}
-        >
-          {label}
-        </span>
-        {sub && (
-          <span className="mt-0.5 font-mono text-[10px] tracking-widest opacity-90">
-            {sub}
-          </span>
-        )}
-      </div>
+    <div aria-hidden className="pointer-events-none select-none">
+      <StampDie
+        id={id}
+        glyph={glyph}
+        label={label}
+        sub={sub}
+        size={60}
+        rotate={rotate}
+        faded={faded}
+      />
     </div>
   );
 }
@@ -224,7 +207,8 @@ function Ticket({
                   className="relative z-10"
                 >
                   <PassportStamp
-                    kind="shot"
+                    id={`shot-${title}`}
+                    glyph="◉"
                     label="shot"
                     sub="in the can"
                     rotate={11}
@@ -239,7 +223,8 @@ function Ticket({
                 className={tookShot ? "-ml-7" : ""}
               >
                 <PassportStamp
-                  kind="entry"
+                  id={`entry-${title}`}
+                  glyph="✶"
                   label="entry"
                   sub={stampDate}
                   rotate={-14}
@@ -697,7 +682,7 @@ export default function EventLive({
     Date.now() > +new Date(state.startsAt) + RSVP_CLOSE_AFTER_MS;
 
   return (
-    <div className="flex flex-1 flex-col gap-7">
+    <div className="flex flex-1 flex-col gap-5 lg:gap-7">
       {state.canceled && (
         <p className="border-4 border-ink bg-butter px-4 py-4 text-center font-bold">
           this {daypart(state.startsAt)} was called off. rain check ✶

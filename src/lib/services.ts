@@ -1663,6 +1663,19 @@ export async function visibleShots(
   return visible;
 }
 
+/** Shots taken but not yet developed — they exist, they're just in the
+ *  darkroom until the reveal. Counted so the roll never looks like it
+ *  lost frames. */
+export async function developingShotCount(userId: string) {
+  return db.rsvp.count({
+    where: {
+      userId,
+      shotData: { not: null },
+      event: { revealedAt: null },
+    },
+  });
+}
+
 /** Polaroid face: selfie preferred, else the composite one shot. */
 export async function userFace(userId: string) {
   await ensureAvatar(userId);

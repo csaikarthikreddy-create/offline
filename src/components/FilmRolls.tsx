@@ -26,7 +26,13 @@ const sprockets =
 function Strip({ frames, latest }: { frames: (Frame | null)[]; latest?: boolean }) {
   const reduced = useReducedMotion();
   return (
-    <div className="border-2 border-ink bg-night px-1.5 py-1">
+    /* frames stay thumb-size and the strip scrolls — you advance the film,
+       it never shrinks to fit the phone */
+    <div
+      className="overflow-x-auto border-2 border-ink bg-night px-1.5 py-1"
+      style={{ scrollbarWidth: "none" }}
+    >
+      <div className="min-w-max">
       <div aria-hidden className="h-2 opacity-60" style={{ background: sprockets }} />
       <div className="flex gap-1 py-1">
         {frames.map((f, i) =>
@@ -40,12 +46,12 @@ function Strip({ frames, latest }: { frames: (Frame | null)[]; latest?: boolean 
               }
               animate={{ x: 0, opacity: 1 }}
               transition={SPRING}
-              className="min-w-0 flex-1"
+              className="w-14 shrink-0 sm:w-16"
             >
               <Link
                 href={`/e/${f.slug}/reveal`}
                 title={f.title}
-                className="block aspect-square overflow-hidden border border-paper/25 bg-[#0d0f13] transition-transform hover:scale-105"
+                className="block aspect-square overflow-hidden border border-paper/40 bg-[#0d0f13] transition-transform hover:scale-105 hover:border-paper active:scale-95"
               >
                 {f.shotSrc ? (
                   // eslint-disable-next-line @next/next/no-img-element
@@ -67,12 +73,13 @@ function Strip({ frames, latest }: { frames: (Frame | null)[]; latest?: boolean 
           ) : (
             <div
               key={`empty-${i}`}
-              className="aspect-square min-w-0 flex-1 border border-paper/10 bg-[#0d0f13]"
+              className="aspect-square w-14 shrink-0 border border-paper/10 bg-[#0d0f13] sm:w-16"
             />
           ),
         )}
       </div>
       <div aria-hidden className="h-2 opacity-60" style={{ background: sprockets }} />
+      </div>
     </div>
   );
 }
@@ -186,8 +193,7 @@ export default function FilmRolls({
               <Strip frames={padded} latest={index === rolls.length - 1} />
               {!done && index === rolls.length - 1 && (
                 <p className="font-mono text-[10px] tracking-widest text-smoke">
-                  {ROLL_FRAMES - roll.length} frames left on this roll ✶ show up
-                  and it advances
+                  {ROLL_FRAMES - roll.length} frames left ✶ show up to advance
                 </p>
               )}
             </div>

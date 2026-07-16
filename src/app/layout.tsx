@@ -47,6 +47,9 @@ const playfair = Playfair_Display({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_APP_URL?.trim() || "http://localhost:8080",
+  ),
   title: "OFFLINE",
   description:
     "text one sentence, get people together. one shot at the door. taps turn strangers into your people.",

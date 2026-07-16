@@ -21,8 +21,8 @@ export default function ShotGallery({
   return (
     <div>
       <p className="mb-3 font-quote text-sm italic text-smoke">
-        your film roll. each frame is one hang. people only see the ones they
-        went to too <span className="text-ink">✶</span>
+        people only see the frames from hangs you shared{" "}
+        <span className="text-ink">✶</span>
       </p>
       <div className="flex flex-wrap items-start gap-4 pt-1">
         {shots.map((s) => (

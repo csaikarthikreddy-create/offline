@@ -9,6 +9,7 @@ export default function ProfileNavLink({
   hint,
   sub,
   compact = false,
+  tile = false,
 }: {
   href: string;
   label: string;
@@ -16,7 +17,33 @@ export default function ProfileNavLink({
   hint?: string;
   sub?: string;
   compact?: boolean;
+  /** square stat tile — three across on the profile */
+  tile?: boolean;
 }) {
+  if (tile) {
+    return (
+      <Link
+        href={href}
+        className="group flex flex-col items-center justify-center gap-1 border-2 border-ink bg-paper px-2 py-3 text-center transition-colors hover:border-flash"
+      >
+        <span
+          className="tnum text-2xl font-extrabold leading-none text-ink"
+          style={{ fontFamily: "var(--font-display)" }}
+        >
+          {String(count).padStart(2, "0")}
+        </span>
+        <span className="font-mono text-[10px] tracking-widest text-smoke">
+          {label}
+        </span>
+        {sub && (
+          <span className="font-mono text-[9px] tracking-wide text-smoke/70">
+            {sub}
+          </span>
+        )}
+      </Link>
+    );
+  }
+
   if (compact) {
     return (
       <Link
