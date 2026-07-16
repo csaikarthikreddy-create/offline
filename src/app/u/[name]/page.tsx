@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getUser } from "@/lib/session";
 import { publicProfile, memberNumberFor } from "@/lib/services";
@@ -9,7 +8,6 @@ import BackLink from "@/components/BackLink";
 import Polaroid from "@/components/Polaroid";
 import FaceStamp from "@/components/FaceStamp";
 import PublicRecord from "@/components/PublicRecord";
-import SectionLabel from "@/components/SectionLabel";
 
 export const dynamic = "force-dynamic";
 
@@ -26,8 +24,7 @@ export default async function UserProfilePage({
   if (!profile) notFound();
   if (profile.self) redirect("/me");
 
-  const { user, nights, connections, face, stats, isConnected, connectionKind } =
-    profile;
+  const { user, nights, face, stats, isConnected, connectionKind } = profile;
   const showPhone =
     user.showPhone || (isConnected && connectionKind !== "network");
   const showLinkedin =
@@ -150,37 +147,11 @@ export default async function UserProfilePage({
           </div>
         </div>
 
-        {/* right column on laptop: the shared record — the SAME season
-            switcher as your own profile, read-only: passport + hangs scope
-            to one season, then the cast below */}
+        {/* right column: their record, read-only — the season switcher over
+            their passport. no hangs list, no cast: someone's own log and
+            social graph stay theirs. the passport is the shareable flex. */}
         <div className="flex min-w-0 flex-col gap-7 sm:gap-12">
-        <PublicRecord stamps={stamps} nights={nights} />
-
-        <section>
-          <SectionLabel>the cast</SectionLabel>
-          {connections.length === 0 ? (
-            <p className="font-quote italic text-smoke">
-              nobody in the cast yet.
-            </p>
-          ) : (
-            <ul className="flex flex-col gap-2">
-              {connections.map((c) => (
-                <li key={`${c.name}-${c.eventTitle}`}>
-                  <Link
-                    href={`/u/${c.name}`}
-                    className="flex items-baseline justify-between gap-3 border-2 border-ink bg-paper px-3 py-2.5 transition-colors hover:border-pink"
-                  >
-                    <span className="font-bold lowercase">@{c.name}</span>
-                    <span className="shrink-0 font-mono text-[10px] text-smoke">
-                      {c.kind}
-                      {c.eventTitle ? ` · ${c.eventTitle}` : ""}
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+          <PublicRecord stamps={stamps} nights={nights} />
         </div>
       </div>
     </main>

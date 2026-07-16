@@ -144,7 +144,7 @@ export default function SeasonRecord({
                     }}
                     aria-label="rename this season"
                     title="rename this season"
-                    className="shrink-0 font-mono text-[11px] text-smoke transition-colors hover:text-ink"
+                    className="flex h-8 w-8 shrink-0 items-center justify-center border-2 border-ink text-sm text-ink transition-colors hover:bg-ink hover:text-paper"
                   >
                     ✎
                   </button>

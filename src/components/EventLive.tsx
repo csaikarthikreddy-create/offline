@@ -127,13 +127,17 @@ function MessageReactions({
       })}
       {canReact && (
         <div className="relative">
+          {/* a quiet react affordance — revealed on hover (desktop), kept
+              faint on touch; never a boxed ＋ shouting on every line */}
           <button
             type="button"
             onClick={() => setPicking((p) => !p)}
-            aria-label="add a reaction"
-            className="rounded-full border border-ink/20 px-1.5 py-px text-xs leading-none text-smoke transition-colors hover:border-ink hover:text-ink"
+            aria-label="react"
+            className={`text-[11px] leading-none text-smoke/60 transition-opacity hover:text-pink focus-visible:opacity-100 max-sm:opacity-60 sm:opacity-0 sm:group-hover/msg:opacity-100 ${
+              picking ? "opacity-100 text-pink sm:opacity-100" : ""
+            }`}
           >
-            ＋
+            react
           </button>
           {picking && (
             <>
@@ -1089,7 +1093,7 @@ export default function EventLive({
                 initial={reduced ? false : { opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={spring}
-                className="text-sm"
+                className="group/msg text-sm"
               >
                 <div>
                   <span
