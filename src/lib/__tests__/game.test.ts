@@ -138,6 +138,19 @@ describe("week streak", () => {
   });
 });
 
+describe("activity categorizer", () => {
+  it("reads the activity off the words the agent wrote", async () => {
+    const { eventActivity } = await import("../activity");
+    expect(eventActivity("doubles at the courts", "tennis, golden hour")).toBe("sports");
+    expect(eventActivity("need a 4th", "")).toBe("sports");
+    expect(eventActivity("dumplings at dusk", "steamy, gold")).toBe("food");
+    expect(eventActivity("rooftop sundowner", "spritzes")).toBe("drinks");
+    expect(eventActivity("saturday hike", "trail, lake")).toBe("outdoors");
+    expect(eventActivity("living room listening party", "vinyl")).toBe("music");
+    expect(eventActivity("something vague", "")).toBe("hang");
+  });
+});
+
 describe("rate limiter", () => {
   it("allows up to max then throws the friendly error", () => {
     for (let i = 0; i < 5; i++) rateLimit("test-key", 5, 60_000, "testing");

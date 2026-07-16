@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { paletteFor, parseDesignSpec } from "@/lib/design-spec";
 import { fmtDate, fmtTime } from "@/lib/dates";
+import { eventActivity, ACTIVITY_GLYPH } from "@/lib/activity";
 import Poster from "./Poster";
 
 export type EventCardData = {
@@ -136,6 +137,9 @@ export default function DiscoverList({
                 )}
               </span>
               <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 font-mono text-[10px] tracking-wide text-smoke">
+                <span title={eventActivity(e.title, e.vibe)}>
+                  {ACTIVITY_GLYPH[eventActivity(e.title, e.vibe)]}
+                </span>
                 <span>
                   {fmtDate(e.startsAt)} · {fmtTime(e.startsAt)}
                 </span>

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { daypart } from "@/lib/daypart";
 import { fmtTime } from "@/lib/dates";
 import type { LiveItem } from "@/lib/services";
+import Countdown from "./Countdown";
 
 /** The "happening now" strip — every clock that's running for you, most
  *  actionable first: tonight's doors, someone waiting on an answer, albums
@@ -9,7 +10,7 @@ import type { LiveItem } from "@/lib/services";
  *  past two of them they fold into one line instead of walling the page. */
 
 function Row({ w }: { w: LiveItem }) {
-  const [href, lead, cta] =
+  const [href, lead, cta]: [string, string, React.ReactNode] =
     w.type === "tonight"
       ? [
           `/e/${w.slug}`,
@@ -38,8 +39,12 @@ function Row({ w }: { w: LiveItem }) {
             ]
           : [
               `/e/${w.slug}`,
-              "🎞 developing",
-              `opens ${fmtTime(w.developsAt)} →`,
+              "🎞 in the darkroom",
+              <>
+                develops in{" "}
+                <Countdown target={w.developsAt} className="tnum text-alarm" />{" "}
+                →
+              </>,
             ];
   return (
     <Link
