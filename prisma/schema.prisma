@@ -17,6 +17,7 @@ model User {
   id           String   @id @default(cuid())
   phone        String   @unique
   name         String   @unique // the username — one word, one person
+  memberNumber Int?     @unique // founding № — minted once in signup order, never re-issued
   showPhone    Boolean  @default(false) // show own number on the profile page
   networkOpen  Boolean  @default(false) // open to network taps at the reveal
   crushOpen    Boolean  @default(true) // open to crush taps — the romantic opt-out
@@ -185,6 +186,18 @@ model ActivityLog {
   objectId   String
   eventId    String?
   meta       String? // json blob
+}
+
+// a roll of film = 12 hangs. auto-titled by the season it spans; the owner
+// can retitle a finished roll like a chapter of their life.
+model Roll {
+  id        String   @id @default(cuid())
+  userId    String
+  index     Int // 0-based roll number for this user
+  name      String? // custom title — null falls back to the season span
+  createdAt DateTime @default(now())
+
+  @@unique([userId, index])
 }
 
 // phone verification codes — one live code per phone, consumed on success

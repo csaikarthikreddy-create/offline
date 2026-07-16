@@ -17,7 +17,7 @@ export default function EventSections({
 }) {
   return (
     <div
-      className={`flex flex-col gap-10 ${
+      className={`flex flex-col gap-7 ${
         columns ? "lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-14" : ""
       }`}
     >

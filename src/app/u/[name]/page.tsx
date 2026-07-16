@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getUser } from "@/lib/session";
-import { publicProfile } from "@/lib/services";
+import { publicProfile, memberNumberFor } from "@/lib/services";
 import { faceSeed } from "@/lib/faces";
 import BackLink from "@/components/BackLink";
 import Polaroid from "@/components/Polaroid";
@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 
 const fmtMonth = (d: Date) =>
   d
-    .toLocaleDateString("en-US", { month: "long", year: "numeric" })
+    .toLocaleDateString("en-US", { month: "short", year: "numeric" })
     .toLowerCase();
 
 const fmtNight = (d: Date) =>
@@ -45,30 +45,32 @@ export default async function UserProfilePage({
     user.showPhone || (isConnected && connectionKind !== "network");
   const showLinkedin =
     isConnected && connectionKind === "network" && !!user.linkedin;
+  const memberNo = await memberNumberFor(user.id);
 
   return (
     <main className="mx-auto flex flex-1 w-full max-w-xl flex-col px-5 py-10 sm:py-12 lg:max-w-6xl lg:px-10">
       <BackLink />
 
-      <p className="font-mono text-[10px] tracking-[0.3em] text-smoke">
-        <span className="text-flash">✶</span> offline{" "}
-        <span className="text-flash">✶</span> member since{" "}
-        {fmtMonth(user.createdAt)}{" "}
-        <span className="text-flash">✶</span>{" "}
-        <span className="bg-butter px-1 text-ink">
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-1.5 font-mono text-[10px] tracking-[0.2em] text-smoke">
+        <span className="text-flash">✶</span>
+        <span className="tnum whitespace-nowrap text-ink">
+          member № {String(memberNo).padStart(4, "0")}
+        </span>
+        <span className="whitespace-nowrap">since {fmtMonth(user.createdAt)}</span>
+        <span className="whitespace-nowrap bg-butter px-1 text-ink">
           {stats.nights} {stats.nights === 1 ? "hang" : "hangs"}
-        </span>{" "}
-        <span className="bg-butter px-1 text-ink">
+        </span>
+        <span className="whitespace-nowrap bg-butter px-1 text-ink">
           {stats.shots} {stats.shots === 1 ? "shot" : "shots"}
-        </span>{" "}
-        <span className="bg-butter px-1 text-ink">
+        </span>
+        <span className="whitespace-nowrap bg-butter px-1 text-ink">
           {stats.people} {stats.people === 1 ? "person" : "people"}
         </span>
       </p>
 
-      <div className="mt-8 flex flex-col gap-10 sm:gap-12 lg:grid lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:items-start lg:gap-x-16">
+      <div className="mt-6 flex flex-col gap-7 sm:gap-12 lg:grid lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:items-start lg:gap-x-16">
         {/* left column on laptop: who they are */}
-        <div className="flex flex-col gap-10 sm:gap-12 lg:sticky lg:top-24">
+        <div className="flex flex-col gap-7 sm:gap-12 lg:sticky lg:top-24">
         <div>
           <h1
             className="break-words text-5xl font-extrabold lowercase leading-[0.92] tracking-tighter text-ink sm:text-6xl"
@@ -86,7 +88,7 @@ export default async function UserProfilePage({
         <div className="flex items-start gap-6 sm:gap-8">
           {face ? (
             <Polaroid
-              src={`/api/avatar/${user.id}`}
+              src={`/api/avatar/${user.id}?v=${face.rsvpId}`}
               caption={face.eventTitle}
               date={face.shotAt}
               size="md"
@@ -132,7 +134,7 @@ export default async function UserProfilePage({
         </div>
 
         {/* right column on laptop: the shared record */}
-        <div className="flex min-w-0 flex-col gap-10 sm:gap-12">
+        <div className="flex min-w-0 flex-col gap-7 sm:gap-12">
         <section>
           <SectionLabel>hangs</SectionLabel>
           {nights.length === 0 ? (
@@ -191,7 +193,8 @@ export default async function UserProfilePage({
                   >
                     <span className="font-bold lowercase">@{c.name}</span>
                     <span className="shrink-0 font-mono text-[10px] text-smoke">
-                      {c.kind} · {c.eventTitle}
+                      {c.kind}
+                      {c.eventTitle ? ` · ${c.eventTitle}` : ""}
                     </span>
                   </Link>
                 </li>

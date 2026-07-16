@@ -3,15 +3,20 @@ import { canViewShot } from "@/lib/services";
 import { getUserId } from "@/lib/session";
 import { db } from "@/lib/db";
 import { readMedia } from "@/lib/storage";
+import { verifyShotLinkToken } from "@/lib/shot-link";
 
-/** Serve a one shot — only if you were at that night too (or it's yours). */
+/** Serve a one shot — only if you were there too (or it's yours).
+ *  `?t=` is the capability path: a signed per-shot token minted when we
+ *  text someone their own print — WhatsApp's fetcher has no cookie. */
 export async function GET(
-  _req: Request,
+  req: Request,
   { params }: { params: Promise<{ rsvpId: string }> },
 ) {
   const { rsvpId } = await params;
-  const viewerId = await getUserId();
-  if (!(await canViewShot(viewerId, rsvpId)))
+  const token = new URL(req.url).searchParams.get("t");
+  const tokenOk = !!token && verifyShotLinkToken(rsvpId, token);
+  const viewerId = tokenOk ? null : await getUserId();
+  if (!tokenOk && !(await canViewShot(viewerId, rsvpId)))
     return NextResponse.json({ error: "not visible" }, { status: 403 });
 
   const r = await db.rsvp.findUnique({ where: { id: rsvpId } });

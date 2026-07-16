@@ -19,7 +19,7 @@ export default function PrivateGate({ canSignIn }: { canSignIn: boolean }) {
           className="mt-3 text-center text-3xl font-extrabold lowercase tracking-tight"
           style={{ fontFamily: "var(--font-display)" }}
         >
-          this night is private
+          this one is private
         </p>
         {canSignIn ? (
           <>

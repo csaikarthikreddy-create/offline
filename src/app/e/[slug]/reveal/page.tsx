@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { db } from "@/lib/db";
-import { hasEventAccess, getEventBySlug, revealFor, TAPS_WINDOW_MS, formatTapsClose } from "@/lib/services";
+import { hasEventAccess, getEventBySlug, revealFor, developAt, TAPS_WINDOW_MS, formatTapsClose } from "@/lib/services";
+import Darkroom from "@/components/Darkroom";
 import { getUserId } from "@/lib/session";
 import { daypart } from "@/lib/daypart";
 import RevealAlbum from "@/components/RevealAlbum";
@@ -25,17 +26,13 @@ export default async function RevealPage({
   if (!(await hasEventAccess(event, viewerId))) notFound();
 
   if (!event.revealedAt) {
+    // the wait IS the product — stage it as a darkroom, not a dead end
     return (
-      <main className="mx-auto flex flex-1 w-full max-w-xl flex-col gap-4 px-5 py-10">
-        <EchoTitle>still developing</EchoTitle>
-        <p className="font-quote italic text-smoke">
-          the shots surface 12 hours after the {daypart(event.startsAt)} starts
-          ✶ let them cook.
-        </p>
-        <Link href={`/e/${slug}`} className="cta-underline w-fit font-mono text-sm">
-          back to the page →
-        </Link>
-      </main>
+      <Darkroom
+        developsAt={developAt(event.startsAt).toISOString()}
+        slug={slug}
+        title={event.title}
+      />
     );
   }
 

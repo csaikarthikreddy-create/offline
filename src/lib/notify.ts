@@ -102,12 +102,34 @@ export async function notify(e: DomainEvent) {
   }
 
   if (e.verb === "reveal.published") {
-    await deliver({
-      eventId: e.eventId,
-      body: `it developed → everyone's one shot is up. tap 💼💘🫶 on the people you met — it's double-blind, so one-sided taps stay secret. mutual? i text you both. 3 days, then it's just an album.`,
-      blast: "checked-in",
-      path: `/e/${e.meta?.slug ?? ""}/reveal`,
+    const body = `it developed → everyone's one shot is up. tap 💼💘🫶 on the people you met — it's double-blind, so one-sided taps stay secret. mutual? i text you both. 3 days, then it's just an album.`;
+    const path = `/e/${e.meta?.slug ?? ""}/reveal`;
+    // group chat gets the announcement…
+    await deliver({ eventId: e.eventId, body, kind: "system" }, [inAppChat]);
+    // …and each person's phone gets THEIR OWN print attached — the
+    // "wait, what app is this" message their group chat sees.
+    const event = await db.event.findUnique({
+      where: { id: e.eventId },
+      include: { rsvps: { include: { user: true } } },
     });
+    if (!event) return;
+    const text = `${body}\n${appUrl()}${path}`;
+    const { sendWhatsAppImage } = await import("./whatsapp");
+    const { shotLinkToken } = await import("./shot-link");
+    await Promise.allSettled(
+      event.rsvps
+        .filter((r) => r.checkedInAt && r.user.phone)
+        .map(async (r) => {
+          if (r.shotData) {
+            const img = `${appUrl()}/api/shot/${r.id}?t=${shotLinkToken(r.id)}`;
+            const ok = await sendWhatsAppImage(r.user.phone, img, text).catch(
+              () => false,
+            );
+            if (ok) return;
+          }
+          await sendWhatsApp(r.user.phone, text);
+        }),
+    );
   }
 
   if (e.verb === "event.starting_soon") {

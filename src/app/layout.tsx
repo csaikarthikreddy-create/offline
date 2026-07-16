@@ -46,7 +46,17 @@ const playfair = Playfair_Display({
   variable: "--font-playfair",
 });
 
+// tolerate a scheme-less NEXT_PUBLIC_APP_URL (e.g. a bare railway domain) —
+// new URL() throws on those and takes every page down with it
+const rawAppUrl = process.env.NEXT_PUBLIC_APP_URL?.trim();
+const appUrl = rawAppUrl
+  ? /^https?:\/\//.test(rawAppUrl)
+    ? rawAppUrl
+    : `https://${rawAppUrl}`
+  : "http://localhost:3000";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(appUrl),
   title: "OFFLINE",
   description:
     "text one sentence, get people together. one shot at the door. taps turn strangers into your people.",
@@ -60,7 +70,12 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#f8de7e",
+  // matches the paper token per scheme; ThemeToggle keeps it in sync when
+  // the user overrides the clock
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#faf8f2" },
+    { media: "(prefers-color-scheme: dark)", color: "#16130e" },
+  ],
 };
 
 export default function RootLayout({

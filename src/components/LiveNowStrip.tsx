@@ -21,10 +21,10 @@ export default function LiveNowStrip({ items }: { items: LiveItem[] }) {
             ? [
                 `/e/${w.slug}`,
                 +w.startsAt > Date.now()
-                  ? `🎟 ${daypart(w.startsAt) === "night" ? "tonight" : `this ${daypart(w.startsAt)}`} ${fmtTime(w.startsAt)}`
+                  ? `✶ ${daypart(w.startsAt) === "night" ? "tonight" : `this ${daypart(w.startsAt)}`} ${fmtTime(w.startsAt)}`
                   : w.checkedIn && !w.tookShot
-                    ? "📸 one shot loaded"
-                    : "🎟 doors are open",
+                    ? "◉ one shot loaded"
+                    : "✶ doors are open",
                 w.checkedIn
                   ? w.tookShot
                     ? "you're in →"
@@ -40,7 +40,7 @@ export default function LiveNowStrip({ items }: { items: LiveItem[] }) {
               : w.type === "taps"
                 ? [
                     `/e/${w.slug}/reveal`,
-                    "⏳ taps open",
+                    "♥ taps open",
                     `${w.myTaps > 0 ? `${w.myTaps} sent · ` : ""}reveal →`,
                   ]
                 : [

@@ -1,10 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { tapAction, untapAction, consentAction, hostToastAction } from "@/app/actions";
 import { CROWD_SHEET_MIN } from "@/lib/crowd-sheet";
 import CrowdContactSheet from "./CrowdContactSheet";
+import { SPRING } from "@/lib/motion";
+import ErrorStamp from "./ErrorStamp";
+import { misprintFor, MISPRINT_LABEL } from "@/lib/stamps";
 /** 12h after start: every One Shot develops at once (staggered grain→image),
  *  then taps — network / crush / bff, double-blind, numbers shared only
  *  after the agent gets a yes from both. */
@@ -213,6 +216,27 @@ export default function RevealAlbum({
       );
   };
 
+  // the develop lottery — deterministic per print, worn proudly
+  const printClasses = (shot: Shot) => {
+    const mp = misprintFor(shot.userId, slug);
+    return [
+      mp === "leak" ? "misprint-leak" : mp === "flare" ? "misprint-flare" : "",
+      shot.guestNumber === 1 ? "first-edge" : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+  };
+  const ghostImg = (shot: Shot) =>
+    misprintFor(shot.userId, slug) === "ghost" ? (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={shot.shotData}
+        alt=""
+        aria-hidden
+        className="pointer-events-none absolute inset-0 z-[2] aspect-3/4 w-full translate-x-[3px] -translate-y-[2px] object-cover opacity-40 mix-blend-screen"
+      />
+    ) : null;
+
   // grid prints are view-only — state shows here, the action lives in the
   // lightbox where the targets are big enough to be deliberate
   const sentBadge = (shot: Shot) => {
@@ -363,11 +387,11 @@ export default function RevealAlbum({
   }, [slug]);
 
   return (
-    <div className="flex flex-col gap-10">
+    <div className="flex flex-col gap-7">
       {/* scarcity is the point — the note doesn't last either */}
       {tapsOpen && hoursLeft !== null && hoursLeft <= 48 && (
         <p className="w-fit border-2 border-ink bg-butter px-3 py-1.5 font-mono text-xs tracking-widest">
-          ⏳ taps close in {hoursLeft <= 1 ? "under an hour" : `${hoursLeft}h`} ♥
+          ✶ taps close in {hoursLeft <= 1 ? "under an hour" : `${hoursLeft}h`} ♥
           shoot your shot
         </p>
       )}
@@ -384,7 +408,7 @@ export default function RevealAlbum({
               or bff. tap everyone you actually met.
             </li>
             <li>
-              <span aria-hidden>🤫</span>{" "}
+              <span aria-hidden>✶</span>{" "}
               <strong>one-sided stays secret forever.</strong> they only find
               out if they tap you back.
             </li>
@@ -476,7 +500,7 @@ export default function RevealAlbum({
                     text →
                   </a>
                 ) : null}{" "}
-                <span className="font-mono text-[9px] text-smoke">({m.kind})</span>
+                <span className="font-mono text-[10px] text-smoke">({m.kind})</span>
               </li>
             ))}
           </ul>
@@ -573,7 +597,8 @@ export default function RevealAlbum({
               }}
             >
               <div className="polaroid-shell flex flex-col">
-                <div className="polaroid-photo relative overflow-hidden">
+                <div className={`polaroid-photo relative overflow-hidden ${printClasses(s)}`}>
+                  {ghostImg(s)}
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={s.shotData}
@@ -635,7 +660,8 @@ export default function RevealAlbum({
             onClick={(e) => e.stopPropagation()}
           >
             <div className="polaroid-shell flex flex-col">
-              <div className="polaroid-photo relative overflow-hidden">
+              <div className={`polaroid-photo relative overflow-hidden ${printClasses(zoom)}`}>
+                {ghostImg(zoom)}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={zoom.shotData}
@@ -669,6 +695,12 @@ export default function RevealAlbum({
                     &ldquo;{zoom.shotNote}&rdquo;
                   </span>
                 )}
+                {misprintFor(zoom.userId, slug) && (
+                  <span className="mt-0.5 font-mono text-[9px] tracking-widest text-flash">
+                    ✶ {MISPRINT_LABEL[misprintFor(zoom.userId, slug)!]} — a
+                    misprint. it developed like this.
+                  </span>
+                )}
               </figcaption>
             </div>
             {tapButtons(zoom)}
@@ -682,11 +714,7 @@ export default function RevealAlbum({
         </div>
       )}
 
-      {error && (
-        <p role="alert" className="text-sm text-vermilion">
-          {error}
-        </p>
-      )}
+      <ErrorStamp>{error}</ErrorStamp>
 
       {/* ephemeral feedback — floats above everything, lightbox included */}
       {notice && (
@@ -695,7 +723,7 @@ export default function RevealAlbum({
             key={notice.msg}
             initial={reduced ? false : { opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ type: "spring", stiffness: 300, damping: 22 }}
+            transition={SPRING}
             role="status"
             className="pointer-events-auto flex items-center gap-3 border-2 border-ink bg-butter px-4 py-2 text-center font-mono text-xs tracking-wide text-night shadow-[3px_3px_0_var(--color-ink)]"
           >

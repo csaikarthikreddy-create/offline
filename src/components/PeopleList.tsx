@@ -3,6 +3,7 @@ import { personalInk } from "@/lib/design-spec";
 import { faceSeed } from "@/lib/faces";
 import FaceStamp from "./FaceStamp";
 import Polaroid from "./Polaroid";
+import { levelName } from "@/lib/stamps";
 
 /** Your people ✶ polaroid rows, no digits on display.
  *  The number stays private behind "text them →" (opens their thread) —
@@ -44,7 +45,7 @@ export default function PeopleList({
       {connections.map((c) => (
         <li
           key={c.id}
-          className="flex items-center gap-3 border-2 border-ink bg-paper/80 p-3 text-ink shadow-[3px_3px_0_var(--color-butter)]"
+          className="flex items-center gap-3 border-2 border-ink bg-paper/80 p-3 text-ink"
         >
           {/* the face ✶ their one-shot polaroid, doodle until they earn it */}
           <Polaroid
@@ -89,7 +90,8 @@ export default function PeopleList({
               )}
               {(c.nightsTogether ?? 1) > 1 && (
                 <span className="whitespace-nowrap bg-butter px-1.5 py-0.5 text-night">
-                  met at {c.nightsTogether} hangs ♥
+                  {/* the ladder only climbs in person */}
+                  {c.nightsTogether} hangs · {levelName(c.nightsTogether ?? 0)} ♥
                 </span>
               )}
               {c.eventTitle && (

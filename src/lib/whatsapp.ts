@@ -83,7 +83,10 @@ export async function findOrCreateUserByPhone(phone: string, nameHint?: string) 
 export const appOrigin = () => {
   const raw = process.env.NEXT_PUBLIC_APP_URL?.trim();
   if (!raw) return "";
-  return raw.replace(/\/$/, "");
+  const base = raw.replace(/\/$/, "");
+  // chat apps only autolink full https urls — a bare domain in the env
+  // var must not leak scheme-less links into messages
+  return /^https?:\/\//i.test(base) ? base : `https://${base}`;
 };
 
 /** Relative event links don't survive a chat app — absolutize them. */
@@ -120,6 +123,48 @@ export function formatWhatsAppBody(text: string, origin?: string): string {
   });
 
   return out.replace(/\n{3,}/g, "\n\n").trim();
+}
+
+/** Send an image (by public URL) with a caption. Same no-op-without-creds
+ *  contract as sendWhatsApp — callers should fall back to a plain text. */
+export async function sendWhatsAppImage(
+  to: string,
+  imageUrl: string,
+  caption: string,
+  origin?: string,
+): Promise<boolean> {
+  const token = process.env.WHATSAPP_TOKEN;
+  const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID;
+  if (!token || !phoneNumberId) {
+    console.warn("[whatsapp] image skipped — no credentials in env");
+    return false;
+  }
+  const res = await fetch(
+    `https://graph.facebook.com/v20.0/${phoneNumberId}/messages`,
+    {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${token}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        messaging_product: "whatsapp",
+        to: canonicalPhone(to),
+        type: "image",
+        image: {
+          link: imageUrl,
+          // whatsapp caps captions at 1024 chars
+          caption: formatWhatsAppBody(caption, origin).slice(0, 1024),
+        },
+      }),
+      signal: AbortSignal.timeout(15000),
+    },
+  );
+  if (!res.ok) {
+    console.error("[whatsapp] image send failed", res.status, await res.text());
+    return false;
+  }
+  return true;
 }
 
 /** Send a text via the Cloud API. No-op (returns false) without credentials.

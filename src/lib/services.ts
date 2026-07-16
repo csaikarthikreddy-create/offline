@@ -486,7 +486,7 @@ export async function myEvents(userId: string) {
     include: {
       host: { select: { id: true, name: true } },
       rsvps: {
-        select: { userId: true, status: true, checkedInAt: true },
+        select: { userId: true, status: true, checkedInAt: true, guestNumber: true },
       },
     },
   });
@@ -1239,6 +1239,28 @@ export async function tap(
   };
 }
 
+/** Founding numbers — a global member №, minted once in signup order and
+ *  never re-issued. Early is provably early, forever. Lazily backfills
+ *  anyone unnumbered (in createdAt order) the first time it's asked. */
+export async function memberNumberFor(userId: string): Promise<number> {
+  const me = await db.user.findUniqueOrThrow({ where: { id: userId } });
+  if (me.memberNumber) return me.memberNumber;
+  const unnumbered = await db.user.findMany({
+    where: { memberNumber: null },
+    orderBy: { createdAt: "asc" },
+    select: { id: true },
+  });
+  const agg = await db.user.aggregate({ _max: { memberNumber: true } });
+  let n = agg._max.memberNumber ?? 0;
+  let mine = 0;
+  for (const u of unnumbered) {
+    n += 1;
+    await db.user.update({ where: { id: u.id }, data: { memberNumber: n } });
+    if (u.id === userId) mine = n;
+  }
+  return mine;
+}
+
 /** Take a tap back — the undo window right after a mis-tap. Only while it's
  *  still one-sided: a mutual tap already told the other person, so there's
  *  nothing left to unsay. */
@@ -1630,6 +1652,7 @@ export async function visibleShots(
     if (await canViewShot(viewerId, r.id)) {
       visible.push({
         rsvpId: r.id,
+        eventId: r.eventId,
         eventTitle: r.event.title,
         shotAt: r.shotAt,
         shotData: mediaUrl(r.shotData!),
@@ -1638,6 +1661,19 @@ export async function visibleShots(
     }
   }
   return visible;
+}
+
+/** Shots taken but not yet developed — they exist, they're just in the
+ *  darkroom until the reveal. Counted so the roll never looks like it
+ *  lost frames. */
+export async function developingShotCount(userId: string) {
+  return db.rsvp.count({
+    where: {
+      userId,
+      shotData: { not: null },
+      event: { revealedAt: null },
+    },
+  });
 }
 
 /** Polaroid face: selfie preferred, else the composite one shot. */
@@ -1764,9 +1800,12 @@ export async function remintUsernameIfNeeded(userId: string) {
 
 /** Everyone in someone's cast — names only, for public profiles. */
 export async function publicCast(userId: string) {
+  // the cast is the PUBLIC graph: crush connections never appear here —
+  // the romantic edge belongs to the two people, full stop.
   const rows = await db.connection.findMany({
     where: {
       connectedAt: { not: null },
+      kind: { not: "crush" },
       OR: [{ aId: userId }, { bId: userId }],
     },
     include: { event: true },
@@ -1780,7 +1819,9 @@ export async function publicCast(userId: string) {
     return {
       name: other?.name ?? "someone",
       kind: c.kind,
-      eventTitle: c.event.title,
+      // an unlisted/private title on a public profile is a leak — the
+      // connection shows, the where stays theirs
+      eventTitle: c.event.visibility === "open" ? c.event.title : null,
       connectedAt: c.connectedAt!,
     };
   });
@@ -1817,6 +1858,7 @@ export async function publicProfile(username: string, viewerId: string) {
               startsAt: true,
               revealedAt: true,
               hostId: true,
+              visibility: true,
             },
           },
         },
@@ -1846,8 +1888,13 @@ export async function publicProfile(username: string, viewerId: string) {
 
   const viewerEventIds = new Set(viewerRsvps.map((r) => r.eventId));
   const nights = new Map<string, PublicNight>();
+  // the stat counts every hang; the LIST only shows nights the viewer may
+  // know exist — open ones, or ones you were both at. an unlisted slug on
+  // a stranger's profile is a door key left in the lock.
+  let totalNights = hostedEvents.length;
 
   for (const e of hostedEvents) {
+    if (e.visibility !== "open" && !viewerEventIds.has(e.id)) continue;
     nights.set(e.id, {
       slug: e.slug,
       title: e.title,
@@ -1863,6 +1910,9 @@ export async function publicProfile(username: string, viewerId: string) {
 
   for (const r of guestRsvps) {
     if (r.event.hostId === user.id) continue;
+    totalNights += 1;
+    if (r.event.visibility !== "open" && !viewerEventIds.has(r.event.id))
+      continue;
     nights.set(r.event.id, {
       slug: r.event.slug,
       title: r.event.title,
@@ -1898,7 +1948,7 @@ export async function publicProfile(username: string, viewerId: string) {
     isConnected: !!link,
     connectionKind: link?.kind ?? null,
     stats: {
-      nights: nightList.length,
+      nights: totalNights,
       hosted: hostedEvents.length,
       shots: shots.length,
       people: connections.length,

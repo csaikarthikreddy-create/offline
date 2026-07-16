@@ -132,7 +132,7 @@ export default function ProfileSettings({
       )}
       {open && (
         <div className="absolute right-0 top-11 z-30 max-h-[calc(100dvh-6rem)] w-80 overflow-y-auto border-2 border-ink bg-paper p-4 shadow-[5px_5px_0_var(--color-butter)]">
-          <p className="mb-3 font-mono text-[10px] tracking-[0.25em] text-smoke">
+          <p className="mb-3 font-mono text-[10px] tracking-[0.3em] text-smoke">
             <span className="text-ink">✶</span> settings
           </p>
 

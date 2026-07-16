@@ -302,7 +302,7 @@ export default async function Image({
                 display: "flex",
               }}
             >
-              {event ? fmtWhen(event.startsAt) : "text one sentence. get a party."}
+              {event ? fmtWhen(event.startsAt) : "text one sentence. get people together."}
             </div>
             <div
               style={{

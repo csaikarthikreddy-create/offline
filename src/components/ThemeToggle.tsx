@@ -28,7 +28,14 @@ export default function ThemeToggle() {
     try {
       localStorage.setItem("offline-theme", m);
     } catch {}
-    document.documentElement.dataset.theme = m === "auto" ? clockTheme() : m;
+    const theme = m === "auto" ? clockTheme() : m;
+    document.documentElement.dataset.theme = theme;
+    // keep the browser chrome the same color as the paper
+    document
+      .querySelectorAll('meta[name="theme-color"]')
+      .forEach((el) =>
+        el.setAttribute("content", theme === "dark" ? "#16130e" : "#faf8f2"),
+      );
   };
 
   const chip = (active: boolean) =>

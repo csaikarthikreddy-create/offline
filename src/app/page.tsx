@@ -1,80 +1,79 @@
+import Link from "next/link";
 import { getUser } from "@/lib/session";
 import { myEvents, splitEventsByDate, liveNow } from "@/lib/services";
+import { daypart } from "@/lib/daypart";
 import LiveNowStrip from "@/components/LiveNowStrip";
 import AgentChat from "@/components/AgentChat";
 import DiscoverList from "@/components/DiscoverList";
 import Landing from "@/components/Landing";
-import EventSections from "@/components/EventSections";
 import Logo from "@/components/Logo";
-import Mission from "@/components/Mission";
 import SectionLabel, { Star } from "@/components/SectionLabel";
 import { agentHistory } from "./actions";
 
 export const dynamic = "force-dynamic";
 
-/** The landing IS the agent. Text one sentence → get people together. */
+/** The "now" page — a member's home. One rule: only what's live in this
+ *  moment. what's running (clocks), the agent, what's next (one card).
+ *  The archive lives on /me — nothing here duplicates it. */
 export default async function Home() {
   const user = await getUser();
   // cold visitors get the pitch; members get the agent
   if (!user) return <Landing />;
-  const history = user ? await agentHistory() : [];
+  const history = await agentHistory();
   const [mine, live] = await Promise.all([myEvents(user.id), liveNow(user.id)]);
-  const { upcoming: myUpcoming, past: myPast } = user
-    ? splitEventsByDate(mine)
-    : { upcoming: [], past: [] };
+  const { upcoming } = splitEventsByDate(mine);
+  const next = upcoming.slice(0, 2);
 
   return (
-    <main className="mx-auto flex flex-1 w-full max-w-xl flex-col gap-10 px-5 py-10 lg:max-w-6xl lg:px-10">
-      <div className="flex flex-col gap-10 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:items-start lg:gap-14">
-        <div className="flex min-w-0 flex-col gap-10">
-          <header>
-            <h1>
-              <Logo size="hero" />
-            </h1>
-            <p className="mt-3 font-quote text-lg italic text-smoke">
-              text one sentence. get people together. phones down at the door.
-              <br />
-              <Star /> every shot develops in 12 hours <Star />
-            </p>
-            <div className="mt-5">
-              <Mission compact />
-            </div>
-          </header>
+    <main className="mx-auto flex flex-1 w-full max-w-xl flex-col gap-8 px-5 py-8 lg:max-w-6xl lg:px-10">
+      {/* who + when — one quiet line, not a hero */}
+      <header className="flex items-baseline justify-between gap-3">
+        <h1>
+          <Logo />
+        </h1>
+        <p className="min-w-0 truncate font-mono text-[10px] tracking-[0.3em] text-smoke">
+          good {daypart(new Date())}, @{user.name}
+        </p>
+      </header>
 
-          {/* the clocks running for you — reveal/taps never hide behind
-              the event page; the latest one is always one tap away */}
+      <div className="flex flex-col gap-8 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:items-start lg:gap-14">
+        <div className="flex min-w-0 flex-col gap-8">
+          {/* the clocks running for you — always first, never below the fold */}
           <LiveNowStrip items={live} />
 
-          <AgentChat
-            joined={!!user}
-            initialHistory={history.map((h) => ({ ...h, role: h.role }))}
-          />
+          {/* the agent — the reason this page exists */}
+          <section>
+            <SectionLabel className="mb-3">text me your plans</SectionLabel>
+            <AgentChat
+              joined
+              initialHistory={history.map((h) => ({ ...h, role: h.role }))}
+            />
+          </section>
         </div>
 
-      {user && (myUpcoming.length > 0 || myPast.length > 0) && (
+        {/* up next — the next thing on your calendar, not your whole archive */}
         <section className="min-w-0 lg:sticky lg:top-24">
-          <SectionLabel>your hangs</SectionLabel>
-          <EventSections
-            upcomingLabel="coming up"
-            pastLabel="past"
-            upcoming={
-              <DiscoverList
-                events={myUpcoming}
-                viewerId={user.id}
-                empty="nothing coming up. text one sentence. that's all it takes."
-              />
-            }
-            past={
-              <DiscoverList
-                events={myPast}
-                viewerId={user.id}
-                past
-                empty="no past hangs yet."
-              />
-            }
-          />
+          <SectionLabel>up next</SectionLabel>
+          {next.length > 0 ? (
+            <>
+              <DiscoverList events={next} viewerId={user.id} empty="" />
+              {upcoming.length > 2 && (
+                <p className="mt-2 font-mono text-[10px] tracking-widest text-smoke">
+                  +{upcoming.length - 2} more coming up
+                </p>
+              )}
+            </>
+          ) : (
+            <p className="font-quote italic text-smoke">
+              nothing on the calendar ✶ one sentence fixes that.
+            </p>
+          )}
+          <p className="mt-3">
+            <Link href="/me/nights" className="cta-underline font-mono text-xs">
+              all your hangs →
+            </Link>
+          </p>
         </section>
-      )}
       </div>
 
       <footer className="mt-auto pt-8">

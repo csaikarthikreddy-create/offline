@@ -46,7 +46,7 @@ export default function DoorQR({ slug }: { slug: string }) {
         rotates in {data.secondsLeft}s · scan to check in
       </p>
       <div className="border-2 border-ink px-4 py-2 text-center">
-        <p className="font-mono text-[9px] tracking-[0.2em] text-smoke">
+        <p className="font-mono text-[10px] tracking-widest text-smoke">
           no camera? they type this
         </p>
         <p className="font-mono text-xl font-bold leading-none tracking-widest">

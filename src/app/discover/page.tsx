@@ -16,13 +16,10 @@ export default async function DiscoverPage() {
   ]);
 
   return (
-    <main className="mx-auto flex flex-1 w-full max-w-xl flex-col gap-10 px-5 py-10 lg:max-w-6xl lg:px-10">
+    <main className="mx-auto flex flex-1 w-full max-w-xl flex-col gap-7 px-5 py-8 lg:max-w-6xl lg:px-10">
       <header>
         <SectionLabel>discover</SectionLabel>
         <EchoTitle>what&apos;s happening</EchoTitle>
-        <p className="mt-2 font-quote text-sm italic text-smoke">
-          upcoming first, then the archive. tap in ✶ no feed, just the calendar.
-        </p>
       </header>
 
       <EventSections
