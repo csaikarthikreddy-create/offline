@@ -1,7 +1,7 @@
 /** Classic instant film — fat white caption band, Caveat handwriting only. */
 
 import type { ReactNode } from "react";
-import { fmtDigicamStamp } from "@/lib/polaroid";
+import { APP_TZ, tzParts } from "@/lib/dates";
 
 type Size = "xs" | "sm" | "md" | "lg";
 
@@ -30,8 +30,15 @@ function fmtDate(d: Date | string) {
       month: "short",
       day: "numeric",
       year: "2-digit",
+      timeZone: APP_TZ,
     })
     .toLowerCase();
+}
+
+/** mm/dd/yyyy in the club's timezone — the orange digicam corner stamp. */
+function digicamStamp(d: Date) {
+  const p = tzParts(d);
+  return `${String(p.month + 1).padStart(2, "0")}/${String(p.day).padStart(2, "0")}/${p.year}`;
 }
 
 export default function Polaroid({
@@ -96,7 +103,7 @@ export default function Polaroid({
               <div aria-hidden className="polaroid-digicam-tint" />
               {when && size !== "xs" && date && (
                 <span className="polaroid-digicam-stamp">
-                  {fmtDigicamStamp(
+                  {digicamStamp(
                     typeof date === "string" ? new Date(date) : date,
                   )}
                 </span>

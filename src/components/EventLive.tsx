@@ -64,6 +64,7 @@ interface LiveState {
     name: string;
     userId: string;
     hasAvatar: boolean;
+    avatarV?: string;
     guestNumber: number;
     status: string;
     checkedIn: boolean;
@@ -265,6 +266,7 @@ function lineupGuests(lineup: LineupGuest[]) {
     name: g.name,
     guestNumber: g.guestNumber,
     hasAvatar: g.hasAvatar,
+    avatarV: g.avatarV,
     soft: g.status === "manifesting",
     checkedIn: g.checkedIn,
   }));
@@ -344,6 +346,7 @@ function CrowdModal({
                 name={g.name}
                 guestNumber={g.guestNumber}
                 hasAvatar={g.hasAvatar}
+                avatarV={g.avatarV}
                 soft={g.status === "manifesting"}
                 checkedIn={g.checkedIn}
                 profileHref={linkable ? `/u/${g.name}` : undefined}
@@ -406,6 +409,7 @@ function CrowdWall({
             name={g.name}
             guestNumber={g.guestNumber}
             hasAvatar={g.hasAvatar}
+            avatarV={g.avatarV}
             soft={g.status === "manifesting"}
             checkedIn={g.checkedIn}
             profileHref={linkable ? `/u/${g.name}` : undefined}
@@ -417,7 +421,7 @@ function CrowdWall({
         <button
           type="button"
           onClick={() => setShowAll(true)}
-          className="mt-4 w-full border-2 border-ink px-4 py-2.5 font-mono text-xs tracking-wide transition-colors hover:border-flash hover:text-flash"
+          className="mt-4 w-full border-2 border-ink px-4 py-2.5 font-mono text-xs tracking-wide transition-colors hover:border-pink hover:text-pink"
         >
           view all {lineup.length} →
         </button>
@@ -448,9 +452,7 @@ function HostConsole({
   const started = new Date(state.startsAt) < new Date();
   return (
     <section>
-      <p className="font-mono text-[10px] tracking-[0.3em] text-smoke">
-        <span className="text-ink">✶</span> you&apos;re the host
-      </p>
+      <SectionLabel>you&apos;re the host</SectionLabel>
       <div className="relative mt-1 w-fit">
         <span
           aria-hidden
@@ -477,7 +479,7 @@ function HostConsole({
       <div className="mt-5 flex items-stretch gap-3">
         <Link
           href={`/e/${slug}/door`}
-          className="group flex min-w-0 flex-1 flex-col border-2 border-ink bg-paper transition-colors hover:border-flash"
+          className="group flex min-w-0 flex-1 flex-col border-2 border-ink bg-paper transition-colors hover:border-pink"
         >
           <div className="flex flex-1 flex-col justify-center px-3.5 py-2.5">
             <span className="font-mono text-[10px] tracking-[0.3em] text-smoke">
@@ -490,7 +492,7 @@ function HostConsole({
               no camera? type this ↑
             </span>
           </div>
-          <div className="flex items-center justify-between border-t-2 border-ink bg-ink px-3.5 py-2 font-mono text-xs text-paper transition-colors group-hover:bg-flash">
+          <div className="flex items-center justify-between border-t-2 border-ink bg-ink px-3.5 py-2 font-mono text-xs text-paper transition-colors group-hover:bg-pink">
             <span>open qr screen</span>
             <span
               aria-hidden
@@ -608,11 +610,28 @@ export default function EventLive({
     }
   }, [slug, inviteKey]);
 
+  // live polling that respects the phone: hidden tabs don't poll at all
+  // (they catch up the moment you come back), and once the night is over
+  // or developed the 4s heartbeat relaxes to 30s.
+  const liveNight =
+    !state ||
+    (!state.revealed &&
+      Date.now() < +new Date(state.startsAt) + DOORS_CLOSE_AFTER_MS);
   useEffect(() => {
     refresh();
-    const id = setInterval(refresh, 4000);
-    return () => clearInterval(id);
-  }, [refresh]);
+    const id = setInterval(() => {
+      if (document.visibilityState === "hidden") return;
+      refresh();
+    }, liveNight ? 4000 : 30000);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [refresh, liveNight]);
 
   // the chat window is a fixed pane — new messages scroll inside it,
   // they never stretch the page. keep the latest line in view.
@@ -728,31 +747,29 @@ export default function EventLive({
               </Link>
             </div>
           ) : (
-          /* rsvp — three honest options */
+          /* rsvp — three honest options, framed so it reads as THE action */
           <div className="flex flex-col gap-3">
-            {declined && (
-              <p className="font-quote italic text-smoke">
-                you said no. changed your mind?
-              </p>
-            )}
-            <div className="flex flex-wrap items-center gap-2">
+            <SectionLabel className="mb-0">
+              {declined ? "changed your mind?" : "will you be there?"}
+            </SectionLabel>
+            <div className="flex items-stretch gap-2">
               <button
                 onClick={() => doRsvp("in")}
-                className="border-2 border-ink bg-ink px-6 py-2.5 text-sm font-bold text-paper transition-colors hover:border-vermilion hover:bg-vermilion"
+                className="flex-1 border-2 border-ink bg-ink px-6 py-3 text-base font-bold text-paper transition-colors hover:border-vermilion hover:bg-vermilion"
               >
-                {state.spotsTaken >= state.capacity ? "join the waitlist" : "yes"}
+                {state.spotsTaken >= state.capacity ? "join the waitlist" : "yes ✶"}
               </button>
               <button
                 onClick={() => doRsvp("manifesting")}
                 title="a soft yes"
-                className="border-2 border-ink bg-butter px-5 py-2.5 text-sm font-semibold transition-colors hover:bg-paper"
+                className="border-2 border-ink bg-butter px-5 py-3 text-base font-semibold transition-colors hover:bg-paper"
               >
                 maybe
               </button>
               <button
                 onClick={() => doRsvp("not_perceived")}
                 title="no hard feelings"
-                className="border-2 border-ink/40 px-5 py-2.5 text-sm text-smoke transition-colors hover:border-ink"
+                className="border-2 border-ink/40 px-5 py-3 text-base text-smoke transition-colors hover:border-ink"
               >
                 no
               </button>
@@ -902,13 +919,16 @@ export default function EventLive({
 
       {/* the crowd — faces, not a list of names */}
       <section>
-        <SectionLabel className="mb-3">
+        <SectionLabel
+          note={
+            !state.lineupHidden && state.lineup.length > 0 ? (
+              <span className="tnum text-flash">
+                {pad(state.lineup.length)}
+              </span>
+            ) : undefined
+          }
+        >
           {crowdLabel(started)}
-          {!state.lineupHidden && state.lineup.length > 0 && (
-            <span className="tnum ml-2 text-flash">
-              {pad(state.lineup.length)}
-            </span>
-          )}
         </SectionLabel>
         <CrowdWall
           lineup={state.lineup}

@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import { fmtDate, fmtTime } from "@/lib/dates";
 import {
   getEventBySlug,
   hasEventAccess,
@@ -15,6 +17,7 @@ import EventEdit from "@/components/EventEdit";
 import EventLive from "@/components/EventLive";
 import InviteManager from "@/components/InviteManager";
 import PrivateGate from "@/components/PrivateGate";
+import SectionLabel from "@/components/SectionLabel";
 
 export const dynamic = "force-dynamic";
 
@@ -51,6 +54,28 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       type: "website",
     },
   };
+}
+
+/** How open the night is, at a glance — a chip in the header. private is
+ *  loud (filled ink), unlisted is quiet, public wears an open outline. */
+function PrivacyChip({ visibility }: { visibility: string }) {
+  if (visibility === "private")
+    return (
+      <span className="border-2 border-ink bg-ink px-1.5 py-0.5 text-paper">
+        ⌗ private
+      </span>
+    );
+  if (visibility === "unlisted")
+    return (
+      <span className="border-2 border-ink bg-butter px-1.5 py-0.5 text-ink">
+        ⌗ unlisted
+      </span>
+    );
+  return (
+    <span className="border-2 border-ink/40 px-1.5 py-0.5 text-smoke">
+      ✶ open to all
+    </span>
+  );
 }
 
 /** The event page: instant, full-bleed, no signup wall — except private
@@ -157,23 +182,40 @@ export default async function EventPage({ params, searchParams }: Props) {
           </div>
 
           <div className="flex min-w-0 flex-col gap-5 lg:gap-8">
-        {!isHost && (
-          <p className="font-mono text-xs tracking-widest text-smoke">
-            <span className="text-ink">✶</span> hosted by {event.host.name}
-            {event.byob ? (
-              <>
-                {" "}
-                <span className="text-ink">✶</span> byob
-              </>
-            ) : null}
+        {/* the header — the at-a-glance anchor: when, who, how open. the
+            address stays off it (it unlocks on a yes, on the ticket). */}
+        <header className="flex flex-col gap-2 border-b-2 border-ink pb-4">
+          <p
+            className="font-display text-2xl font-extrabold lowercase leading-none tracking-tight text-ink"
+          >
+            {fmtDate(event.startsAt)} · {fmtTime(event.startsAt)}
           </p>
-        )}
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 font-mono text-[11px] uppercase tracking-[0.16em]">
+            {!isHost ? (
+              <span className="text-smoke">
+                <span className="text-ink">✶</span> hosted by{" "}
+                <Link href={`/u/${event.host.name}`} className="cta-underline text-ink">
+                  @{event.host.name}
+                </Link>
+              </span>
+            ) : (
+              <span className="text-smoke">
+                <span className="text-ink">✶</span> your night
+              </span>
+            )}
+            <PrivacyChip visibility={event.visibility} />
+            {event.byob && (
+              <span className="border-2 border-ink px-1.5 py-0.5 text-ink">
+                byob
+              </span>
+            )}
+          </div>
+        </header>
 
-        {event.about && (
+        {/* the host wrote this — they don't need it read back to them */}
+        {event.about && !isHost && (
           <section className="border-2 border-ink bg-paper/70 p-4">
-            <p className="mb-1.5 font-mono text-[10px] tracking-[0.3em] text-smoke">
-              <span className="text-flash">✶</span> from the host
-            </p>
+            <SectionLabel>from the host</SectionLabel>
             <p className="whitespace-pre-line font-quote text-base italic leading-relaxed text-ink">
               {event.about}
             </p>

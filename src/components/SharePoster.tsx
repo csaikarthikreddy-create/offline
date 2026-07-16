@@ -228,27 +228,27 @@ export default function SharePoster({
       <div className="flex flex-wrap items-stretch justify-center gap-2">
         <button
           onClick={share}
-          className="flex-1 whitespace-nowrap border-2 border-ink bg-ink px-3 py-2 font-mono text-[11px] tracking-wide text-paper transition-colors hover:border-flash hover:bg-flash"
+          className="flex-1 whitespace-nowrap border-2 border-ink bg-ink px-3 py-2.5 font-mono text-xs font-semibold tracking-wide sm:text-sm text-paper transition-colors hover:border-pink hover:bg-pink"
         >
           ✶ share →
         </button>
         <button
           onClick={rip}
           disabled={ripping}
-          className="flex-1 whitespace-nowrap border-2 border-ink px-3 py-2 font-mono text-[11px] tracking-wide transition-colors hover:bg-ink hover:text-paper disabled:opacity-50"
+          className="flex-1 whitespace-nowrap border-2 border-ink px-3 py-2.5 font-mono text-xs font-semibold tracking-wide sm:text-sm transition-colors hover:bg-ink hover:text-paper disabled:opacity-50"
         >
           {ripping ? "ripping…" : "rip poster ↓"}
         </button>
         <button
           onClick={story}
           disabled={storying}
-          className="flex-1 whitespace-nowrap border-2 border-ink px-3 py-2 font-mono text-[11px] tracking-wide transition-colors hover:bg-ink hover:text-paper disabled:opacity-50"
+          className="flex-1 whitespace-nowrap border-2 border-ink px-3 py-2.5 font-mono text-xs font-semibold tracking-wide sm:text-sm transition-colors hover:bg-ink hover:text-paper disabled:opacity-50"
         >
           {storying ? "printing…" : "ig story ↓"}
         </button>
         <button
           onClick={copy}
-          className="flex-1 whitespace-nowrap border-2 border-ink bg-butter px-3 py-2 font-mono text-[11px] tracking-wide transition-colors hover:bg-paper"
+          className="flex-1 whitespace-nowrap border-2 border-ink bg-butter px-3 py-2.5 font-mono text-xs font-semibold tracking-wide sm:text-sm transition-colors hover:bg-paper"
         >
           {copied ? "copied ✶" : "copy link"}
         </button>

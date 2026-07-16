@@ -86,6 +86,8 @@ export async function GET(
             userId: r.userId,
             hasAvatar:
               !!r.user.avatarRsvpId || (!!event.revealedAt && !!r.shotData),
+            // busts the browser cache the moment someone recasts their face
+            avatarV: r.user.avatarRsvpId ?? "",
             guestNumber: r.guestNumber,
             status: r.status,
             // who's PHYSICALLY here right now is for the list, not for

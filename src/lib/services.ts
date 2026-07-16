@@ -1576,7 +1576,9 @@ export async function revealFor(eventSlug: string, userId: string) {
       userId: r.userId,
       name: r.user.name,
       guestNumber: r.guestNumber,
-      shotData: mediaUrl(r.shotData!),
+      // always a route ref, never inline — legacy base64 shots would
+      // otherwise ship megabytes inside the page payload
+      shotData: `/api/shot/${r.id}`,
       shotNote: r.shotNote,
       shotAt: r.shotAt,
       crushOpen: r.user.crushOpen, // the 💘 button hides on opted-out prints
@@ -1607,8 +1609,8 @@ export async function myShots(userId: string) {
     eventId: r.eventId,
     eventTitle: r.event.title,
     shotAt: r.shotAt,
-    shotData: mediaUrl(r.shotData!),
-    selfieData: r.selfieData ? mediaUrl(r.selfieData) : r.selfieData,
+    shotData: `/api/shot/${r.id}`,
+    selfieData: r.selfieData ? `/api/shot/${r.id}?selfie=1` : null,
   }));
 }
 
@@ -1655,8 +1657,8 @@ export async function visibleShots(
         eventId: r.eventId,
         eventTitle: r.event.title,
         shotAt: r.shotAt,
-        shotData: mediaUrl(r.shotData!),
-        selfieData: r.selfieData ? mediaUrl(r.selfieData) : r.selfieData,
+        shotData: `/api/shot/${r.id}`,
+        selfieData: r.selfieData ? `/api/shot/${r.id}?selfie=1` : null,
       });
     }
   }
@@ -2009,6 +2011,8 @@ export async function myConnections(userId: string) {
       linkedin: connected && c.kind === "network" ? other?.linkedin ?? null : null,
       eventTitle: c.event.title,
       eventSlug: c.event.slug,
+      // when you met — buckets the cast into seasons on the profile
+      eventAt: c.event.startsAt,
       connectedAt: c.connectedAt ?? c.createdAt,
       pending: !connected,
       awaitingMe: !connected && myConsent === null,

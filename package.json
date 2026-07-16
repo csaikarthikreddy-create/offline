@@ -8,6 +8,8 @@
     "start": "next start",
     "db:push": "prisma db push",
     "db:generate": "prisma generate",
+    "seed:ask": "node scripts/seed-demo-ask.mjs",
+    "test": "vitest run",
     "db:sync": "prisma db push && prisma generate",
     "postinstall": "prisma generate",
     "tunnel": "bash scripts/wa-tunnel.sh"
@@ -32,6 +34,7 @@
     "@types/react-dom": "^19",
     "prisma": "^6.11.0",
     "tailwindcss": "^4.1.0",
-    "typescript": "^5.8.0"
+    "typescript": "^5.8.0",
+    "vitest": "^4.1.10"
   }
 }

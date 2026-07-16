@@ -51,7 +51,13 @@ export default function StampDie({
 }) {
   const h = stampHash(id);
   const ink = stampInk(id, rare);
-  const shape = SHAPES[(h >> 9) % SHAPES.length];
+  // long names get a wide rectangular die — circles and long titles don't
+  // mix, which is why real stamp shops cut oblongs for wordy stamps
+  const wordy = label.length > 11;
+  const shape = wordy
+    ? SHAPES[2 + ((h >> 9) % 2)] // rounded-sm | rounded-md
+    : SHAPES[(h >> 9) % SHAPES.length];
+  const width = wordy ? size * 1.35 : size;
   const doubleRing = (h >> 11) % 3 === 0;
   const pressure = faded ? 0.38 : 0.55 + ((h >> 13) % 30) / 100; // ink left on the die
   // some stamps didn't get full pressure — one edge trails off
@@ -69,8 +75,8 @@ export default function StampDie({
       title={sub ? `${label} · ${sub}` : label}
       className={`crayon stamp-ink-real flex flex-col items-center justify-center border-2 p-1 text-center ${shape}`}
       style={{
-        width: size,
-        height: size * (shape === "rounded-[50%/38%]" ? 0.72 : 0.94),
+        width,
+        height: size * (shape === "rounded-[50%/38%]" ? 0.72 : wordy ? 0.8 : 0.94),
         borderColor: ink,
         color: ink,
         opacity: pressure,
@@ -82,29 +88,34 @@ export default function StampDie({
         maskImage: mask,
       }}
     >
-      {/* at real-stamp size the wordmark only fits on the bigger dies —
-          on small ones the ink is the point, not the fine print */}
-      {size > 58 && (
-        <span className="font-mono text-[9px] font-bold leading-none tracking-widest">
-          ✶ offline
-        </span>
-      )}
+      {/* the LABEL is the collectible — it gets the big type, on ONE line,
+          sized to the die. no wordmark: every die saying "offline" made the
+          brand the loudest ink and cut the actual stamp name off the die */}
       {glyph && (
         <span
           className="leading-none"
-          style={{ fontSize: Math.max(11, size * 0.2) }}
+          style={{ fontSize: Math.max(12, size * 0.24) }}
         >
           {glyph}
         </span>
       )}
       <span
-        className="mt-0.5 w-full truncate px-0.5 font-extrabold lowercase leading-none"
-        style={{ fontFamily: "var(--font-display)", fontSize: 9.5 }}
+        className="mt-0.5 w-full truncate px-0.5 text-center font-extrabold lowercase leading-none"
+        style={{
+          fontFamily: "var(--font-display)",
+          // one line, always: scale the type to the label until it fits,
+          // floor at 7px, then let truncate take the tail. ~0.56em/char
+          // for the display face; the die keeps ~10px of border padding.
+          fontSize: Math.max(
+            7,
+            Math.min(11, (width - 10) / (label.length * 0.56)),
+          ),
+        }}
       >
         {label}
       </span>
       {sub && (
-        <span className="mt-0.5 w-full truncate font-mono text-[9px] leading-none tracking-wide">
+        <span className="mt-0.5 w-full truncate text-center font-mono text-[8px] leading-none tracking-wide">
           {sub}
         </span>
       )}

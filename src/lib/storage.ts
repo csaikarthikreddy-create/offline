@@ -11,6 +11,16 @@ import path from "path";
 // deployed: point MEDIA_DIR at the persistent volume (e.g. /data/media)
 const ROOT = process.env.MEDIA_DIR ?? path.join(process.cwd(), ".data", "media");
 
+// an unset MEDIA_DIR in production means shots land on the EPHEMERAL
+// container disk and vanish on the next deploy — loud warning, once.
+if (process.env.NODE_ENV === "production" && !process.env.MEDIA_DIR) {
+  console.warn(
+    "⚠ MEDIA_DIR is not set — one-shot photos are being written to the " +
+      "container's ephemeral disk and WILL BE LOST on redeploy. Point " +
+      "MEDIA_DIR at the persistent volume (e.g. /data/media).",
+  );
+}
+
 const parseDataUrl = (dataUrl: string) => {
   const m = dataUrl.match(/^data:(image\/\w+);base64,(.+)$/s);
   if (!m) throw new Error("not a data url");

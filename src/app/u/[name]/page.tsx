@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { getUser } from "@/lib/session";
 import { publicProfile, memberNumberFor } from "@/lib/services";
 import { faceSeed } from "@/lib/faces";
+import { fmtDate, fmtMonth } from "@/lib/dates";
 import BackLink from "@/components/BackLink";
 import Polaroid from "@/components/Polaroid";
 import FaceStamp from "@/components/FaceStamp";
@@ -10,19 +11,7 @@ import SectionLabel from "@/components/SectionLabel";
 
 export const dynamic = "force-dynamic";
 
-const fmtMonth = (d: Date) =>
-  d
-    .toLocaleDateString("en-US", { month: "short", year: "numeric" })
-    .toLowerCase();
-
-const fmtNight = (d: Date) =>
-  d
-    .toLocaleDateString("en-US", {
-      weekday: "short",
-      month: "short",
-      day: "numeric",
-    })
-    .toLowerCase();
+const fmtNight = fmtDate;
 
 const pad = (n: number) => String(n).padStart(3, "0");
 
@@ -145,7 +134,7 @@ export default async function UserProfilePage({
                 <li key={n.slug}>
                   <Link
                     href={`/e/${n.slug}`}
-                    className="flex items-baseline justify-between gap-3 border-2 border-ink bg-paper px-3 py-2.5 transition-colors hover:border-flash"
+                    className="flex items-baseline justify-between gap-3 border-2 border-ink bg-paper px-3 py-2.5 transition-colors hover:border-pink"
                   >
                     <span className="min-w-0">
                       <span className="block truncate font-bold lowercase">
@@ -189,7 +178,7 @@ export default async function UserProfilePage({
                 <li key={`${c.name}-${c.eventTitle}`}>
                   <Link
                     href={`/u/${c.name}`}
-                    className="flex items-baseline justify-between gap-3 border-2 border-ink bg-paper px-3 py-2.5 transition-colors hover:border-flash"
+                    className="flex items-baseline justify-between gap-3 border-2 border-ink bg-paper px-3 py-2.5 transition-colors hover:border-pink"
                   >
                     <span className="font-bold lowercase">@{c.name}</span>
                     <span className="shrink-0 font-mono text-[10px] text-smoke">

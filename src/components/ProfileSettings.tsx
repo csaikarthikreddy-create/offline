@@ -108,7 +108,7 @@ export default function ProfileSettings({
         aria-expanded={open}
         onClick={() => setOpen(!open)}
         className={`flex h-9 w-9 shrink-0 items-center justify-center border-2 border-ink p-0 transition-colors ${
-          open ? "bg-ink text-paper" : "bg-paper text-ink hover:border-flash"
+          open ? "bg-ink text-paper" : "bg-paper text-ink hover:border-pink"
         }`}
       >
         <svg

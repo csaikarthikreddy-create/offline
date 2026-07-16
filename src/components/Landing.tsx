@@ -65,7 +65,8 @@ function StampRun() {
 /** Sticker bombing — tap anywhere on the hero, leave a mark. The page is
  *  a zine cover, not a billboard; visitors get to deface it a little.
  *  (It also rehearses the one gesture the whole product is named after.) */
-const BOMB = ["✶", "♥", "☻", "byob", "late", "№ 001", "irl"];
+// glyphs only — words made the graffiti read like more copy
+const BOMB = ["✶", "♥", "☻", "✿", "☼", "★", "✌"];
 const BOMB_BG = ["bg-butter", "bg-pink", "bg-paper", "bg-powder"];
 
 interface Mark {
@@ -157,7 +158,7 @@ export default function Landing() {
             animate={{ scale: 1, opacity: 1 }}
             transition={{ ...SPRING, damping: 15 }}
             style={{ left: m.x, top: m.y, rotate: m.rot }}
-            className={`pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-1/2 border-2 border-ink px-1.5 py-0.5 font-mono text-[10px] font-bold lowercase tracking-widest text-night shadow-[2px_2px_0_var(--color-ink)] ${m.bg}`}
+            className={`pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-1/2 border-2 border-ink px-1.5 py-1 text-sm font-bold leading-none text-night shadow-[2px_2px_0_var(--color-ink)] ${m.bg}`}
           >
             {m.label}
           </motion.span>
@@ -239,17 +240,19 @@ export default function Landing() {
             {...drop(0.2)}
             className="relative mx-auto w-full max-w-sm lg:max-w-none"
           >
-            <Sticker className="-left-2 -top-3 bg-butter" rotate={-6} delay={0.5}>
-              no retakes ✶
-            </Sticker>
-            <Sticker
-              className="-right-2 -bottom-2 bg-pink"
-              rotate={3}
-              delay={0.65}
-            >
-              12h reveal
-            </Sticker>
-            <div className="rotate-2 border-2 border-ink shadow-[7px_7px_0_var(--color-butter)] transition-transform hover:rotate-1">
+            {/* stickers pin to the poster frame itself — anchored any higher
+                and they land on the caption below */}
+            <div className="relative rotate-2 border-2 border-ink shadow-[7px_7px_0_var(--color-butter)] transition-transform hover:rotate-1">
+              <Sticker className="-left-2 -top-3 bg-butter" rotate={-6} delay={0.5}>
+                no retakes ✶
+              </Sticker>
+              <Sticker
+                className="-right-2 -bottom-2 bg-pink"
+                rotate={3}
+                delay={0.65}
+              >
+                12h reveal
+              </Sticker>
               <Poster
                 title="dumplings at dusk"
                 startsAt={demoStart}

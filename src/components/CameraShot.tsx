@@ -216,7 +216,7 @@ export default function CameraShot({
                 />
                 <button
                   disabled={noteState === "saving" || !note.trim()}
-                  className="border-2 border-flash/60 px-3 py-2 font-mono text-xs text-paper transition-colors hover:bg-flash disabled:opacity-40"
+                  className="border-2 border-flash/60 px-3 py-2 font-mono text-xs text-paper transition-colors hover:bg-pink disabled:opacity-40"
                 >
                   {noteState === "saving" ? "…" : "sign"}
                 </button>
@@ -338,7 +338,7 @@ export default function CameraShot({
             /* the frame survived — only the upload failed */
             <button
               onClick={retryShot}
-              className="border-2 border-flash px-4 py-2 font-mono text-xs text-paper transition-colors hover:bg-flash"
+              className="border-2 border-flash px-4 py-2 font-mono text-xs text-paper transition-colors hover:bg-pink"
             >
               ↻ send it again
             </button>

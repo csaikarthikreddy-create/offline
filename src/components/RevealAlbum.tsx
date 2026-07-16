@@ -281,7 +281,7 @@ export default function RevealAlbum({
                   ? "border-flash bg-flash/90 text-ink"
                   : locked
                     ? "border-paper/50 text-paper/70"
-                    : "border-paper bg-paper text-ink hover:border-flash hover:bg-flash active:scale-[0.98]"
+                    : "border-paper bg-paper text-ink hover:border-pink hover:bg-pink active:scale-[0.98]"
               }`}
             >
               <span aria-hidden className="text-base">
@@ -447,7 +447,7 @@ export default function RevealAlbum({
               <div className="mt-2 flex gap-2">
                 <button
                   onClick={() => answer(m.id, true)}
-                  className="border-2 border-ink bg-ink px-4 py-1.5 font-mono text-sm text-paper hover:bg-flash hover:border-flash"
+                  className="border-2 border-ink bg-ink px-4 py-1.5 font-mono text-sm text-paper hover:bg-pink hover:border-pink"
                 >
                   yes, share
                 </button>
@@ -791,7 +791,7 @@ export default function RevealAlbum({
               <button
                 type="submit"
                 disabled={toastBusy || !toastDraft.trim()}
-                className="min-h-11 border-2 border-ink bg-ink px-4 py-1.5 font-mono text-sm text-paper transition-colors hover:border-flash hover:bg-flash disabled:opacity-50"
+                className="min-h-11 border-2 border-ink bg-ink px-4 py-1.5 font-mono text-sm text-paper transition-colors hover:border-pink hover:bg-pink disabled:opacity-50"
               >
                 {toastBusy ? "printing…" : "print it ♥"}
               </button>

@@ -51,7 +51,9 @@ export const TOOLS = [
       vibe_words: z
         .string()
         .optional()
-        .describe("2-4 comma-separated vibe words for the poster art"),
+        .describe(
+          "2-4 comma-separated vibe words for the poster art. For activity plans (sports, runs, food runs, road trips, study sessions) lead with ONE matching glyph/emoji so the poster hints at the activity, e.g. '🎾 doubles, golden hour' or '🥟 steamy, loud, gold'",
+        ),
       fine_print: z
         .string()
         .optional()

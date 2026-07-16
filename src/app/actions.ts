@@ -99,6 +99,7 @@ export async function rsvpAction(
 ) {
   return attempt(async () => {
     const user = await requireUser();
+    rateLimit(`rsvp:${user.id}`, 30, 60 * 1000, "rsvp flip-flopping");
     const r = await svc.rsvp(slug, user.id, status, inviteKey);
     revalidatePath(`/e/${slug}`);
     return { guestNumber: r.guestNumber, status: r.status };
@@ -132,6 +133,9 @@ export async function checkinAction(
 ) {
   return attempt(async () => {
     const user = await requireUser();
+    // the tight one: door codes are guessable words — 10 tries a minute
+    // keeps a stranger from brute-forcing their way past the door
+    rateLimit(`checkin:${user.id}`, 10, 60 * 1000, "door knocking");
     const r = await svc.checkInAtDoor(slug, user.id, proof);
     revalidatePath(`/e/${slug}`);
     return { checkedIn: !!r.checkedInAt };
@@ -166,6 +170,7 @@ export async function hostToastAction(slug: string, body: string) {
 export async function tapAction(slug: string, toUserId: string, kind: svc.TapKind) {
   return attempt(async () => {
     const user = await requireUser();
+    rateLimit(`tap:${user.id}`, 60, 60 * 60 * 1000, "tapping");
     const result = await svc.tap(slug, user.id, toUserId, kind);
     revalidatePath(`/e/${slug}/reveal`);
     return result;

@@ -9,7 +9,7 @@ import StampDie, { stampHash } from "./StampDie";
 
 const PER_PAGE = 8;
 
-function StampMark({ s, slot }: { s: Stamp; slot: number }) {
+function StampMark({ s, n, slot }: { s: Stamp; n: number; slot: number }) {
   const h = stampHash(s.id);
 
   // loose 4×2 cells with jitter — scattered, but never piled in one corner
@@ -17,7 +17,7 @@ function StampMark({ s, slot }: { s: Stamp; slot: number }) {
   const row = Math.floor(slot / 4) % 2;
   const left = col * 24 + 3 + (h % 9); // %
   const top = row * 46 + 5 + ((h >> 3) % 14); // %
-  const size = 48 + ((h >> 7) % 20); // 48–68px — actual-stamp small
+  const size = 54 + ((h >> 7) % 18); // 54–72px — actual-stamp small
 
   return (
     <div className="absolute" style={{ left: `${left}%`, top: `${top}%` }}>
@@ -29,6 +29,14 @@ function StampMark({ s, slot }: { s: Stamp; slot: number }) {
         rare={s.rare}
         size={size}
       />
+      {n > 1 && (
+        <span
+          className="tnum absolute -right-1.5 -top-1 font-mono text-[9px] font-bold"
+          style={{ color: s.rare ? "var(--color-pink)" : "var(--color-ink)" }}
+        >
+          ×{n}
+        </span>
+      )}
     </div>
   );
 }
@@ -41,36 +49,71 @@ export default function Passport({ stamps }: { stamps: Stamp[] }) {
       </p>
     );
 
-  const pages: Stamp[][] = [];
-  for (let i = 0; i < stamps.length; i += PER_PAGE)
-    pages.push(stamps.slice(i, i + PER_PAGE));
+  // one season, one page. episode stamps are the diary — every night
+  // prints its own die; rare circumstance stamps aggregate within their
+  // season (×n) instead of wallpapering it. a heavy season overflows onto
+  // a second spread, like a real passport does for a busy country.
+  const seasons: { season: string; dies: Map<string, { s: Stamp; n: number }> }[] =
+    [];
+  for (const s of stamps) {
+    const sn = s.season ?? seasons[seasons.length - 1]?.season ?? "";
+    let g = seasons[seasons.length - 1];
+    if (!g || g.season !== sn) {
+      g = { season: sn, dies: new Map() };
+      seasons.push(g);
+    }
+    const key = s.ep ? s.id : s.label;
+    const d = g.dies.get(key);
+    if (d) d.n += 1;
+    else g.dies.set(key, { s, n: 1 });
+  }
+
+  const pages: {
+    season: string;
+    part: number;
+    parts: number;
+    items: { s: Stamp; n: number }[];
+  }[] = [];
+  for (const g of seasons) {
+    const items = [...g.dies.values()];
+    const parts = Math.ceil(items.length / PER_PAGE);
+    for (let i = 0; i < items.length; i += PER_PAGE)
+      pages.push({
+        season: g.season,
+        part: i / PER_PAGE + 1,
+        parts,
+        items: items.slice(i, i + PER_PAGE),
+      });
+  }
+  const total = pages.reduce((n, p) => n + p.items.length, 0);
 
   return (
     <div>
-      <div
-        className="flex snap-x snap-mandatory overflow-x-auto border-2 border-ink"
-        style={{ scrollbarWidth: "none" }}
-      >
+      {/* the switcher moves between seasons now — the passport just stacks
+          this season's page(s) vertically. no sideways scroll. */}
+      <div className="flex flex-col border-2 border-ink">
         {pages.map((page, p) => (
           <div
             key={p}
-            className="passport-page relative h-48 w-full shrink-0 snap-center overflow-hidden"
+            className="passport-page relative h-48 w-full overflow-hidden"
             style={{
-              borderLeft: p > 0 ? "2px dashed var(--color-hairline)" : undefined,
+              borderTop: p > 0 ? "2px dashed var(--color-hairline)" : undefined,
             }}
           >
-            {page.map((s, i) => (
-              <StampMark key={s.id} s={s} slot={i} />
+            {page.items.map(({ s, n }, i) => (
+              <StampMark key={s.id} s={s} n={n} slot={i} />
             ))}
-            <span className="absolute bottom-1.5 right-3 font-mono text-[9px] tracking-widest text-smoke">
-              pg {p + 1}/{pages.length}
-            </span>
+            {page.parts > 1 && (
+              <span className="absolute bottom-1.5 right-3 font-mono text-[9px] tracking-widest text-smoke">
+                {page.part}/{page.parts}
+              </span>
+            )}
           </div>
         ))}
       </div>
-      {pages.length > 1 && (
+      {total > PER_PAGE && (
         <p className="mt-1.5 text-center font-mono text-[10px] tracking-widest text-smoke">
-          ← flick to flip · {stamps.length} stamps →
+          {total} stamps this season
         </p>
       )}
     </div>

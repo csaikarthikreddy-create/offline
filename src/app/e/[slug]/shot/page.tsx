@@ -32,7 +32,7 @@ export default async function ShotPage({
       <div className="mx-auto flex w-full max-w-xl flex-col gap-6 px-5 py-10">
         <Link
           href={`/e/${slug}`}
-          className="cta-underline w-fit font-mono text-sm text-paper/70 hover:text-flash"
+          className="cta-underline w-fit font-mono text-sm text-paper/70 hover:text-pink"
         >
           ← back to the page
         </Link>

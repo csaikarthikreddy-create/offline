@@ -13,6 +13,7 @@ export default function CrowdChip({
   name,
   guestNumber,
   hasAvatar,
+  avatarV,
   soft,
   checkedIn,
   size = "sm",
@@ -22,6 +23,8 @@ export default function CrowdChip({
   name: string;
   guestNumber: number;
   hasAvatar: boolean;
+  /** avatar cache-buster — changes when they recast their face */
+  avatarV?: string;
   soft: boolean;
   checkedIn: boolean;
   size?: "sm" | "md";
@@ -40,7 +43,11 @@ export default function CrowdChip({
       }
     >
       <Polaroid
-        src={hasAvatar ? `/api/avatar/${userId}` : undefined}
+        src={
+          hasAvatar
+            ? `/api/avatar/${userId}${avatarV ? `?v=${avatarV}` : ""}`
+            : undefined
+        }
         caption={`@${name}`}
         alt={`@${name}`}
         size={size}

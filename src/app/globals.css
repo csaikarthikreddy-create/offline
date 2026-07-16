@@ -37,8 +37,8 @@
   /* the logo's hot pink — the lockup keeps it; chrome doesn't */
   --color-pink: #ff2d92;
 
-  /* misprint echo stroke — soft sky behind headings */
-  --color-echo: #8fc0ea;
+  /* misprint echo stroke — brand pink behind headings, like the logo */
+  --color-echo: #ff2d92;
 
   /* success stamp — riso green. saved states + confirmations only */
   --color-leaf: #00a95c;
@@ -69,7 +69,7 @@
   --color-smoke: #a09786;
   --color-hairline: #383226;
   --color-powder: #27384a;
-  --color-echo: #5d87ad;
+  --color-echo: #ff4da3; /* brand pink, lifted a touch for darkroom paper */
   --color-leaf: #2fbf71; /* brighter so the stamp still reads on darkroom paper */
   --color-alarm: #ff6a52; /* same reason — alarm red lifts on darkroom paper */
 }
@@ -108,9 +108,17 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* one keyboard-focus language everywhere — flash ring, offset, no defaults */
+/* ACCENT ROLES — one rule across the whole app:
+ *   pink  (--color-pink)  = brand + interactive: misprint echoes, links,
+ *                           focus rings, hover states, primary CTAs.
+ *   blue  (--color-flash / --color-vermilion) = live/now/status ONLY:
+ *                           developing, checked-in, live clocks, now-filming.
+ * Hover states are interactive, so hover:*-flash was migrated to pink;
+ * static *-flash stays blue because it signals live state. */
+
+/* one keyboard-focus language everywhere — brand-pink ring, offset */
 :focus-visible {
-  outline: 2px solid var(--color-flash);
+  outline: 2px solid var(--color-pink);
   outline-offset: 2px;
 }
 
@@ -166,15 +174,15 @@ label {
   }
 }
 
-/* underline CTA — pink underline, pink on hover */
+/* underline CTA — brand-pink underline, pink on hover */
 .cta-underline {
-  border-bottom: 3px solid var(--color-flash);
+  border-bottom: 3px solid var(--color-pink);
   padding-bottom: 2px;
   transition: color 150ms ease-out;
   cursor: pointer;
 }
 .cta-underline:hover {
-  color: var(--color-flash);
+  color: var(--color-pink);
 }
 
 /* stamped card — the unit of UI chrome (stats, door code, chips) */

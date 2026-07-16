@@ -1,21 +1,7 @@
 import Link from "next/link";
 import { paletteFor, parseDesignSpec } from "@/lib/design-spec";
+import { fmtDate, fmtTime } from "@/lib/dates";
 import Poster from "./Poster";
-
-const fmtDate = (d: Date) =>
-  d
-    .toLocaleDateString("en-US", {
-      weekday: "short",
-      month: "short",
-      day: "numeric",
-    })
-    .toLowerCase();
-
-const fmtTime = (d: Date) =>
-  d
-    .toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })
-    .toLowerCase()
-    .replace(" ", "");
 
 export type EventCardData = {
   id: string;
@@ -31,6 +17,7 @@ export type EventCardData = {
   address?: string | null;
   addressOnPoster?: boolean;
   byob?: boolean;
+  visibility?: string;
   designSpec?: string | null;
   host: { id: string; name: string };
   rsvps: { userId: string; status: string; checkedInAt: Date | null }[];
@@ -65,6 +52,14 @@ export default function DiscoverList({
       {events.map((e) => {
         const inCount = guestCount(e, e.host.id);
         const spotsLeft = Math.max(0, e.capacity - inCount);
+        // no "ask" config — urgency is derived: anything starting inside a
+        // day with a few open spots IS a "need one more", whether it's a
+        // tennis 4th, a dinner +2, or a seat in the car
+        const needsPeople =
+          !past &&
+          spotsLeft > 0 &&
+          spotsLeft <= 3 &&
+          +e.startsAt - Date.now() < 24 * 3600000;
         const hosting = viewerId === e.host.id;
         const mine = viewerId
           ? e.rsvps.find((r) => r.userId === viewerId)
@@ -124,15 +119,21 @@ export default function DiscoverList({
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="flex items-baseline justify-between gap-3">
                 <span className="min-w-0 truncate font-bold">{e.title}</span>
-                <span className="tnum shrink-0 font-mono text-xs text-smoke">
-                  {past
-                    ? e.revealedAt
-                      ? "developed"
-                      : "happened"
-                    : spotsLeft > 0
-                      ? `${spotsLeft} left`
-                      : "full"}
-                </span>
+                {needsPeople ? (
+                  <span className="tnum shrink-0 bg-pink px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-wide text-night">
+                    needs {spotsLeft} more
+                  </span>
+                ) : (
+                  <span className="tnum shrink-0 font-mono text-xs text-smoke">
+                    {past
+                      ? e.revealedAt
+                        ? "developed"
+                        : "happened"
+                      : spotsLeft > 0
+                        ? `${spotsLeft} left`
+                        : "full"}
+                  </span>
+                )}
               </span>
               <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 font-mono text-[10px] tracking-wide text-smoke">
                 <span>
@@ -140,6 +141,18 @@ export default function DiscoverList({
                 </span>
                 <span className="text-ink/30">·</span>
                 <span>@{e.host.name}</span>
+                {/* flag closed nights — open ones need no chip (discover is
+                    all-open anyway); private/unlisted are the ones to spot */}
+                {e.visibility === "private" && (
+                  <span className="bg-ink px-1 uppercase tracking-wider text-paper">
+                    private
+                  </span>
+                )}
+                {e.visibility === "unlisted" && (
+                  <span className="bg-butter px-1 uppercase tracking-wider text-ink">
+                    unlisted
+                  </span>
+                )}
                 {hosting && <span className="text-flash">hosting</span>}
                 {inside && !hosting && (
                   <span className="text-flash">inside</span>

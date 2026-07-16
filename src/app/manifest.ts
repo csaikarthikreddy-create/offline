@@ -7,11 +7,17 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "the invite link that puts phones down",
     start_url: "/",
     display: "standalone",
-    background_color: "#fafafa",
-    theme_color: "#0a0a0a",
+    // match the paper token so the install splash isn't a stranger's white
+    background_color: "#faf8f2",
+    theme_color: "#faf8f2",
     icons: [
       { src: "/favicon.gif", sizes: "32x32", type: "image/gif" },
-      { src: "/apple-icon", sizes: "180x180", type: "image/png" },
+      {
+        src: "/apple-icon",
+        sizes: "180x180",
+        type: "image/png",
+        purpose: "any",
+      },
     ],
   };
 }
