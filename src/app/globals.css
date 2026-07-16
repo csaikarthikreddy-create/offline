@@ -14,7 +14,7 @@
   --color-paper: #faf8f2;
   --color-night: #211d17;
   --color-ink: #211d17;
-  --color-smoke: #7a756c;
+  --color-smoke: #6b665d; /* darkened for WCAG AA on paper (was #7a756c) */
   --color-hairline: #e8e4da;
 
   /* the accent — dusty sky blue: CTAs, stamps, "inside", counters */
@@ -120,6 +120,19 @@ body {
 :focus-visible {
   outline: 2px solid var(--color-pink);
   outline-offset: 2px;
+}
+
+/* honor reduced-motion for CSS animations too (framer-motion is handled in
+ * JS via useReducedMotion) — kills pulse/wiggle/shimmer for those who ask */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 /* loading skeleton — paper shimmer, never a blank beat */

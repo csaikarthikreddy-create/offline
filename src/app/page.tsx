@@ -4,6 +4,7 @@ import { myEvents, splitEventsByDate, liveNow } from "@/lib/services";
 import { daypart } from "@/lib/daypart";
 import LiveNowStrip from "@/components/LiveNowStrip";
 import AgentChat from "@/components/AgentChat";
+import FirstRun from "@/components/FirstRun";
 import DiscoverList from "@/components/DiscoverList";
 import Landing from "@/components/Landing";
 import Logo from "@/components/Logo";
@@ -29,6 +30,8 @@ export default async function Home({
   const [mine, live] = await Promise.all([myEvents(user.id), liveNow(user.id)]);
   const { upcoming } = splitEventsByDate(mine);
   const next = upcoming.slice(0, 2);
+  // brand-new member (no events yet, no agent chats) → show the loop once
+  const isNew = mine.length === 0 && history.length === 0;
 
   return (
     <main className="mx-auto flex flex-1 w-full max-w-xl flex-col gap-8 px-5 py-8 lg:max-w-6xl lg:px-10">
@@ -44,6 +47,8 @@ export default async function Home({
 
       <div className="flex flex-col gap-8 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:items-start lg:gap-14">
         <div className="flex min-w-0 flex-col gap-8">
+          {/* first-timers get the 30-second loop, once */}
+          {isNew && <FirstRun />}
           {/* the clocks running for you — always first, never below the fold */}
           <LiveNowStrip items={live} />
 

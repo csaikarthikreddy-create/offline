@@ -5,6 +5,7 @@ import {
   isFullMoon,
   misprintFor,
   levelName,
+  weekStreak,
   ROLL_FRAMES,
 } from "../stamps";
 import { daypart } from "../daypart";
@@ -112,6 +113,28 @@ describe("develop lottery + ladder", () => {
     expect(levelName(2)).toBe("not a coincidence");
     expect(levelName(5)).toBe("your people");
     expect(levelName(10)).toBe("day ones");
+  });
+});
+
+describe("week streak", () => {
+  const now = new Date("2026-07-15T12:00:00Z"); // a Wednesday
+  const wksAgo = (n: number) => new Date(+now - n * 7 * 86400000);
+
+  it("counts consecutive weeks back from now", () => {
+    expect(weekStreak([now, wksAgo(1), wksAgo(2)], now)).toBe(3);
+  });
+
+  it("a gap breaks it", () => {
+    expect(weekStreak([now, wksAgo(1), wksAgo(3)], now)).toBe(2);
+  });
+
+  it("the current week is grace — last week still counts", () => {
+    expect(weekStreak([wksAgo(1), wksAgo(2)], now)).toBe(2);
+  });
+
+  it("nothing recent = no streak", () => {
+    expect(weekStreak([wksAgo(4), wksAgo(5)], now)).toBe(0);
+    expect(weekStreak([], now)).toBe(0);
   });
 });
 

@@ -3,19 +3,15 @@ import { notFound, redirect } from "next/navigation";
 import { getUser } from "@/lib/session";
 import { publicProfile, memberNumberFor } from "@/lib/services";
 import { faceSeed } from "@/lib/faces";
-import { fmtDate, fmtMonth } from "@/lib/dates";
-import { stampsFor, seasonOf } from "@/lib/stamps";
+import { fmtMonth } from "@/lib/dates";
+import { stampsFor } from "@/lib/stamps";
 import BackLink from "@/components/BackLink";
 import Polaroid from "@/components/Polaroid";
 import FaceStamp from "@/components/FaceStamp";
-import Passport from "@/components/Passport";
+import PublicRecord from "@/components/PublicRecord";
 import SectionLabel from "@/components/SectionLabel";
 
 export const dynamic = "force-dynamic";
-
-const fmtNight = fmtDate;
-
-const pad = (n: number) => String(n).padStart(3, "0");
 
 export default async function UserProfilePage({
   params,
@@ -51,16 +47,6 @@ export default async function UserProfilePage({
     })),
     memberNo,
   );
-  const nightSeasons: { key: string; nights: typeof nights }[] = [];
-  for (const n of nights) {
-    const key = seasonOf(new Date(n.startsAt));
-    let g = nightSeasons.find((x) => x.key === key);
-    if (!g) {
-      g = { key, nights: [] };
-      nightSeasons.push(g);
-    }
-    g.nights.push(n);
-  }
 
   return (
     <main className="mx-auto flex flex-1 w-full max-w-xl flex-col px-5 py-10 sm:py-12 lg:max-w-6xl lg:px-10">
@@ -164,73 +150,11 @@ export default async function UserProfilePage({
           </div>
         </div>
 
-        {/* right column on laptop: the shared record — same language as
-            your own profile: the passport, then hangs in seasons, then cast */}
+        {/* right column on laptop: the shared record — the SAME season
+            switcher as your own profile, read-only: passport + hangs scope
+            to one season, then the cast below */}
         <div className="flex min-w-0 flex-col gap-7 sm:gap-12">
-        {stamps.length > 0 && (
-          <section>
-            <SectionLabel>the passport</SectionLabel>
-            <Passport stamps={stamps} />
-          </section>
-        )}
-
-        <section>
-          <SectionLabel>hangs</SectionLabel>
-          {nights.length === 0 ? (
-            <p className="font-quote italic text-smoke">no hangs yet.</p>
-          ) : (
-            <div className="flex flex-col gap-6">
-              {nightSeasons.map(({ key, nights: seasonNights }) => (
-                <div key={key}>
-                  <SectionLabel
-                    mark={false}
-                    className="mb-2"
-                    note={`${seasonNights.length} ${seasonNights.length === 1 ? "ep" : "eps"}`}
-                  >
-                    {key}
-                  </SectionLabel>
-                  <ul className="flex flex-col gap-2">
-                    {seasonNights.map((n, i) => (
-                      <li key={n.slug}>
-                        <Link
-                          href={`/e/${n.slug}`}
-                          className="flex items-baseline justify-between gap-3 border-2 border-ink bg-paper px-3 py-2.5 transition-colors hover:border-pink"
-                        >
-                          <span className="min-w-0">
-                            <span className="block truncate font-bold lowercase">
-                              <span className="tnum mr-1.5 font-mono text-[10px] text-smoke">
-                                ep {pad(seasonNights.length - i).slice(1)}
-                              </span>
-                              {n.title}
-                            </span>
-                            <span className="font-mono text-[10px] text-smoke">
-                              {fmtNight(n.startsAt)}
-                              {n.hosting
-                                ? " · hosted"
-                                : n.checkedIn
-                                  ? " · inside"
-                                  : n.status === "manifesting"
-                                    ? " · maybe"
-                                    : ""}
-                              {n.shared && (
-                                <span className="text-vermilion"> · you too</span>
-                              )}
-                            </span>
-                          </span>
-                          {n.guestNumber != null && (
-                            <span className="tnum shrink-0 font-mono text-xs text-smoke">
-                              № {pad(n.guestNumber)}
-                            </span>
-                          )}
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
+        <PublicRecord stamps={stamps} nights={nights} />
 
         <section>
           <SectionLabel>the cast</SectionLabel>

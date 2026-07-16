@@ -175,6 +175,36 @@ export const MISPRINT_LABEL: Record<Exclude<Misprint, null>, string> = {
   ghost: "double strike",
 };
 
+// ---------- streaks: momentum, not grinding ----------
+
+/** Consecutive weeks you've walked into at least one hang, counting back
+ *  from now. The current week is a grace week — it doesn't break the streak
+ *  until it ends, so "3 weeks running" holds Monday morning. Weeks start
+ *  Monday (epoch was a Thursday, hence the +4 offset). */
+export function weekStreak(
+  dates: (Date | string | number)[],
+  now: Date | number = new Date(),
+): number {
+  const wk = (d: Date | string | number) =>
+    Math.floor((+new Date(d) / 86400000 + 4) / 7);
+  const attended = new Set(dates.map(wk));
+  const thisWeek = wk(now);
+  // start from the latest week you actually showed up (this week or, if you
+  // haven't yet, last week — the grace)
+  let w = attended.has(thisWeek)
+    ? thisWeek
+    : attended.has(thisWeek - 1)
+      ? thisWeek - 1
+      : null;
+  if (w === null) return 0;
+  let streak = 0;
+  while (attended.has(w)) {
+    streak += 1;
+    w -= 1;
+  }
+  return streak;
+}
+
 // ---------- relationship levels ----------
 
 /** Co-presence ladder — advanced only by being in the same room again. */

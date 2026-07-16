@@ -21,7 +21,7 @@ import FaceStamp from "@/components/FaceStamp";
 import FacePicker from "@/components/FacePicker";
 import SeasonRecord from "@/components/SeasonRecord";
 import { type Frame } from "@/components/FilmRolls";
-import { stampsFor, seasonOf } from "@/lib/stamps";
+import { stampsFor, seasonOf, weekStreak } from "@/lib/stamps";
 import { db } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
@@ -54,6 +54,8 @@ export default async function MePage() {
   // the game layer, all derived: stamps from circumstances, rolls from
   // showing up 12 times, titles from the db (or the season as fallback)
   const chrono = [...stamped].sort((a, b) => +a.startsAt - +b.startsAt);
+  // momentum — consecutive weeks you've shown up (grace for this week)
+  const streak = weekStreak(stamped.map((e) => e.startsAt));
   const shotByEvent = new Map(shots.map((s) => [s.eventId, s.shotData]));
   const rollFrames: Frame[] = chrono.map((e) => ({
     eventId: e.id,
@@ -163,6 +165,11 @@ export default async function MePage() {
                   style={{ background: personalInk(user.name) }}
                 />
               </p>
+              {streak >= 2 && (
+                <p className="mt-2 w-fit border-2 border-ink bg-alarm/10 px-2 py-0.5 font-mono text-[11px] font-bold tracking-widest text-alarm">
+                  🔥 {streak}-week streak
+                </p>
+              )}
               {!face && (
                 <p className="mt-2 font-quote text-sm italic text-smoke">
                   your doodle until you take a one shot.
