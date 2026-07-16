@@ -52,6 +52,7 @@ model Event {
   // open: on discover + link. unlisted: link only, off discover.
   // private: page needs the invite key (?k=), or being host / on the list.
   visibility     String    @default("open")
+  category       String    @default("more") // parties | birthdays | workshops | yoga | sports | more
   inviteKey      String? // capability key for private links — minted on creation
   byob           Boolean   @default(false)
   designSpec     String? // json DesignSpec — llm-extracted (or keyword-inferred) template tokens

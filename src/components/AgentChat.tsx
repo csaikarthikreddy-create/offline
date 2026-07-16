@@ -40,13 +40,16 @@ function Linkify({ text }: { text: string }) {
 export default function AgentChat({
   joined,
   initialHistory,
+  initialInput,
 }: {
   joined: boolean;
   initialHistory: Turn[];
+  /** category CTAs land here with a sentence started — host finishes it */
+  initialInput?: string;
 }) {
   const [isJoined, setIsJoined] = useState(joined);
   const [turns, setTurns] = useState<Turn[]>(initialHistory);
-  const [input, setInput] = useState("");
+  const [input, setInput] = useState(initialInput ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);

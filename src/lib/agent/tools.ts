@@ -62,6 +62,18 @@ export const TOOLS = [
         .describe(
           "the host's original description, verbatim — the invite's design (palette, mood, layout) is extracted from it",
         ),
+      category: z
+        .enum(["parties", "birthdays", "workshops", "yoga", "sports", "more"])
+        .optional()
+        .describe(
+          "browse category the event files under; omit to auto-classify from the description",
+        ),
+      visibility: z
+        .enum(["open", "unlisted", "private"])
+        .optional()
+        .describe(
+          "open = publicly listed under its category (default). private = never listed, guests need the host's invite link. Use private when the host says private, invite-only, or just us.",
+        ),
     }),
     execute: async (ctx, input) => {
       const event = await svc.createEvent(ctx.userId, {
@@ -74,6 +86,8 @@ export const TOOLS = [
         vibe: input.vibe_words,
         finePrint: input.fine_print,
         sourceText: input.source_text,
+        category: input.category,
+        visibility: input.visibility as svc.Visibility | undefined,
       });
       return {
         slug: event.slug,

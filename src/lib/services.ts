@@ -1,4 +1,5 @@
 import { db } from "./db";
+import { classifyCategory, isCategoryId } from "./categories";
 import { daypart } from "./daypart";
 import {
   DOORS_OPEN_BEFORE_MS,
@@ -83,6 +84,8 @@ export interface CreateEventInput {
   finePrint?: string;
   /** open (discover + link) | unlisted (link only) | private (invite key) */
   visibility?: Visibility;
+  /** browse category; omit to auto-classify from the sentence */
+  category?: string;
   /** the host's raw sentence — the design-spec extractor reads this */
   sourceText?: string;
 }
@@ -292,6 +295,13 @@ export async function createEvent(hostId: string, input: CreateEventInput) {
       secretCode: makeCode(),
       visibility: VISIBILITIES.includes(input.visibility!) ? input.visibility! : "open",
       inviteKey: rand(12), // every event gets one, so going private later is instant
+      // explicit pick wins; otherwise the keyword classifier files the sentence
+      category:
+        input.category && isCategoryId(input.category)
+          ? input.category
+          : classifyCategory(
+              input.sourceText?.trim() || [title, input.vibe].filter(Boolean).join(", "),
+            ),
       designSpec: JSON.stringify(spec),
     },
   });
@@ -497,6 +507,21 @@ export async function myEvents(userId: string) {
 export async function discoverEvents() {
   return db.event.findMany({
     where: { startsAt: { gte: new Date() }, visibility: "open" },
+    orderBy: { startsAt: "asc" },
+    include: {
+      host: { select: { id: true, name: true } },
+      rsvps: {
+        select: { userId: true, status: true, checkedInAt: true },
+      },
+    },
+  });
+}
+
+/** Upcoming public events in one browse category — the /c/[category] list.
+ *  Only `open` visibility ever shows here; private nights stay invisible. */
+export async function categoryEvents(category: string) {
+  return db.event.findMany({
+    where: { startsAt: { gte: new Date() }, visibility: "open", category },
     orderBy: { startsAt: "asc" },
     include: {
       host: { select: { id: true, name: true } },

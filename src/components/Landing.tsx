@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { daypart, type Daypart } from "@/lib/daypart";
+import { CATEGORIES } from "@/lib/categories";
+import CategoryCard from "./CategoryCard";
 import Logo from "./Logo";
 import Mission from "./Mission";
 import Poster from "./Poster";
@@ -274,6 +276,18 @@ export default function Landing() {
             </p>
           </motion.div>
         </div>
+
+        {/* browse by scene — every card is a door into a category page */}
+        <section aria-label="browse by category">
+          <p className="mb-3 font-mono text-[10px] font-bold uppercase tracking-[0.3em] text-smoke">
+            ✶ pick your scene
+          </p>
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+            {CATEGORIES.map((c, i) => (
+              <CategoryCard key={c.id} category={c} rotate={((i * 37) % 5) - 2} />
+            ))}
+          </div>
+        </section>
 
         <Mission />
 

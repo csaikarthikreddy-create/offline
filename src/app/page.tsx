@@ -15,10 +15,15 @@ export const dynamic = "force-dynamic";
 /** The "now" page — a member's home. One rule: only what's live in this
  *  moment. what's running (clocks), the agent, what's next (one card).
  *  The archive lives on /me — nothing here duplicates it. */
-export default async function Home() {
+export default async function Home({
+  searchParams,
+}: {
+  searchParams: Promise<{ prefill?: string }>;
+}) {
   const user = await getUser();
   // cold visitors get the pitch; members get the agent
   if (!user) return <Landing />;
+  const { prefill } = await searchParams;
   const history = await agentHistory();
   const [mine, live] = await Promise.all([myEvents(user.id), liveNow(user.id)]);
   const { upcoming } = splitEventsByDate(mine);
@@ -47,6 +52,7 @@ export default async function Home() {
             <AgentChat
               joined
               initialHistory={history.map((h) => ({ ...h, role: h.role }))}
+              initialInput={prefill?.slice(0, 200)}
             />
           </section>
         </div>
