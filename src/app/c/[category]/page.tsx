@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { categoryById, CATEGORIES } from "@/lib/categories";
+import { categoryById } from "@/lib/categories";
 import { categoryEvents } from "@/lib/services";
 import { getUser } from "@/lib/session";
 import { CategoryImage } from "@/components/CategoryCard";
@@ -31,38 +31,27 @@ export default async function CategoryPage({ params }: Props) {
 
   /** CTA → agent chat with a prefilled sentence; cold visitors join first. */
   const createHref = (privately: boolean) => {
-    const sentence = privately ? `${cat.prompt}keep it private — ` : cat.prompt;
+    const sentence = privately ? `${cat.prompt}keep it private, ` : cat.prompt;
     const home = `/?prefill=${encodeURIComponent(sentence)}`;
     return user ? home : `/join?return=${encodeURIComponent(home)}`;
   };
 
   return (
     <main className="mx-auto flex flex-1 w-full max-w-xl flex-col gap-8 px-5 py-8 lg:max-w-6xl lg:px-10">
-      <nav className="flex flex-wrap gap-x-3 gap-y-1">
-        {CATEGORIES.map((c) => (
-          <Link
-            key={c.id}
-            href={`/c/${c.id}`}
-            className={`font-mono text-[10px] lowercase tracking-widest ${
-              c.id === cat.id
-                ? "border-b-2 border-flash font-bold text-ink"
-                : "text-smoke hover:text-ink"
-            }`}
-          >
-            {c.label}
-          </Link>
-        ))}
+      <nav>
+        <Link href="/" className="cta-underline font-mono text-xs">
+          ← everything happening on offline
+        </Link>
       </nav>
 
       <div className="flex flex-col gap-8 lg:grid lg:grid-cols-[minmax(0,440px)_minmax(0,1fr)] lg:items-start lg:gap-14">
-        {/* the pitch — image + one line + the two doors in */}
         <header className="flex flex-col gap-5">
-          <div className="rotate-1 border-2 border-ink shadow-[7px_7px_0_var(--color-butter)]">
-            <CategoryImage category={cat} className="aspect-[4/3] w-full" />
-          </div>
           <div>
             <EchoTitle>{cat.label}</EchoTitle>
             <p className="mt-2 font-quote text-lg italic text-smoke">{cat.blurb}</p>
+          </div>
+          <div className="rotate-1 border-2 border-ink shadow-[7px_7px_0_var(--color-butter)]">
+            <CategoryImage category={cat} className="aspect-[4/3] w-full" />
           </div>
           <div className="flex flex-wrap items-center gap-3.5">
             <Link
@@ -84,7 +73,6 @@ export default async function CategoryPage({ params }: Props) {
           </p>
         </header>
 
-        {/* the public roster for this category */}
         <section className="min-w-0">
           <SectionLabel>public events</SectionLabel>
           <DiscoverList
@@ -94,12 +82,6 @@ export default async function CategoryPage({ params }: Props) {
           />
         </section>
       </div>
-
-      <p className="mt-auto pt-6">
-        <Link href="/discover" className="cta-underline font-mono text-xs">
-          ← everything happening on offline
-        </Link>
-      </p>
     </main>
   );
 }

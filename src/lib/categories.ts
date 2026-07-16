@@ -7,7 +7,7 @@ export interface Category {
   id: CategoryId;
   label: string;
   blurb: string; // the category page's one-liner, lowercase voice
-  image: string; // public path — pages fall back to brand art if missing
+  image: string; // /api/categories/<id>.png — see public/categories/
   /** the sentence the agent input is prefilled with from the category CTA */
   prompt: string;
   /** classifier hints — first category whose keyword hits wins */
@@ -30,7 +30,7 @@ export const CATEGORIES: Category[] = [
     id: "parties",
     label: "parties",
     blurb: "rooftops, ragers, dinner-that-became-a-party. phones down, obviously.",
-    image: "/categories/parties.png",
+    image: "/api/categories/parties.png",
     prompt: "house party saturday night, 30 people, ",
     keywords: [
       "party", "rager", "rooftop", "rave", "dj", "club", "afterparty",
@@ -42,7 +42,7 @@ export const CATEGORIES: Category[] = [
     id: "birthdays",
     label: "birthdays",
     blurb: "another lap around the sun ✶ one shot per guest, cake mandatory.",
-    image: "/categories/birthdays.png",
+    image: "/api/categories/birthdays.png",
     prompt: "birthday party saturday, 20 people, ",
     keywords: ["birthday", "bday", "turning", "cake day", "surprise party"],
   },
@@ -50,7 +50,7 @@ export const CATEGORIES: Category[] = [
     id: "workshops",
     label: "workshops",
     blurb: "make a thing with your hands. leave with proof.",
-    image: "/categories/workshops.png",
+    image: "/api/categories/workshops.png",
     prompt: "pottery workshop sunday afternoon, 10 people, ",
     keywords: [
       "workshop", "class", "pottery", "knit", "crochet", "paint", "ceramics",
@@ -61,7 +61,7 @@ export const CATEGORIES: Category[] = [
     id: "yoga",
     label: "yoga",
     blurb: "breathe in, phones off. the reveal is inner peace (and the album).",
-    image: "/categories/yoga.png",
+    image: "/api/categories/yoga.png",
     prompt: "sunrise yoga in the park saturday, 15 people, ",
     keywords: [
       "yoga", "meditation", "breathwork", "pilates", "sound bath", "stretch",
@@ -72,7 +72,7 @@ export const CATEGORIES: Category[] = [
     id: "sports",
     label: "sports",
     blurb: "pickup games and friendly rivalries. trash talk stays on the field.",
-    image: "/categories/sports.png",
+    image: "/api/categories/sports.png",
     prompt: "pickup soccer saturday morning, 14 people, ",
     keywords: [
       "soccer", "football", "basketball", "cricket", "tennis", "pickleball",
@@ -84,7 +84,7 @@ export const CATEGORIES: Category[] = [
     id: "more",
     label: "more ways to go offline",
     blurb: "walks, jams, stargazing, whatever gets people in one room.",
-    image: "/categories/more.png",
+    image: "/api/categories/more.png",
     prompt: "sunset walk this weekend, 10 people, ",
     keywords: [],
   },

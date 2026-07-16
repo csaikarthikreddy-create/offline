@@ -5,11 +5,16 @@ import { useEffect, useState } from "react";
 import type { Category } from "@/lib/categories";
 import { PALETTES } from "@/lib/design-spec";
 
-/** Category art with a brand-styled fallback: until the host drops the real
- *  illustration into public/categories/, the card renders poster-ink blocks
- *  instead of a broken image — pages work before the assets land.
- *  Probed on mount (not <img onError>) so a 404 that lands before React
- *  hydrates still swaps to the fallback instead of a broken-image glyph. */
+const EXTENSIONS = [".png", ".webp", ".jpg", ".jpeg"];
+
+function imageCandidates(category: Category) {
+  const base = category.image.replace(/\.(png|webp|jpe?g)$/i, "");
+  return EXTENSIONS.map((ext) => `${base}${ext}`);
+}
+
+/** Category art with a brand-styled fallback. Probes png/webp/jpg via the
+ *  categories API (volume + public/). Falls back to poster-ink blocks when
+ *  no file is found. */
 export function CategoryImage({
   category,
   className = "",
@@ -17,17 +22,35 @@ export function CategoryImage({
   category: Category;
   className?: string;
 }) {
-  const [ok, setOk] = useState(false);
+  const [src, setSrc] = useState<string | null>(null);
+
   useEffect(() => {
-    const probe = new Image();
-    probe.onload = () => setOk(true);
-    probe.src = category.image;
-  }, [category.image]);
+    let cancelled = false;
+    const candidates = imageCandidates(category);
+
+    const tryNext = (i: number) => {
+      if (cancelled || i >= candidates.length) {
+        setSrc(null);
+        return;
+      }
+      const probe = new Image();
+      probe.onload = () => {
+        if (!cancelled) setSrc(candidates[i]);
+      };
+      probe.onerror = () => tryNext(i + 1);
+      probe.src = candidates[i];
+    };
+
+    tryNext(0);
+    return () => {
+      cancelled = true;
+    };
+  }, [category]);
 
   const inks = Object.values(PALETTES);
   const ink = inks[category.id.length % inks.length];
 
-  if (!ok)
+  if (!src)
     return (
       <div
         aria-label={category.label}
@@ -47,11 +70,7 @@ export function CategoryImage({
 
   return (
     // eslint-disable-next-line @next/next/no-img-element
-    <img
-      src={category.image}
-      alt={category.label}
-      className={`object-cover ${className}`}
-    />
+    <img src={src} alt={category.label} className={`object-cover ${className}`} />
   );
 }
 
