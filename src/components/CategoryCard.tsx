@@ -74,7 +74,7 @@ export function CategoryImage({
   );
 }
 
-/** One browse card — the landing grid and anywhere else categories surface. */
+/** One browse card — the discover grid and anywhere else categories surface. */
 export default function CategoryCard({
   category,
   rotate = 0,

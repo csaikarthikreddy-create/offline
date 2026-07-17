@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { getUser } from "@/lib/session";
-import { CATEGORIES } from "@/lib/categories";
 import { discoverEvents } from "@/lib/services";
 import { eventActivity, ACTIVITY_GLYPH, type Activity } from "@/lib/activity";
+import CategoryBrowse from "@/components/CategoryBrowse";
 import DiscoverList from "@/components/DiscoverList";
 import SectionLabel, { EchoTitle } from "@/components/SectionLabel";
 
@@ -53,18 +53,7 @@ export default async function DiscoverPage({
         <EchoTitle>what&apos;s happening</EchoTitle>
       </header>
 
-      {/* browse doors — each category has its own page + create flow */}
-      <nav aria-label="categories" className="flex flex-wrap gap-2">
-        {CATEGORIES.map((c) => (
-          <Link
-            key={c.id}
-            href={`/c/${c.id}`}
-            className="border-2 border-ink px-3 py-1.5 font-mono text-[10px] font-bold lowercase tracking-widest transition-colors hover:bg-ink hover:text-paper"
-          >
-            {c.label}
-          </Link>
-        ))}
-      </nav>
+      <CategoryBrowse />
 
       {/* activity filter — only chips for activities actually on the board */}
       {present.size > 1 && (

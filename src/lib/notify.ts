@@ -2,7 +2,6 @@ import { db } from "./db";
 import type { DomainEvent } from "./events";
 import { appOrigin, sendWhatsApp } from "./whatsapp";
 import { recordDelivery } from "./delivery";
-import { sendPushToUser } from "./push";
 
 /** Notifications module — isolated on purpose.
  *  Triggers map domain events → notification intents; adapters deliver them.
@@ -95,6 +94,7 @@ const push: Adapter = async ({ eventId, body, blast, path, kind }) => {
     body,
     url: path ? `${appUrl()}${path}` : "/",
   };
+  const { sendPushToUser } = await import("./push");
   const outcomes = await Promise.all(
     userIds.map((uid) => sendPushToUser(uid, payload)),
   );

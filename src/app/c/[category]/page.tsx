@@ -39,8 +39,8 @@ export default async function CategoryPage({ params }: Props) {
   return (
     <main className="mx-auto flex flex-1 w-full max-w-xl flex-col gap-8 px-5 py-8 lg:max-w-6xl lg:px-10">
       <nav>
-        <Link href="/" className="cta-underline font-mono text-xs">
-          ← everything happening on offline
+        <Link href="/discover" className="cta-underline font-mono text-xs">
+          ← discover
         </Link>
       </nav>
 

@@ -1,5 +1,4 @@
 import { db } from "./db";
-import { notify } from "./notify";
 import { captureError } from "./log";
 
 /** The append-only domain-event stream. Every feature calls emit() —
@@ -30,6 +29,7 @@ export async function emit(e: DomainEvent) {
   // fire-and-forget triggers; a failed notification never breaks the action,
   // but it IS captured now instead of vanishing into the void
   try {
+    const { notify } = await import("./notify");
     await notify(e);
   } catch (err) {
     captureError(err, { where: "notify", verb: e.verb, eventId: e.eventId });

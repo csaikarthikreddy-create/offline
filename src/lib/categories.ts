@@ -1,5 +1,5 @@
 /** The browse taxonomy — Partiful-style categories, offline-flavored.
- *  Client-safe (no db imports): the registry feeds the landing cards,
+ *  Client-safe (no db imports): the registry feeds the discover browse cards,
  *  the /c/[category] pages, the agent's create tool, and the keyword
  *  classifier that files WhatsApp-created events automatically. */
 
