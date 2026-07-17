@@ -1,13 +1,15 @@
 import Link from "next/link";
 import { getUser } from "@/lib/session";
-import { myEvents, splitEventsByDate, liveNow } from "@/lib/services";
+import { myEvents, splitEventsByDate, liveNow, landingStats } from "@/lib/services";
 import { daypart } from "@/lib/daypart";
 import LiveNowStrip from "@/components/LiveNowStrip";
 import AgentChat from "@/components/AgentChat";
+import FirstRun from "@/components/FirstRun";
 import DiscoverList from "@/components/DiscoverList";
 import Landing from "@/components/Landing";
 import Logo from "@/components/Logo";
-import SectionLabel, { Star } from "@/components/SectionLabel";
+import SectionLabel from "@/components/SectionLabel";
+import SiteFooter from "@/components/SiteFooter";
 import { agentHistory } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -18,16 +20,20 @@ export const dynamic = "force-dynamic";
 export default async function Home({
   searchParams,
 }: {
-  searchParams: Promise<{ prefill?: string }>;
+  searchParams: Promise<{ say?: string; prefill?: string }>;
 }) {
   const user = await getUser();
   // cold visitors get the pitch; members get the agent
-  if (!user) return <Landing />;
-  const { prefill } = await searchParams;
+  if (!user) return <Landing stats={await landingStats()} />;
+  // empty states / category CTAs hand their typed sentence here, prefilled
+  const { say, prefill } = await searchParams;
+  const seed = (say ?? prefill)?.slice(0, 200) ?? "";
   const history = await agentHistory();
   const [mine, live] = await Promise.all([myEvents(user.id), liveNow(user.id)]);
   const { upcoming } = splitEventsByDate(mine);
   const next = upcoming.slice(0, 2);
+  // brand-new member (no events yet, no agent chats) → show the loop once
+  const isNew = mine.length === 0 && history.length === 0;
 
   return (
     <main className="mx-auto flex flex-1 w-full max-w-xl flex-col gap-8 px-5 py-8 lg:max-w-6xl lg:px-10">
@@ -43,6 +49,8 @@ export default async function Home({
 
       <div className="flex flex-col gap-8 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:items-start lg:gap-14">
         <div className="flex min-w-0 flex-col gap-8">
+          {/* first-timers get the 30-second loop, once */}
+          {isNew && <FirstRun />}
           {/* the clocks running for you — always first, never below the fold */}
           <LiveNowStrip items={live} />
 
@@ -52,7 +60,7 @@ export default async function Home({
             <AgentChat
               joined
               initialHistory={history.map((h) => ({ ...h, role: h.role }))}
-              initialInput={prefill?.slice(0, 200)}
+              initialInput={seed}
             />
           </section>
         </div>
@@ -82,13 +90,7 @@ export default async function Home({
         </section>
       </div>
 
-      <footer className="mt-auto pt-8">
-        <p className="font-mono text-[10px] tracking-widest text-smoke">
-          one page <Star className="text-smoke" /> one shot{" "}
-          <Star className="text-smoke" /> no feed{" "}
-          <Star className="text-smoke" /> no guilt
-        </p>
-      </footer>
+      <SiteFooter />
     </main>
   );
 }

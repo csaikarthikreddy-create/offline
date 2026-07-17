@@ -8,6 +8,8 @@
     "start": "next start",
     "db:push": "prisma db push",
     "db:generate": "prisma generate",
+    "seed:ask": "node scripts/seed-demo-ask.mjs",
+    "test": "vitest run",
     "db:sync": "prisma db push && prisma generate",
     "postinstall": "prisma generate",
     "tunnel": "bash scripts/wa-tunnel.sh"
@@ -15,6 +17,7 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^0.111.0",
     "@prisma/client": "^6.11.0",
+    "@types/web-push": "^3.6.4",
     "html-to-image": "^1.11.13",
     "jsqr": "^1.4.0",
     "motion": "^12.19.0",
@@ -22,6 +25,7 @@
     "qrcode": "^1.5.4",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
+    "web-push": "^3.6.7",
     "zod": "^4.4.3"
   },
   "devDependencies": {
@@ -32,6 +36,7 @@
     "@types/react-dom": "^19",
     "prisma": "^6.11.0",
     "tailwindcss": "^4.1.0",
-    "typescript": "^5.8.0"
+    "typescript": "^5.8.0",
+    "vitest": "^4.1.10"
   }
 }

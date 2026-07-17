@@ -87,7 +87,7 @@ export default function EventEdit({
   };
 
   const field =
-    "border-2 border-ink bg-paper px-3 py-2 font-mono text-sm outline-none focus:border-flash";
+    "border-2 border-ink bg-paper px-3 py-2 font-mono text-sm outline-none focus:border-pink";
 
   return (
     /* display:contents ✶ the button joins the poster toolbar row;
@@ -179,7 +179,7 @@ export default function EventEdit({
             <button
               type="submit"
               disabled={busy}
-              className="border-2 border-ink bg-ink px-4 py-2 font-mono text-xs text-paper transition-colors hover:bg-flash hover:border-flash disabled:opacity-50"
+              className="border-2 border-ink bg-ink px-4 py-2 font-mono text-xs text-paper transition-colors hover:bg-pink hover:border-pink disabled:opacity-50"
             >
               {busy ? "saving…" : "save changes"}
             </button>

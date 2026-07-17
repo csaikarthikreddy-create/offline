@@ -5,15 +5,19 @@ import { useRouter } from "next/navigation";
 import { updateSettingsAction } from "@/app/actions";
 import SignOutButton from "./SignOutButton";
 import ThemeToggle from "./ThemeToggle";
+import PushToggle from "./PushToggle";
+import AccountData from "./AccountData";
 
 /** Settings live behind a gear — tap consent (network, crushes) + linkedin.
  *  bff has no switch: it's the point of the product, and an unreciprocated
  *  tap is invisible anyway. */
 export default function ProfileSettings({
+  username,
   networkOpen,
   crushOpen,
   linkedin,
 }: {
+  username: string;
   networkOpen: boolean;
   crushOpen: boolean;
   linkedin: string | null;
@@ -108,7 +112,7 @@ export default function ProfileSettings({
         aria-expanded={open}
         onClick={() => setOpen(!open)}
         className={`flex h-9 w-9 shrink-0 items-center justify-center border-2 border-ink p-0 transition-colors ${
-          open ? "bg-ink text-paper" : "bg-paper text-ink hover:border-flash"
+          open ? "bg-ink text-paper" : "bg-paper text-ink hover:border-pink"
         }`}
       >
         <svg
@@ -171,7 +175,7 @@ export default function ProfileSettings({
                   value={li}
                   onChange={(e) => setLi(e.target.value)}
                   placeholder="linkedin.com/in/you"
-                  className={`min-w-0 flex-1 border-2 bg-paper px-2 py-2 font-mono text-xs outline-none transition-colors focus:border-flash ${
+                  className={`min-w-0 flex-1 border-2 bg-paper px-2 py-2 font-mono text-xs outline-none transition-colors focus:border-pink ${
                     liStamp ? "border-leaf" : "border-ink"
                   }`}
                 />
@@ -230,7 +234,15 @@ export default function ProfileSettings({
           </div>
 
           <div className="mt-4 border-t border-hairline pt-3">
+            <PushToggle />
+          </div>
+
+          <div className="mt-4 border-t border-hairline pt-3">
             <SignOutButton className="w-full border-2 border-ink/40 px-3 py-2 font-mono text-xs tracking-wide text-smoke transition-colors hover:border-ink hover:text-ink" />
+          </div>
+
+          <div className="mt-4 border-t border-hairline pt-3">
+            <AccountData username={username} />
           </div>
         </div>
       )}

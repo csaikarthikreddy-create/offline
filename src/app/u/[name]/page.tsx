@@ -1,30 +1,15 @@
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getUser } from "@/lib/session";
 import { publicProfile, memberNumberFor } from "@/lib/services";
 import { faceSeed } from "@/lib/faces";
+import { fmtMonth } from "@/lib/dates";
+import { stampsFor } from "@/lib/stamps";
 import BackLink from "@/components/BackLink";
 import Polaroid from "@/components/Polaroid";
 import FaceStamp from "@/components/FaceStamp";
-import SectionLabel from "@/components/SectionLabel";
+import PublicRecord from "@/components/PublicRecord";
 
 export const dynamic = "force-dynamic";
-
-const fmtMonth = (d: Date) =>
-  d
-    .toLocaleDateString("en-US", { month: "short", year: "numeric" })
-    .toLowerCase();
-
-const fmtNight = (d: Date) =>
-  d
-    .toLocaleDateString("en-US", {
-      weekday: "short",
-      month: "short",
-      day: "numeric",
-    })
-    .toLowerCase();
-
-const pad = (n: number) => String(n).padStart(3, "0");
 
 export default async function UserProfilePage({
   params,
@@ -39,80 +24,115 @@ export default async function UserProfilePage({
   if (!profile) notFound();
   if (profile.self) redirect("/me");
 
-  const { user, nights, connections, face, stats, isConnected, connectionKind } =
-    profile;
+  const { user, nights, face, stats, isConnected, connectionKind } = profile;
   const showPhone =
     user.showPhone || (isConnected && connectionKind !== "network");
   const showLinkedin =
     isConnected && connectionKind === "network" && !!user.linkedin;
   const memberNo = await memberNumberFor(user.id);
 
+  // the shared record, in the same language as your own profile: a passport
+  // of the stamps their visible past nights earned, and hangs in seasons.
+  const pastNights = nights.filter((n) => +n.startsAt < Date.now());
+  const stamps = stampsFor(
+    pastNights.map((n) => ({
+      eventId: n.slug,
+      title: n.title,
+      startsAt: n.startsAt,
+      guestNumber: n.guestNumber,
+      isHost: n.hosting,
+    })),
+    memberNo,
+  );
+
   return (
     <main className="mx-auto flex flex-1 w-full max-w-xl flex-col px-5 py-10 sm:py-12 lg:max-w-6xl lg:px-10">
       <BackLink />
 
-      <p className="flex flex-wrap items-center gap-x-2 gap-y-1.5 font-mono text-[10px] tracking-[0.2em] text-smoke">
-        <span className="text-flash">✶</span>
-        <span className="tnum whitespace-nowrap text-ink">
-          member № {String(memberNo).padStart(4, "0")}
-        </span>
-        <span className="whitespace-nowrap">since {fmtMonth(user.createdAt)}</span>
-        <span className="whitespace-nowrap bg-butter px-1 text-ink">
-          {stats.nights} {stats.nights === 1 ? "hang" : "hangs"}
-        </span>
-        <span className="whitespace-nowrap bg-butter px-1 text-ink">
-          {stats.shots} {stats.shots === 1 ? "shot" : "shots"}
-        </span>
-        <span className="whitespace-nowrap bg-butter px-1 text-ink">
-          {stats.people} {stats.people === 1 ? "person" : "people"}
-        </span>
-      </p>
-
-      <div className="mt-6 flex flex-col gap-7 sm:gap-12 lg:grid lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:items-start lg:gap-x-16">
-        {/* left column on laptop: who they are */}
-        <div className="flex flex-col gap-7 sm:gap-12 lg:sticky lg:top-24">
-        <div>
-          <h1
-            className="break-words text-5xl font-extrabold lowercase leading-[0.92] tracking-tighter text-ink sm:text-6xl"
-            style={{ fontFamily: "var(--font-display)" }}
-          >
-            @{user.name}
-          </h1>
-          {isConnected && (
-            <p className="mt-2 font-mono text-[10px] tracking-widest text-vermilion">
-              you&apos;re connected
-            </p>
-          )}
-        </div>
-
-        <div className="flex items-start gap-6 sm:gap-8">
-          {face ? (
-            <Polaroid
-              src={`/api/avatar/${user.id}?v=${face.rsvpId}`}
-              caption={face.eventTitle}
-              date={face.shotAt}
-              size="md"
-              alt={`@${user.name}`}
-            />
-          ) : (
-            <div className="stamp flex h-36 w-28 shrink-0 items-center justify-center bg-paper p-2">
-              <FaceStamp
-                guestNumber={faceSeed(user.id)}
-                soft={false}
-                checkedIn={false}
-                label={`@${user.name}`}
-                size={72}
+      <div className="mt-2 flex flex-col gap-7 sm:gap-12 lg:grid lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:items-start lg:gap-x-16">
+        {/* left column — mirrors your own profile header: polaroid + name
+            with the pink misprint echo + a clean member line */}
+        <div className="flex flex-col gap-5 lg:sticky lg:top-24">
+          <div className="flex items-center gap-4 sm:gap-6">
+            {face ? (
+              <Polaroid
+                src={`/api/avatar/${user.id}?v=${face.rsvpId}`}
+                caption={face.eventTitle}
+                date={face.shotAt}
+                size="md"
+                alt={`@${user.name}`}
               />
-            </div>
-          )}
-          <div className="min-w-0 flex-1 space-y-2 pt-1 font-mono text-xs text-smoke">
-            {stats.hosted > 0 && (
-              <p>
-                <span className="tnum text-ink">{stats.hosted}</span> hosted
+            ) : (
+              <div className="stamp flex h-36 w-28 shrink-0 items-center justify-center bg-paper p-2">
+                <FaceStamp
+                  guestNumber={faceSeed(user.id)}
+                  soft={false}
+                  checkedIn={false}
+                  label={`@${user.name}`}
+                  size={72}
+                />
+              </div>
+            )}
+            <div className="min-w-0">
+              <div className="relative w-fit max-w-full">
+                <span
+                  aria-hidden
+                  className="echo crayon absolute inset-0 select-none text-3xl font-extrabold lowercase leading-[0.95] tracking-tighter sm:text-5xl"
+                  style={{
+                    fontFamily: "var(--font-display)",
+                    fontWeight: 800,
+                    transform: "translate(3px, 2px)",
+                    WebkitTextStroke: "1.5px var(--color-pink)",
+                  }}
+                >
+                  @{user.name}
+                </span>
+                <h1
+                  className="relative break-words text-3xl font-extrabold lowercase leading-[0.95] tracking-tighter text-ink sm:text-5xl"
+                  style={{ fontFamily: "var(--font-display)", fontWeight: 800 }}
+                >
+                  @{user.name}
+                </h1>
+              </div>
+              <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[10px] tracking-[0.2em] text-smoke">
+                <span className="tnum whitespace-nowrap text-ink">
+                  member № {String(memberNo).padStart(4, "0")}
+                </span>
+                <span className="whitespace-nowrap">
+                  since {fmtMonth(user.createdAt)}
+                </span>
               </p>
+              {isConnected && (
+                <p className="mt-2 w-fit border-2 border-pink bg-pink/10 px-1.5 py-0.5 font-mono text-[10px] tracking-widest text-pink">
+                  ♥ you&apos;re connected
+                </p>
+              )}
+            </div>
+          </div>
+
+          {/* the record at a glance + contact, one tidy strip */}
+          <div className="flex flex-wrap items-center gap-2 font-mono text-[10px] tracking-[0.16em] text-smoke">
+            <span className="whitespace-nowrap bg-butter px-1.5 py-0.5 text-ink">
+              {stats.nights} {stats.nights === 1 ? "hang" : "hangs"}
+            </span>
+            <span className="whitespace-nowrap bg-butter px-1.5 py-0.5 text-ink">
+              {stats.shots} {stats.shots === 1 ? "shot" : "shots"}
+            </span>
+            <span className="whitespace-nowrap bg-butter px-1.5 py-0.5 text-ink">
+              {stats.people} {stats.people === 1 ? "person" : "people"}
+            </span>
+            {stats.hosted > 0 && (
+              <span className="whitespace-nowrap">
+                <span className="tnum text-ink">{stats.hosted}</span> hosted
+              </span>
             )}
             {showPhone && (
-              <p className="tnum break-all text-ink">{user.phone}</p>
+              <a
+                href={`sms:${user.phone?.startsWith("+") ? user.phone : `+${user.phone}`}`}
+                className="cta-underline tnum whitespace-nowrap text-ink"
+              >
+                text them →
+              </a>
             )}
             {showLinkedin && (
               <a
@@ -124,84 +144,14 @@ export default async function UserProfilePage({
                 linkedin →
               </a>
             )}
-            {!face && (
-              <p className="font-quote text-sm italic">
-                no one shot on the wall yet.
-              </p>
-            )}
           </div>
         </div>
-        </div>
 
-        {/* right column on laptop: the shared record */}
+        {/* right column: their record, read-only — the season switcher over
+            their passport. no hangs list, no cast: someone's own log and
+            social graph stay theirs. the passport is the shareable flex. */}
         <div className="flex min-w-0 flex-col gap-7 sm:gap-12">
-        <section>
-          <SectionLabel>hangs</SectionLabel>
-          {nights.length === 0 ? (
-            <p className="font-quote italic text-smoke">no hangs yet.</p>
-          ) : (
-            <ul className="flex flex-col gap-2">
-              {nights.map((n) => (
-                <li key={n.slug}>
-                  <Link
-                    href={`/e/${n.slug}`}
-                    className="flex items-baseline justify-between gap-3 border-2 border-ink bg-paper px-3 py-2.5 transition-colors hover:border-flash"
-                  >
-                    <span className="min-w-0">
-                      <span className="block truncate font-bold lowercase">
-                        {n.title}
-                      </span>
-                      <span className="font-mono text-[10px] text-smoke">
-                        {fmtNight(n.startsAt)}
-                        {n.hosting
-                          ? " · hosted"
-                          : n.checkedIn
-                            ? " · inside"
-                            : n.status === "manifesting"
-                              ? " · maybe"
-                              : ""}
-                        {n.shared && (
-                          <span className="text-vermilion"> · you too</span>
-                        )}
-                      </span>
-                    </span>
-                    {n.guestNumber != null && (
-                      <span className="tnum shrink-0 font-mono text-xs text-smoke">
-                        № {pad(n.guestNumber)}
-                      </span>
-                    )}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
-        <section>
-          <SectionLabel>cast</SectionLabel>
-          {connections.length === 0 ? (
-            <p className="font-quote italic text-smoke">
-              nobody in the cast yet.
-            </p>
-          ) : (
-            <ul className="flex flex-col gap-2">
-              {connections.map((c) => (
-                <li key={`${c.name}-${c.eventTitle}`}>
-                  <Link
-                    href={`/u/${c.name}`}
-                    className="flex items-baseline justify-between gap-3 border-2 border-ink bg-paper px-3 py-2.5 transition-colors hover:border-flash"
-                  >
-                    <span className="font-bold lowercase">@{c.name}</span>
-                    <span className="shrink-0 font-mono text-[10px] text-smoke">
-                      {c.kind}
-                      {c.eventTitle ? ` · ${c.eventTitle}` : ""}
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+          <PublicRecord stamps={stamps} nights={nights} />
         </div>
       </div>
     </main>

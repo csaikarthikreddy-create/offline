@@ -23,7 +23,12 @@ means the WhatsApp webhook gets a stable URL, so the ngrok tunnel is retired.
    |---|---|---|
    | `DATABASE_URL` | `file:/data/offline.db` | sqlite on the volume |
    | `MEDIA_DIR` | `/data/media` | shots/posters on the volume |
-   | `SESSION_SECRET` | `openssl rand -hex 32` output | session cookies — the dev fallback is public knowledge |
+   | `SESSION_SECRET` | `openssl rand -hex 32` output | signs sessions, door tokens, shot links (namespaced). **Required in production** — the app refuses to sign with the dev fallback |
+   | `CRON_SECRET` | `openssl rand -hex 32` output | protects `GET /api/cron`; send as `Authorization: Bearer <secret>` (Vercel Cron does this). **Required in production** or the tick refuses to run |
+   | `APP_TZ` | `America/New_York` | default venue timezone when a host's zone is unknown (event times are stored UTC, shown in this zone) |
+   | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | `npx web-push generate-vapid-keys` | web-push keys; without them push is a silent no-op |
+   | `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | same as `VAPID_PUBLIC_KEY` | exposed to the subscribe button; the toggle hides itself when unset |
+   | `VAPID_SUBJECT` | `mailto:offline@gmail.com` | contact for the push service |
    | `NEXT_PUBLIC_APP_URL` | `https://<your-app>.up.railway.app` | absolute links in WhatsApp replies |
    | `OTP_ENFORCE` | `1` | real codes; without it they print on screen |
    | `WHATSAPP_TOKEN` | from Meta dashboard | outbound sends |
@@ -64,5 +69,6 @@ means the WhatsApp webhook gets a stable URL, so the ngrok tunnel is retired.
 - **When it outgrows testing**: swap SQLite → Postgres (change the prisma
   datasource + `DATABASE_URL`) and `MEDIA_DIR` → S3/R2 (implement the two
   functions in `src/lib/storage.ts`, per the comment there). Nothing else moves.
-- `/api/cron` is unauthenticated (safe — it only runs the scheduled tick).
-  If that bothers you later, add a `CRON_SECRET` check to the route.
+- `/api/cron` is authenticated by `CRON_SECRET` (Bearer header). In production
+  a missing secret makes the route refuse to run; set it and configure your
+  scheduler to send `Authorization: Bearer <CRON_SECRET>`.

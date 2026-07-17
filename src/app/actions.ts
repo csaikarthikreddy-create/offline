@@ -99,6 +99,7 @@ export async function rsvpAction(
 ) {
   return attempt(async () => {
     const user = await requireUser();
+    rateLimit(`rsvp:${user.id}`, 30, 60 * 1000, "rsvp flip-flopping");
     const r = await svc.rsvp(slug, user.id, status, inviteKey);
     revalidatePath(`/e/${slug}`);
     return { guestNumber: r.guestNumber, status: r.status };
@@ -117,6 +118,15 @@ export async function chatSendAction(
   });
 }
 
+/** tap-react on a chat message ✶ the room's low-effort color */
+export async function reactAction(slug: string, messageId: string, emoji: string) {
+  return attempt(async () => {
+    const user = await requireUser();
+    rateLimit(`react:${user.id}`, 60, 60 * 1000, "reacting");
+    return svc.toggleChatReaction(slug, user.id, messageId, emoji);
+  });
+}
+
 /** the "still in? tap yes" one-tap reply */
 export async function stillInAction(slug: string) {
   return attempt(async () => {
@@ -132,6 +142,9 @@ export async function checkinAction(
 ) {
   return attempt(async () => {
     const user = await requireUser();
+    // the tight one: door codes are guessable words — 10 tries a minute
+    // keeps a stranger from brute-forcing their way past the door
+    rateLimit(`checkin:${user.id}`, 10, 60 * 1000, "door knocking");
     const r = await svc.checkInAtDoor(slug, user.id, proof);
     revalidatePath(`/e/${slug}`);
     return { checkedIn: !!r.checkedInAt };
@@ -166,6 +179,7 @@ export async function hostToastAction(slug: string, body: string) {
 export async function tapAction(slug: string, toUserId: string, kind: svc.TapKind) {
   return attempt(async () => {
     const user = await requireUser();
+    rateLimit(`tap:${user.id}`, 60, 60 * 60 * 1000, "tapping");
     const result = await svc.tap(slug, user.id, toUserId, kind);
     revalidatePath(`/e/${slug}/reveal`);
     return result;
@@ -307,10 +321,11 @@ export async function revealNowAction(slug: string) {
   });
 }
 
-export async function agentSendAction(message: string) {
+export async function agentSendAction(message: string, timezone?: string) {
   return attempt(async () => {
     const user = await requireUser();
-    rateLimit(`agent:${user.id}`, 10, 60 * 1000, "agent chatting");
+    rateLimit(`agent:${user.id}`, 10, 60 * 1000, "agent chatting"); // burst
+    await svc.chargeAgentCall(user.id); // durable daily spend cap
     const clean = message.trim().slice(0, 600);
     if (!clean) throw new Error("say something");
 
@@ -326,7 +341,7 @@ export async function agentSendAction(message: string) {
       role: r.role as "user" | "agent",
       body: r.body,
     }));
-    const reply = await runAgent(user, history);
+    const reply = await runAgent(user, history, timezone);
     await db.agentChat.create({
       data: { userId: user.id, role: "agent", body: reply },
     });
@@ -348,4 +363,41 @@ export async function agentHistory() {
     take: 50,
   });
   return rows.map((r) => ({ role: r.role, body: r.body, id: r.id }));
+}
+
+// ---------- account data rights ----------
+
+/** Download everything we hold on you — the export right the policy promises. */
+export async function exportMyDataAction() {
+  return attempt(async () => {
+    const user = await requireUser();
+    return svc.exportUserData(user.id);
+  });
+}
+
+/** Permanently delete the account and all attributable data, then sign out. */
+export async function deleteAccountAction() {
+  return attempt(async () => {
+    const user = await requireUser();
+    await svc.deleteAccount(user.id);
+    await clearSession();
+    revalidatePath("/");
+    revalidatePath("/me");
+  });
+}
+
+// ---------- web push ----------
+
+export async function savePushSubscriptionAction(sub: {
+  endpoint: string;
+  keys: { p256dh: string; auth: string };
+}) {
+  return attempt(async () => {
+    const user = await requireUser();
+    await svc.savePushSubscription(user.id, sub);
+  });
+}
+
+export async function dropPushSubscriptionAction(endpoint: string) {
+  return attempt(() => svc.dropPushSubscription(endpoint));
 }

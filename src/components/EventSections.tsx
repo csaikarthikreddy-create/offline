@@ -22,11 +22,11 @@ export default function EventSections({
       }`}
     >
       <section>
-        <SectionLabel mark={false}>{upcomingLabel}</SectionLabel>
+        <SectionLabel>{upcomingLabel}</SectionLabel>
         {upcoming}
       </section>
       <section>
-        <SectionLabel mark={false}>{pastLabel}</SectionLabel>
+        <SectionLabel>{pastLabel}</SectionLabel>
         {past}
       </section>
     </div>

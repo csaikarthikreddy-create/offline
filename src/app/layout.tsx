@@ -55,15 +55,48 @@ const appUrl = rawAppUrl
     : `https://${rawAppUrl}`
   : "http://localhost:3000";
 
+const TITLE = "OFFLINE ✶ the invite link that puts phones down";
+const DESCRIPTION =
+  "text one sentence, get a real poster-grade invite with rsvp built in. one shot at the door, and the whole night develops 12 hours later. no app, no feed.";
+
 export const metadata: Metadata = {
   metadataBase: new URL(appUrl),
-  title: "OFFLINE",
-  description:
-    "text one sentence, get people together. one shot at the door. taps turn strangers into your people.",
+  title: {
+    default: TITLE,
+    // per-page titles ("about ✶ offline") render as-is; the home page uses
+    // the full default above
+    template: "%s",
+  },
+  description: DESCRIPTION,
+  applicationName: "offline",
+  keywords: [
+    "event invites",
+    "rsvp",
+    "party invite maker",
+    "phones down",
+    "disposable camera",
+    "get togethers",
+  ],
+  authors: [{ name: "offline" }],
   icons: {
     icon: [{ url: "/favicon.gif", type: "image/gif", sizes: "32x32" }],
     shortcut: ["/favicon.gif"],
     apple: [{ url: "/apple-icon", type: "image/png", sizes: "180x180" }],
+  },
+  // the link preview — a paste into imessage/whatsapp/slack unfurls a
+  // branded card, not a gray box. per-event pages override og:image with
+  // their own poster (see e/[slug]/opengraph-image.tsx).
+  openGraph: {
+    type: "website",
+    siteName: "offline",
+    title: TITLE,
+    description: DESCRIPTION,
+    url: appUrl,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: TITLE,
+    description: DESCRIPTION,
   },
 };
 

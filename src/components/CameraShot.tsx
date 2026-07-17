@@ -175,7 +175,7 @@ export default function CameraShot({
         >
           <Sprockets />
           <div className="mx-1 flex aspect-[3/4] flex-col items-center justify-center gap-3 border-2 border-flash/30 bg-[#141414] p-6 text-center">
-            <p className="tnum font-mono text-[10px] tracking-[0.3em] text-vermilion">
+            <p className="tnum font-mono text-[10px] tracking-[0.3em] text-flash">
               frame 01/01 · exposed
             </p>
             <p className="text-3xl font-extrabold">in the can.</p>
@@ -212,11 +212,11 @@ export default function CameraShot({
                   onChange={(e) => setNote(e.target.value.slice(0, 48))}
                   placeholder="sign it ✶ one line for the album (optional)"
                   maxLength={48}
-                  className="min-w-0 flex-1 border-2 border-flash/40 bg-transparent px-3 py-2 text-center font-hand text-lg text-paper outline-none placeholder:font-mono placeholder:text-[10px] placeholder:tracking-widest placeholder:text-paper/40 focus:border-flash"
+                  className="min-w-0 flex-1 border-2 border-flash/40 bg-transparent px-3 py-2 text-center font-hand text-lg text-paper outline-none placeholder:font-mono placeholder:text-[10px] placeholder:tracking-widest placeholder:text-paper/40 focus:border-pink"
                 />
                 <button
                   disabled={noteState === "saving" || !note.trim()}
-                  className="border-2 border-flash/60 px-3 py-2 font-mono text-xs text-paper transition-colors hover:bg-flash disabled:opacity-40"
+                  className="border-2 border-flash/60 px-3 py-2 font-mono text-xs text-paper transition-colors hover:bg-pink disabled:opacity-40"
                 >
                   {noteState === "saving" ? "…" : "sign"}
                 </button>
@@ -267,7 +267,7 @@ export default function CameraShot({
             <div className="absolute bottom-3 left-3 h-7 w-7 border-b-2 border-l-2 border-flash/70" />
             <div className="absolute bottom-3 right-3 h-7 w-7 border-b-2 border-r-2 border-flash/70" />
             <div className="absolute left-1/2 top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border border-flash/50" />
-            <p className="tnum absolute left-3 top-1/2 -translate-y-1/2 font-mono text-[10px] tracking-[0.3em] text-vermilion [writing-mode:vertical-rl]">
+            <p className="tnum absolute left-3 top-1/2 -translate-y-1/2 font-mono text-[10px] tracking-[0.3em] text-flash [writing-mode:vertical-rl]">
               {side === "room" ? "the room · 1/2" : "now you · 2/2"}
             </p>
           </div>
@@ -286,7 +286,7 @@ export default function CameraShot({
                 aria-label="take your one shot"
                 className="group flex h-20 w-20 items-center justify-center rounded-full border-4 border-paper/90 transition-transform active:scale-90"
               >
-                <span className="block h-14 w-14 rounded-full bg-vermilion transition-colors group-hover:bg-[#ff5eb8]" />
+                <span className="block h-14 w-14 rounded-full bg-flash transition-colors group-hover:bg-[#ff5eb8]" />
               </button>
             </div>
           )}
@@ -312,7 +312,7 @@ export default function CameraShot({
                 </span>
                 <span className="mt-1.5 flex items-center justify-between gap-2">
                   <span className="text-lg font-bold">load the film</span>
-                  <span className="font-mono text-vermilion transition-transform group-hover:translate-x-0.5">
+                  <span className="font-mono text-flash transition-transform group-hover:translate-x-0.5">
                     →
                   </span>
                 </span>
@@ -338,7 +338,7 @@ export default function CameraShot({
             /* the frame survived — only the upload failed */
             <button
               onClick={retryShot}
-              className="border-2 border-flash px-4 py-2 font-mono text-xs text-paper transition-colors hover:bg-flash"
+              className="border-2 border-flash px-4 py-2 font-mono text-xs text-paper transition-colors hover:bg-pink"
             >
               ↻ send it again
             </button>

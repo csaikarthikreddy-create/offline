@@ -29,6 +29,7 @@ model User {
   events            Event[]
   rsvps             Rsvp[]
   messages          ChatMessage[]
+  chatReactions     ChatReaction[]
   agentChats        AgentChat[]
   tapsFrom          Tap[]              @relation("tapsFrom")
   tapsTo            Tap[]              @relation("tapsTo")
@@ -65,6 +66,7 @@ model Event {
   posterCardRef   String? // captured render of the real poster — the link preview IS this
   customPosterRef String? // host-uploaded artwork — when set, it IS the poster everywhere
   addressOnPoster Boolean @default(false) // host opt-in: print the address on the public flyer
+  timezone       String? // IANA tz the wall-clock startsAt was entered in (e.g. "America/New_York")
   createdAt      DateTime  @default(now())
 
   rsvps       Rsvp[]
@@ -116,8 +118,8 @@ model Rsvp {
   checkedInAt DateTime?
   checkinVia  String? // qr | code | host — set on knock, kept when stamped
   // the One Shot — exactly one capture, invisible until reveal
-  shotData    String? // composite jpeg data-url (room + selfie inset)
-  selfieData  String? // front-camera jpeg data-url (the polaroid face)
+  shotData    String? // storage ref for the composite jpeg (room + selfie inset) — "media:<key>", NOT inline bytes; see storage.ts
+  selfieData  String? // storage ref for the front-camera jpeg (the polaroid face)
   shotNote    String? // one handwritten line, revealed with the album
   shotAt      DateTime?
   createdAt   DateTime  @default(now())
@@ -132,8 +134,24 @@ model ChatMessage {
   userId    String? // null = the agent
   user      User?    @relation(fields: [userId], references: [id])
   body      String
-  kind      String   @default("chat") // chat | reminder | system
+  kind      String   @default("chat") // chat | reminder | system | spark
   createdAt DateTime @default(now())
+
+  reactions ChatReaction[]
+}
+
+// tap-reactions on a chat message — the room's low-effort "alive" signal.
+// no photos in the chat (those wait for the reveal); this is the color.
+model ChatReaction {
+  id        String      @id @default(cuid())
+  messageId String
+  message   ChatMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User        @relation(fields: [userId], references: [id])
+  emoji     String
+  createdAt DateTime    @default(now())
+
+  @@unique([messageId, userId, emoji])
 }
 
 // pre-event host <-> agent conversation (the "text the agent" surface)
@@ -209,4 +227,41 @@ model OtpCode {
   expiresAt DateTime
   attempts  Int      @default(0)
   createdAt DateTime @default(now())
+}
+
+// per-user, per-day agent spend counter — a durable budget the in-memory
+// burst limiter can't provide. Survives deploys and works across instances.
+model AgentUsage {
+  id    String @id @default(cuid())
+  key   String // "<userId>:<yyyy-mm-dd>"
+  count Int    @default(0)
+
+  @@unique([key])
+}
+
+// delivery ledger — every outbound notification (in-app / whatsapp / push)
+// records whether it actually went out, so silent failures become visible.
+model DeliveryLog {
+  id      String   @id @default(cuid())
+  at      DateTime @default(now())
+  channel String // inapp | whatsapp | push
+  target  String? // phone / subscription id / "chat:<eventId>"
+  kind    String? // the trigger verb or intent kind
+  eventId String?
+  status  String // sent | skipped | failed
+  error   String?
+}
+
+// web-push subscription — one row per browser/device that opted in. The
+// push adapter in notify.ts fans out to these; expired ones are pruned on
+// 410/404 from the push service.
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+
+  @@index([userId])
 }

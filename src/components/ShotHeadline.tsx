@@ -1,4 +1,4 @@
-/** Shared one-shot headline — echo type + vermilion stop. */
+/** Shared one-shot headline — echo type + flash stop. */
 export default function ShotHeadline({
   dark = false,
   compact = false,
@@ -17,7 +17,7 @@ export default function ShotHeadline({
           dark ? "text-paper/50" : "text-smoke"
         }`}
       >
-        <span className={dark ? "text-vermilion" : "text-ink"}>✶</span> one
+        <span className={dark ? "text-flash" : "text-ink"}>✶</span> one
         exposure · <span className="tnum">01/01</span>
       </p>
       <span className="relative block w-fit max-w-full">
@@ -40,7 +40,7 @@ export default function ShotHeadline({
           }`}
           style={{ fontFamily: "var(--font-display)" }}
         >
-          take your one shot<span className="text-vermilion">.</span>
+          take your one shot<span className="text-flash">.</span>
         </span>
       </span>
     </div>

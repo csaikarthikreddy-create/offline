@@ -1,6 +1,8 @@
 import { db } from "./db";
 import { classifyCategory, isCategoryId } from "./categories";
 import { daypart } from "./daypart";
+import { DEFAULT_TZ } from "./timezone";
+import { assertClean } from "./moderation";
 import {
   DOORS_OPEN_BEFORE_MS,
   DOORS_CLOSE_AFTER_MS,
@@ -88,6 +90,8 @@ export interface CreateEventInput {
   category?: string;
   /** the host's raw sentence — the design-spec extractor reads this */
   sourceText?: string;
+  /** IANA zone the wall-clock startsAt was entered in (venue's zone) */
+  timezone?: string;
 }
 
 /** The one access rule for private nights — and it now requires a face:
@@ -258,10 +262,26 @@ export function tidyTitle(raw: string, address?: string): string {
   return clean || raw.trim().toLowerCase();
 }
 
+/** The agent's opening line in a new room — a prompt that sparks talk,
+ *  rotating so it never feels canned. This is the agent-as-character. */
+const SPARK_OPENERS = [
+  "room's open ✶ who's on aux?",
+  "the door's unlocked. what's everyone bringing?",
+  "first one here. who's actually pulling up?",
+  "set the tone — one song that IS this night?",
+  "no photos in here — that's what the reveal is for. just talk ✶",
+  "who needs a ride, who's driving?",
+  "dress code check — what are we wearing?",
+];
+const sparkOpener = () =>
+  SPARK_OPENERS[Math.floor(Math.random() * SPARK_OPENERS.length)];
+
 export async function createEvent(hostId: string, input: CreateEventInput) {
   const title = tidyTitle(input.title, input.address);
   if (!title) throw new Error("an event needs a name");
   if (!input.address.trim()) throw new Error("an event needs an address");
+  // the title + vibe land on a public poster — screen before it's minted
+  await assertClean(`${title} ${input.vibe ?? ""}`, "invite");
   if (!(input.startsAt instanceof Date) || isNaN(+input.startsAt))
     throw new Error("an event needs a real date/time");
   const capacity = Math.max(2, Math.min(500, Math.round(input.capacity || 20)));
@@ -286,6 +306,7 @@ export async function createEvent(hostId: string, input: CreateEventInput) {
       title,
       hostId,
       startsAt: input.startsAt,
+      timezone: input.timezone ?? DEFAULT_TZ,
       address: input.address.trim(),
       capacity,
       byob: !!input.byob,
@@ -304,6 +325,12 @@ export async function createEvent(hostId: string, input: CreateEventInput) {
             ),
       designSpec: JSON.stringify(spec),
     },
+  });
+
+  // the agent opens the room with a spark — a vibe prompt, not a system
+  // notice — so the chat starts as a conversation, not an empty box
+  await db.chatMessage.create({
+    data: { eventId: event.id, userId: null, kind: "spark", body: sparkOpener() },
   });
 
   // the host is the house, not a guest — they take no spot on the list
@@ -547,6 +574,21 @@ export async function pastEvents(limit = 40) {
   });
 }
 
+/** Honest headline numbers for the cold-visitor landing — real counts from
+ *  the db, never invented. The landing decides whether there's enough here
+ *  to show (a fresh install has nothing to brag about, so it stays quiet). */
+export async function landingStats() {
+  const [nights, shots, rsvps] = await Promise.all([
+    db.event.count(),
+    // a "developed" shot = a capture on a night that has revealed
+    db.rsvp.count({
+      where: { shotAt: { not: null }, event: { revealedAt: { not: null } } },
+    }),
+    db.rsvp.count({ where: { status: "in" } }),
+  ]);
+  return { nights, shots, rsvps };
+}
+
 /** Split any event list into upcoming (soonest first) vs past (most recent first). */
 export function splitEventsByDate<T extends { startsAt: Date }>(events: T[]) {
   const now = Date.now();
@@ -697,9 +739,51 @@ export async function sendMessage(
   }
   const clean = body.trim();
   if (!clean) throw new Error("empty message");
+  // human posts are public to the room — moderate them; the agent (null) is trusted
+  if (userId) await assertClean(clean, "message");
   return db.chatMessage.create({
     data: { eventId: event.id, userId, body: clean.slice(0, 500), kind },
   });
+}
+
+/** the room's reactions — a fixed, tasteful set (no free emoji soup). */
+export const REACTIONS = ["❤️", "😂", "🔥", "🙌", "👀"] as const;
+export type Reaction = (typeof REACTIONS)[number];
+
+/** Toggle a tap-reaction on a message. Same access as speaking: you have to
+ *  be on the list. Returns nothing — the poll picks up the new counts. */
+export async function toggleChatReaction(
+  eventSlug: string,
+  userId: string,
+  messageId: string,
+  emoji: string,
+) {
+  if (!REACTIONS.includes(emoji as Reaction)) throw new Error("not a reaction");
+  const event = await db.event.findUnique({ where: { slug: eventSlug } });
+  if (!event) throw new Error("no such event");
+  // the message must belong to this event (no cross-room reacting)
+  const msg = await db.chatMessage.findUnique({
+    where: { id: messageId },
+    select: { eventId: true },
+  });
+  if (!msg || msg.eventId !== event.id) throw new Error("no such message");
+  // on the list = host or an rsvp; passersby can't react
+  if (userId !== event.hostId) {
+    const onList = await db.rsvp.findUnique({
+      where: { eventId_userId: { eventId: event.id, userId } },
+      select: { id: true },
+    });
+    if (!onList) throw new Error("rsvp to react");
+  }
+  const existing = await db.chatReaction.findUnique({
+    where: { messageId_userId_emoji: { messageId, userId, emoji } },
+  });
+  if (existing) {
+    await db.chatReaction.delete({ where: { id: existing.id } });
+    return { on: false };
+  }
+  await db.chatReaction.create({ data: { messageId, userId, emoji } });
+  return { on: true };
 }
 
 export async function sendDayOfReminder(eventSlug: string) {
@@ -1034,12 +1118,17 @@ export async function tick(now = new Date()) {
     await sendHostWhatsApp(e.hostId, body);
   }
 
+  // the proactive agent: read history, reach out first where a rhythm shows
+  const { runProactive } = await import("./proactive");
+  const suggestions = await runProactive();
+
   return {
     reminders: dueReminders.length,
     doorNudges: doorsSoon.length,
     reveals: revealed,
     tapsNudges: tapsClosing.length,
     rematchNudges: rematchDue.length,
+    suggestions,
   };
 }
 
@@ -1601,7 +1690,9 @@ export async function revealFor(eventSlug: string, userId: string) {
       userId: r.userId,
       name: r.user.name,
       guestNumber: r.guestNumber,
-      shotData: mediaUrl(r.shotData!),
+      // always a route ref, never inline — legacy base64 shots would
+      // otherwise ship megabytes inside the page payload
+      shotData: `/api/shot/${r.id}`,
       shotNote: r.shotNote,
       shotAt: r.shotAt,
       crushOpen: r.user.crushOpen, // the 💘 button hides on opted-out prints
@@ -1632,8 +1723,8 @@ export async function myShots(userId: string) {
     eventId: r.eventId,
     eventTitle: r.event.title,
     shotAt: r.shotAt,
-    shotData: mediaUrl(r.shotData!),
-    selfieData: r.selfieData ? mediaUrl(r.selfieData) : r.selfieData,
+    shotData: `/api/shot/${r.id}`,
+    selfieData: r.selfieData ? `/api/shot/${r.id}?selfie=1` : null,
   }));
 }
 
@@ -1680,8 +1771,8 @@ export async function visibleShots(
         eventId: r.eventId,
         eventTitle: r.event.title,
         shotAt: r.shotAt,
-        shotData: mediaUrl(r.shotData!),
-        selfieData: r.selfieData ? mediaUrl(r.selfieData) : r.selfieData,
+        shotData: `/api/shot/${r.id}`,
+        selfieData: r.selfieData ? `/api/shot/${r.id}?selfie=1` : null,
       });
     }
   }
@@ -2034,6 +2125,8 @@ export async function myConnections(userId: string) {
       linkedin: connected && c.kind === "network" ? other?.linkedin ?? null : null,
       eventTitle: c.event.title,
       eventSlug: c.event.slug,
+      // when you met — buckets the cast into seasons on the profile
+      eventAt: c.event.startsAt,
       connectedAt: c.connectedAt ?? c.createdAt,
       pending: !connected,
       awaitingMe: !connected && myConsent === null,
@@ -2049,4 +2142,136 @@ export async function recentActivity(userId: string, limit = 20) {
     orderBy: { at: "desc" },
     take: limit,
   });
+}
+
+// ---------- account data rights (GDPR/CCPA) ----------
+
+/** Everything we hold on a user, as one JSON-able object — the "export my
+ *  data" right, and what the privacy policy promises. */
+export async function exportUserData(userId: string) {
+  const [user, hosted, rsvps, agentChats, tapsFrom, connections] =
+    await Promise.all([
+      db.user.findUnique({ where: { id: userId } }),
+      db.event.findMany({ where: { hostId: userId } }),
+      db.rsvp.findMany({
+        where: { userId },
+        include: { event: { select: { slug: true, title: true } } },
+      }),
+      db.agentChat.findMany({ where: { userId }, orderBy: { createdAt: "asc" } }),
+      db.tap.findMany({ where: { fromId: userId } }),
+      db.connection.findMany({
+        where: { OR: [{ aId: userId }, { bId: userId }] },
+      }),
+    ]);
+  return {
+    exportedAt: new Date().toISOString(),
+    user,
+    eventsHosted: hosted,
+    rsvps,
+    agentChats,
+    tapsSent: tapsFrom,
+    connections,
+  };
+}
+
+/** Delete a user and everything attributable to them — hosted events and all
+ *  their dependent rows, plus the user's own rows across other events, plus
+ *  stored photos. Best-effort on media (a missing file must not block the
+ *  legal deletion of the row). */
+export async function deleteAccount(userId: string) {
+  const user = await db.user.findUnique({ where: { id: userId } });
+  if (!user) return;
+
+  const hosted = await db.event.findMany({
+    where: { hostId: userId },
+    select: { id: true },
+  });
+  const eventIds = hosted.map((e) => e.id);
+
+  // photos to unlink from storage (this user's shots + all shots on the
+  // events they hosted, which are about to be deleted)
+  const shots = await db.rsvp.findMany({
+    where: {
+      OR: [{ userId }, ...(eventIds.length ? [{ eventId: { in: eventIds } }] : [])],
+      shotData: { not: null },
+    },
+    select: { shotData: true, selfieData: true },
+  });
+
+  await db.$transaction([
+    // rows on the user's hosted events
+    ...(eventIds.length
+      ? [
+          db.chatReaction.deleteMany({
+            where: { message: { eventId: { in: eventIds } } },
+          }),
+          db.chatMessage.deleteMany({ where: { eventId: { in: eventIds } } }),
+          db.tap.deleteMany({ where: { eventId: { in: eventIds } } }),
+          db.connection.deleteMany({ where: { eventId: { in: eventIds } } }),
+          db.inviteRedemption.deleteMany({
+            where: { invite: { eventId: { in: eventIds } } },
+          }),
+          db.invite.deleteMany({ where: { eventId: { in: eventIds } } }),
+          db.rsvp.deleteMany({ where: { eventId: { in: eventIds } } }),
+          db.activityLog.deleteMany({ where: { eventId: { in: eventIds } } }),
+          db.event.deleteMany({ where: { id: { in: eventIds } } }),
+        ]
+      : []),
+    // the user's own rows elsewhere
+    db.chatReaction.deleteMany({ where: { userId } }),
+    db.chatMessage.deleteMany({ where: { userId } }),
+    db.tap.deleteMany({ where: { OR: [{ fromId: userId }, { toId: userId }] } }),
+    db.connection.deleteMany({
+      where: { OR: [{ aId: userId }, { bId: userId }] },
+    }),
+    db.inviteRedemption.deleteMany({ where: { userId } }),
+    db.rsvp.deleteMany({ where: { userId } }),
+    db.agentChat.deleteMany({ where: { userId } }),
+    db.roll.deleteMany({ where: { userId } }),
+    db.pushSubscription.deleteMany({ where: { userId } }),
+    db.activityLog.deleteMany({ where: { actorId: userId } }),
+    db.otpCode.deleteMany({ where: { phone: user.phone } }),
+    db.user.delete({ where: { id: userId } }),
+  ]);
+
+  // unlink media outside the transaction (filesystem, best-effort)
+  const { deleteMedia } = await import("./storage");
+  for (const s of shots) {
+    if (s.shotData) await deleteMedia(s.shotData).catch(() => {});
+    if (s.selfieData) await deleteMedia(s.selfieData).catch(() => {});
+  }
+}
+
+// ---------- durable agent budget ----------
+
+/** Per-user daily agent-call budget, persisted so it survives deploys and
+ *  works across instances (the in-memory limiter can't). Throws when spent. */
+export async function chargeAgentCall(userId: string, dailyMax = 60) {
+  const day = new Date().toISOString().slice(0, 10);
+  const key = `${userId}:${day}`;
+  const row = await db.agentUsage.upsert({
+    where: { key },
+    create: { key, count: 1 },
+    update: { count: { increment: 1 } },
+  });
+  if (row.count > dailyMax) {
+    throw new Error(
+      "you've hit today's plan-making limit ✶ back tomorrow, or text the host directly.",
+    );
+  }
+}
+
+// ---------- push subscriptions ----------
+
+export async function savePushSubscription(
+  userId: string,
+  sub: { endpoint: string; keys: { p256dh: string; auth: string } },
+) {
+  const { saveSubscription } = await import("./push");
+  await saveSubscription(userId, sub);
+}
+
+export async function dropPushSubscription(endpoint: string) {
+  const { removeSubscription } = await import("./push");
+  await removeSubscription(endpoint);
 }

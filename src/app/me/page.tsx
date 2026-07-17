@@ -8,29 +8,23 @@ import {
   userFace,
   ensureAvatar,
   remintUsernameIfNeeded,
-  liveNow,
   memberNumberFor,
 } from "@/lib/services";
 import { faceSeed } from "@/lib/faces";
+import { fmtMonth } from "@/lib/dates";
 import { personalInk } from "@/lib/design-spec";
+import EmptyPrompt from "@/components/EmptyPrompt";
+import SectionLabel from "@/components/SectionLabel";
 import ProfileSettings from "@/components/ProfileSettings";
-import SignOutButton from "@/components/SignOutButton";
 import Polaroid from "@/components/Polaroid";
 import FaceStamp from "@/components/FaceStamp";
 import FacePicker from "@/components/FacePicker";
-import ProfileNavLink from "@/components/ProfileNavLink";
-import LiveNowStrip from "@/components/LiveNowStrip";
-import Passport from "@/components/Passport";
-import FilmRolls, { type Frame } from "@/components/FilmRolls";
-import { stampsFor } from "@/lib/stamps";
+import SeasonRecord from "@/components/SeasonRecord";
+import { type Frame } from "@/components/FilmRolls";
+import { stampsFor, seasonOf, weekStreak } from "@/lib/stamps";
 import { db } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
-
-const fmtMonth = (d: Date) =>
-  d
-    .toLocaleDateString("en-US", { month: "short", year: "numeric" })
-    .toLowerCase();
 
 /** The profile — polaroid face + doors to your roll, nights, people. */
 export default async function MePage() {
@@ -40,15 +34,13 @@ export default async function MePage() {
   user = (await remintUsernameIfNeeded(user.id)) ?? user;
   await ensureAvatar(user.id);
 
-  const [events, connections, shots, face, live, memberNo] = await Promise.all([
+  const [events, connections, shots, face, memberNo] = await Promise.all([
     myEvents(user.id),
     myConnections(user.id),
     visibleShots(user.id, user.id),
     userFace(user.id),
-    liveNow(user.id),
     memberNumberFor(user.id),
   ]);
-  const hosted = events.filter((e) => e.hostId === user.id).length;
   // the stamp wall: every past night you actually walked into (or ran)
   const stamped = events
     .filter(
@@ -62,6 +54,8 @@ export default async function MePage() {
   // the game layer, all derived: stamps from circumstances, rolls from
   // showing up 12 times, titles from the db (or the season as fallback)
   const chrono = [...stamped].sort((a, b) => +a.startsAt - +b.startsAt);
+  // momentum — consecutive weeks you've shown up (grace for this week)
+  const streak = weekStreak(stamped.map((e) => e.startsAt));
   const shotByEvent = new Map(shots.map((s) => [s.eventId, s.shotData]));
   const rollFrames: Frame[] = chrono.map((e) => ({
     eventId: e.id,
@@ -84,14 +78,35 @@ export default async function MePage() {
   const rollRows = await db.roll.findMany({ where: { userId: user.id } });
   const rollNames = Object.fromEntries(rollRows.map((r) => [r.index, r.name]));
 
+  // cast bucketed by the season you met them — the record scopes to one
+  // season at a time, so its numbers must too
+  const castBySeason: Record<string, number> = {};
+  for (const c of connections) {
+    const key = seasonOf(new Date(c.eventAt));
+    castBySeason[key] = (castBySeason[key] ?? 0) + 1;
+  }
+
+  // upcoming plans by season — a current season starts sparse (the record
+  // is the past), so its hangs tile also counts what's on the calendar,
+  // and it never reads empty when you've got plans
+  const upcomingBySeason: Record<string, number> = {};
+  for (const e of events) {
+    if (+e.startsAt > Date.now()) {
+      const key = seasonOf(e.startsAt);
+      upcomingBySeason[key] = (upcomingBySeason[key] ?? 0) + 1;
+    }
+  }
+
   const fresh = await getUser();
   const avatarRsvpId = fresh?.avatarRsvpId ?? user.avatarRsvpId;
 
   return (
-    <main className="mx-auto flex flex-1 w-full max-w-xl flex-col px-5 py-8 sm:py-12 lg:max-w-6xl lg:px-10 lg:py-14">
+    <main className="mx-auto flex flex-1 w-full max-w-xl flex-col px-5 py-6 sm:py-10 lg:max-w-6xl lg:px-10 lg:py-14">
       <header className="flex flex-1 flex-col">
         {/* identity — face, name, member line: one cluster, said once */}
         <div className="flex items-start justify-between gap-3">
+          {/* center the name + tiles against the polaroid so the block reads
+              balanced — no dead space beside the caption */}
           <div className="flex min-w-0 flex-1 items-center gap-4 sm:gap-6">
             {face ? (
               /* ?v busts the browser cache the instant a new face is
@@ -123,7 +138,8 @@ export default async function MePage() {
                     fontFamily: "var(--font-display)",
                     fontWeight: 800,
                     transform: "translate(3px, 2px)",
-                    WebkitTextStroke: `1.5px ${personalInk(user.name)}`,
+                    // hot-pink misprint echo — same as the logo wordmark
+                    WebkitTextStroke: "1.5px var(--color-pink)",
                   }}
                 >
                   @{user.name}
@@ -149,6 +165,11 @@ export default async function MePage() {
                   style={{ background: personalInk(user.name) }}
                 />
               </p>
+              {streak >= 2 && (
+                <p className="mt-2 w-fit border-2 border-ink bg-alarm/10 px-2 py-0.5 font-mono text-[11px] font-bold tracking-widest text-alarm">
+                  🔥 {streak}-week streak
+                </p>
+              )}
               {!face && (
                 <p className="mt-2 font-quote text-sm italic text-smoke">
                   your doodle until you take a one shot.
@@ -159,92 +180,42 @@ export default async function MePage() {
           </div>
           <div className="shrink-0">
             <ProfileSettings
+              username={user.name}
               networkOpen={user.networkOpen}
               crushOpen={user.crushOpen}
               linkedin={user.linkedin}
             />
           </div>
         </div>
-        {/* happening now ✶ every clock that's running for you, one strip */}
-        {live.length > 0 && (
-          <div className="mt-6">
-            <LiveNowStrip items={live} />
-          </div>
-        )}
-        {/* the doors — three tiles, one row, counts said once */}
-        <nav className="mt-5 grid grid-cols-3 gap-2.5 sm:gap-4">
-          <ProfileNavLink tile href="/me/roll" label="film roll" count={shots.length} />
-          <ProfileNavLink
-            tile
-            href="/me/nights"
-            label="hangs"
-            count={events.length}
-            sub={hosted > 0 ? `${hosted} hosted` : undefined}
-          />
-          <ProfileNavLink tile href="/me/people" label="people" count={connections.length} />
-        </nav>
 
-        {/* the record — the passport + the rolls. until the first hang
+        {/* the record — one season at a time, newest first. the switcher
+            re-scopes the passport + rolls together. until the first hang
             there is no record: one card, one move. */}
-        <div className="mt-8 flex flex-1 flex-col gap-8 lg:mt-10 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-14">
+        <div className="mt-8 flex flex-1 flex-col lg:mt-10">
             {stamped.length === 0 ? (
               <section className="border-2 border-ink bg-paper/80 p-5 lg:max-w-md">
-                <p className="font-mono text-[10px] tracking-[0.3em] text-smoke">
-                  <span className="crayon crayon-wiggle inline-block bg-butter px-1 text-ink">
-                    ✶
-                  </span>{" "}
-                  your next move
-                </p>
-                <p className="mt-2 font-quote italic text-smoke">
-                  everything here — the passport, the rolls, your people —
-                  starts with one hang.
-                </p>
-                <div className="mt-4 flex flex-col gap-2.5">
-                  <Link
-                    href="/"
-                    className="block border-2 border-ink bg-ink px-4 py-3 text-center font-mono text-sm text-paper transition-colors hover:border-pink hover:bg-pink hover:text-night"
-                  >
-                    text the agent one sentence →
-                  </Link>
-                  <Link
-                    href="/discover"
-                    className="cta-underline mx-auto w-fit font-mono text-xs text-smoke"
-                  >
-                    or see what&apos;s on
-                  </Link>
+                <SectionLabel>your next move</SectionLabel>
+                <div className="mt-3">
+                  <EmptyPrompt hint="everything here — the passport, the seasons, your cast — starts with one hang." />
                 </div>
+                <Link
+                  href="/discover"
+                  className="cta-underline mx-auto mt-3 block w-fit font-mono text-xs text-smoke"
+                >
+                  or see what&apos;s on
+                </Link>
               </section>
             ) : (
-              <>
-                <section>
-                  <p className="mb-3 font-mono text-[10px] tracking-[0.3em] text-smoke">
-                    <span className="crayon crayon-wiggle inline-block bg-butter px-1 text-ink">
-                      ✶
-                    </span>{" "}
-                    the passport
-                  </p>
-                  <Passport stamps={stamps} />
-                </section>
-
-                {rollFrames.length > 0 && (
-                  <section>
-                    <p className="mb-3 font-mono text-[10px] tracking-[0.3em] text-smoke">
-                      <span className="crayon crayon-wiggle inline-block bg-butter px-1 text-ink">
-                        ✶
-                      </span>{" "}
-                      the rolls ✶ tap a frame to relive it
-                    </p>
-                    <FilmRolls frames={rollFrames} rollNames={rollNames} />
-                  </section>
-                )}
-              </>
+              <SeasonRecord
+                stamps={stamps}
+                frames={rollFrames}
+                rollNames={rollNames}
+                castBySeason={castBySeason}
+                upcomingBySeason={upcomingBySeason}
+              />
             )}
         </div>
       </header>
-
-      <footer className="mt-auto pt-12 sm:pt-16">
-        <SignOutButton className="w-fit border-2 border-ink/40 px-4 py-2 font-mono text-xs tracking-wide text-smoke transition-colors hover:border-flash hover:text-ink" />
-      </footer>
     </main>
   );
 }

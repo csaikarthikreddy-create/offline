@@ -40,16 +40,16 @@ function Linkify({ text }: { text: string }) {
 export default function AgentChat({
   joined,
   initialHistory,
-  initialInput,
+  initialInput = "",
 }: {
   joined: boolean;
   initialHistory: Turn[];
-  /** category CTAs land here with a sentence started — host finishes it */
+  /** prefill the box — empty states / category CTAs hand their sentence here */
   initialInput?: string;
 }) {
   const [isJoined, setIsJoined] = useState(joined);
   const [turns, setTurns] = useState<Turn[]>(initialHistory);
-  const [input, setInput] = useState(initialInput ?? "");
+  const [input, setInput] = useState(initialInput);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
@@ -67,7 +67,9 @@ export default function AgentChat({
     setError(null);
     setTurns((t) => [...t, { role: "user", body, id: `local-${Date.now()}` }]);
     setBusy(true);
-    const res = await agentSendAction(body);
+    // the host's own zone travels with the message, so "9pm" means their 9pm
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const res = await agentSendAction(body, tz);
     setBusy(false);
     if (res.ok) {
       setTurns((t) => [
@@ -137,11 +139,11 @@ export default function AgentChat({
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder="game night friday, my place, 8 people"
-          className="min-w-0 flex-1 border-2 border-ink bg-paper px-3 py-3 text-base outline-none focus:border-vermilion"
+          className="min-w-0 flex-1 border-2 border-ink bg-paper px-3 py-3 text-base outline-none focus:border-pink"
         />
         <button
           disabled={busy}
-          className="border-2 border-ink bg-ink px-5 py-3 font-semibold text-paper hover:border-vermilion hover:bg-vermilion disabled:opacity-50"
+          className="border-2 border-ink bg-ink px-5 py-3 font-semibold text-paper hover:border-pink hover:bg-pink disabled:opacity-50"
         >
           send
         </button>

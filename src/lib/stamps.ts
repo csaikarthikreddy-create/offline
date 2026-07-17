@@ -4,6 +4,7 @@
  *  Pure functions where possible so the client can share the logic. */
 
 import { daypart } from "./daypart";
+import { fmtShort, tzParts } from "./dates";
 
 // ---------- circumstance stamps ----------
 
@@ -13,8 +14,12 @@ export interface Stamp {
   glyph: string;
   label: string;
   sub: string;
-  /** rare stamps get the flash ink */
+  /** rare stamps get the pink ink */
   rare: boolean;
+  /** an episode stamp — one per night, always unique, never aggregated */
+  ep?: boolean;
+  /** which passport page this lands on — one season, one page */
+  season?: string;
 }
 
 /** Moon phase without an API: days since a known new moon, mod the synodic
@@ -40,10 +45,7 @@ interface StampNight {
  *  collects the CIRCUMSTANCES: what made that night that night. */
 export function stampsFor(nights: StampNight[], memberNo: number): Stamp[] {
   const stamps: Stamp[] = [];
-  const fmt = (d: Date) =>
-    d
-      .toLocaleDateString("en-US", { month: "short", day: "numeric" })
-      .toLowerCase();
+  const fmt = fmtShort;
 
   if (memberNo <= 100)
     stamps.push({
@@ -52,22 +54,41 @@ export function stampsFor(nights: StampNight[], memberNo: number): Stamp[] {
       label: `member ${String(memberNo).padStart(4, "0")}`,
       sub: "founding hundred",
       rare: true,
+      // the founding stamp opens the book — it lands on the first page
+      season: seasonOf(nights[0]?.startsAt ?? new Date()),
     });
 
   for (const n of nights) {
     const d = n.startsAt;
-    const month = d.getMonth();
-    const date = d.getDate();
+    // all calendar checks read the club's clock, never the server's
+    const p = tzParts(d);
+    const month = p.month;
+    const date = p.day;
     const part = daypart(d);
+    const season = seasonOf(d);
 
-    if (n.isHost)
-      stamps.push({
-        id: `host-${n.eventId}`,
-        glyph: "♛",
-        label: "the house",
-        sub: `hosted · ${fmt(d)}`,
-        rare: false,
-      });
+    // the episode itself — one stamp per night: the name, the date, and a
+    // glyph for HOW it happened. common circumstances live on this die as
+    // ink flavor; only the unfarmable ones earn their own rare stamp.
+    const glyph = n.isHost
+      ? "♛"
+      : part === "morning"
+        ? "☼"
+        : p.hour >= 23 || p.hour < 4
+          ? "☾"
+          : p.weekday === "Sun"
+            ? "☕"
+            : "✶";
+    stamps.push({
+      id: `ep-${n.eventId}`,
+      glyph,
+      label: n.title,
+      sub: fmt(d),
+      rare: false,
+      ep: true,
+      season,
+    });
+
     if (n.guestNumber === 1)
       stamps.push({
         id: `first-${n.eventId}`,
@@ -75,22 +96,7 @@ export function stampsFor(nights: StampNight[], memberNo: number): Stamp[] {
         label: "first yes",
         sub: fmt(d),
         rare: true,
-      });
-    if (part === "morning")
-      stamps.push({
-        id: `dawn-${n.eventId}`,
-        glyph: "☼",
-        label: "dawn patrol",
-        sub: fmt(d),
-        rare: false,
-      });
-    if (d.getHours() >= 23 || d.getHours() < 4)
-      stamps.push({
-        id: `late-${n.eventId}`,
-        glyph: "☾",
-        label: "after hours",
-        sub: fmt(d),
-        rare: false,
+        season,
       });
     if (isFullMoon(d))
       stamps.push({
@@ -99,22 +105,25 @@ export function stampsFor(nights: StampNight[], memberNo: number): Stamp[] {
         label: "full moon",
         sub: fmt(d),
         rare: true,
+        season,
       });
     if (month === 9 && date === 31)
       stamps.push({
         id: `hallow-${n.eventId}`,
         glyph: "◍",
         label: "halloween",
-        sub: String(d.getFullYear()),
+        sub: String(p.year),
         rare: true,
+        season,
       });
     if (month === 11 && date === 31)
       stamps.push({
         id: `nye-${n.eventId}`,
         glyph: "✶",
         label: "new year's eve",
-        sub: String(d.getFullYear()),
+        sub: String(p.year),
         rare: true,
+        season,
       });
     if ((month === 5 && date >= 20 && date <= 22) || (month === 11 && date >= 20 && date <= 22))
       stamps.push({
@@ -123,14 +132,7 @@ export function stampsFor(nights: StampNight[], memberNo: number): Stamp[] {
         label: "solstice",
         sub: fmt(d),
         rare: true,
-      });
-    if (d.getDay() === 0)
-      stamps.push({
-        id: `sunday-${n.eventId}`,
-        glyph: "☕",
-        label: "sunday kind",
-        sub: fmt(d),
-        rare: false,
+        season,
       });
   }
   return stamps;
@@ -141,19 +143,13 @@ export function stampsFor(nights: StampNight[], memberNo: number): Stamp[] {
 export const ROLL_FRAMES = 12;
 
 export function seasonOf(d: Date): string {
-  const m = d.getMonth();
-  const yr = `'${String(d.getFullYear()).slice(2)}`;
+  const p = tzParts(d);
+  const m = p.month;
+  const yr = `'${String(p.year).slice(2)}`;
   if (m === 11 || m <= 1) return `winter ${yr}`;
   if (m <= 4) return `spring ${yr}`;
   if (m <= 7) return `summer ${yr}`;
   return `fall ${yr}`;
-}
-
-/** Default roll title: the season(s) its 12 frames span. */
-export function rollSeasonTitle(first: Date, last: Date): string {
-  const a = seasonOf(first);
-  const b = seasonOf(last);
-  return a === b ? a : `${a} → ${b}`;
 }
 
 // ---------- misprints: the develop lottery ----------
@@ -178,6 +174,36 @@ export const MISPRINT_LABEL: Record<Exclude<Misprint, null>, string> = {
   flare: "lens flare",
   ghost: "double strike",
 };
+
+// ---------- streaks: momentum, not grinding ----------
+
+/** Consecutive weeks you've walked into at least one hang, counting back
+ *  from now. The current week is a grace week — it doesn't break the streak
+ *  until it ends, so "3 weeks running" holds Monday morning. Weeks start
+ *  Monday (epoch was a Thursday, hence the +4 offset). */
+export function weekStreak(
+  dates: (Date | string | number)[],
+  now: Date | number = new Date(),
+): number {
+  const wk = (d: Date | string | number) =>
+    Math.floor((+new Date(d) / 86400000 + 4) / 7);
+  const attended = new Set(dates.map(wk));
+  const thisWeek = wk(now);
+  // start from the latest week you actually showed up (this week or, if you
+  // haven't yet, last week — the grace)
+  let w = attended.has(thisWeek)
+    ? thisWeek
+    : attended.has(thisWeek - 1)
+      ? thisWeek - 1
+      : null;
+  if (w === null) return 0;
+  let streak = 0;
+  while (attended.has(w)) {
+    streak += 1;
+    w -= 1;
+  }
+  return streak;
+}
 
 // ---------- relationship levels ----------
 

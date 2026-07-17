@@ -281,7 +281,7 @@ export default function RevealAlbum({
                   ? "border-flash bg-flash/90 text-ink"
                   : locked
                     ? "border-paper/50 text-paper/70"
-                    : "border-paper bg-paper text-ink hover:border-flash hover:bg-flash active:scale-[0.98]"
+                    : "border-paper bg-paper text-ink hover:border-pink hover:bg-pink active:scale-[0.98]"
               }`}
             >
               <span aria-hidden className="text-base">
@@ -447,7 +447,7 @@ export default function RevealAlbum({
               <div className="mt-2 flex gap-2">
                 <button
                   onClick={() => answer(m.id, true)}
-                  className="border-2 border-ink bg-ink px-4 py-1.5 font-mono text-sm text-paper hover:bg-flash hover:border-flash"
+                  className="border-2 border-ink bg-ink px-4 py-1.5 font-mono text-sm text-paper hover:bg-pink hover:border-pink"
                 >
                   yes, share
                 </button>
@@ -539,7 +539,7 @@ export default function RevealAlbum({
           onChange={(e) => setQuery(e.target.value)}
           aria-label="find someone by name"
           placeholder={`find someone (${shots.length} shots)`}
-          className="w-full max-w-xs border-2 border-ink bg-paper px-3 py-2 font-mono text-sm outline-none focus:border-flash"
+          className="w-full max-w-xs border-2 border-ink bg-paper px-3 py-2 font-mono text-sm outline-none focus:border-pink"
         />
       )}
 
@@ -784,14 +784,14 @@ export default function RevealAlbum({
               maxLength={120}
               rows={2}
               placeholder="to the ones who showed up…"
-              className="mt-2 w-full resize-none border-2 border-ink bg-paper px-3 py-2 text-xl leading-snug outline-none focus:border-flash"
+              className="mt-2 w-full resize-none border-2 border-ink bg-paper px-3 py-2 text-xl leading-snug outline-none focus:border-pink"
               style={{ fontFamily: HAND }}
             />
             <div className="mt-2 flex items-center gap-3">
               <button
                 type="submit"
                 disabled={toastBusy || !toastDraft.trim()}
-                className="min-h-11 border-2 border-ink bg-ink px-4 py-1.5 font-mono text-sm text-paper transition-colors hover:border-flash hover:bg-flash disabled:opacity-50"
+                className="min-h-11 border-2 border-ink bg-ink px-4 py-1.5 font-mono text-sm text-paper transition-colors hover:border-pink hover:bg-pink disabled:opacity-50"
               >
                 {toastBusy ? "printing…" : "print it ♥"}
               </button>

@@ -1,5 +1,6 @@
 import { db } from "./db";
 import { notify } from "./notify";
+import { captureError } from "./log";
 
 /** The append-only domain-event stream. Every feature calls emit() —
  *  the agent queries this log ("your last 3 events…") and the notification
@@ -26,10 +27,11 @@ export async function emit(e: DomainEvent) {
       meta: e.meta ? JSON.stringify(e.meta) : null,
     },
   });
-  // fire-and-forget triggers; a failed notification never breaks the action
+  // fire-and-forget triggers; a failed notification never breaks the action,
+  // but it IS captured now instead of vanishing into the void
   try {
     await notify(e);
   } catch (err) {
-    console.error("[notify] trigger failed", err);
+    captureError(err, { where: "notify", verb: e.verb, eventId: e.eventId });
   }
 }

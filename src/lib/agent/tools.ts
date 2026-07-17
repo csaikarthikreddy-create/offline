@@ -1,6 +1,7 @@
 import { z } from "zod";
 import * as svc from "@/lib/services";
 import { db } from "@/lib/db";
+import { wallClockToUtc } from "@/lib/timezone";
 
 /** The typed tool registry — the agent-facing surface of the product.
  *  Each tool is {name, description, schema, execute}: the definition doubles
@@ -10,6 +11,9 @@ import { db } from "@/lib/db";
 
 export interface ToolCtx {
   userId: string;
+  /** the host's IANA zone — the wall-clock the agent emits is interpreted
+   *  here so the stored instant is correct. Defaults to DEFAULT_TZ upstream. */
+  timezone?: string;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -51,7 +55,9 @@ export const TOOLS = [
       vibe_words: z
         .string()
         .optional()
-        .describe("2-4 comma-separated vibe words for the poster art"),
+        .describe(
+          "2-4 comma-separated vibe words for the poster art. For activity plans (sports, runs, food runs, road trips, study sessions) lead with ONE matching glyph/emoji so the poster hints at the activity, e.g. '🎾 doubles, golden hour' or '🥟 steamy, loud, gold'",
+        ),
       fine_print: z
         .string()
         .optional()
@@ -78,7 +84,8 @@ export const TOOLS = [
     execute: async (ctx, input) => {
       const event = await svc.createEvent(ctx.userId, {
         title: input.title,
-        startsAt: new Date(input.starts_at),
+        startsAt: wallClockToUtc(input.starts_at, ctx.timezone),
+        timezone: ctx.timezone,
         address: input.address,
         capacity: input.capacity,
         byob: input.byob,
@@ -201,7 +208,9 @@ export const TOOLS = [
         title: input.title,
         address: input.address,
         capacity: input.capacity,
-        startsAt: input.starts_at ? new Date(input.starts_at) : undefined,
+        startsAt: input.starts_at
+          ? wallClockToUtc(input.starts_at, ctx.timezone)
+          : undefined,
         vibe: input.vibe_words,
         finePrint: input.fine_print,
         stylePack: input.style_pack,

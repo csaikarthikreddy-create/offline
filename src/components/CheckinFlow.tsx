@@ -174,7 +174,7 @@ export default function CheckinFlow({
                 initial={reduced ? false : { scale: 3.2, rotate: -28, opacity: 0 }}
                 animate={{ scale: 1, rotate: -9, opacity: 1 }}
                 transition={{ ...SPRING, damping: 16 }}
-                className="crayon flex h-52 w-52 flex-col items-center justify-center rounded-full border-4 border-dashed border-vermilion bg-paper/85 text-center text-vermilion"
+                className="crayon flex h-52 w-52 flex-col items-center justify-center rounded-full border-4 border-dashed border-flash bg-paper/85 text-center text-flash"
               >
                 <span className="font-mono text-[10px] font-bold tracking-[0.3em]">
                   ✶ offline ✶
@@ -212,11 +212,11 @@ export default function CheckinFlow({
         >
           <div className="min-w-0 text-left">
             <p className="font-mono text-[10px] tracking-[0.3em] text-paper/60">
-              <span className="text-vermilion">✶</span> back to the page
+              <span className="text-flash">✶</span> back to the page
             </p>
             <p className="mt-0.5 text-lg font-bold">head on in</p>
           </div>
-          <span className="shrink-0 font-mono text-lg text-vermilion transition-transform group-hover:translate-x-1">
+          <span className="shrink-0 font-mono text-lg text-flash transition-transform group-hover:translate-x-1">
             →
           </span>
         </Link>
@@ -287,7 +287,7 @@ export default function CheckinFlow({
         >
           <span className="min-w-0 text-left">
             <span className="block font-mono text-[10px] tracking-[0.3em] text-paper/60">
-              <span className="text-vermilion">✶</span> fastest way in
+              <span className="text-flash">✶</span> fastest way in
             </span>
             <span className="mt-0.5 block text-lg font-bold">
               scan the door qr
@@ -295,7 +295,7 @@ export default function CheckinFlow({
           </span>
           <span
             aria-hidden
-            className="shrink-0 font-mono text-lg text-vermilion transition-transform group-hover:translate-x-1"
+            className="shrink-0 font-mono text-lg text-flash transition-transform group-hover:translate-x-1"
           >
             ▣
           </span>
@@ -325,9 +325,9 @@ export default function CheckinFlow({
             autoCorrect="off"
             spellCheck={false}
             enterKeyHint="go"
-            className="min-w-0 flex-1 border-2 border-ink bg-paper px-3 py-3 font-mono text-lg tracking-widest outline-none focus:border-vermilion"
+            className="min-w-0 flex-1 border-2 border-ink bg-paper px-3 py-3 font-mono text-lg tracking-widest outline-none focus:border-pink"
           />
-          <button className="border-2 border-ink bg-ink px-5 font-semibold text-paper hover:bg-vermilion hover:border-vermilion">
+          <button className="border-2 border-ink bg-ink px-5 font-semibold text-paper hover:bg-pink hover:border-pink">
             check in
           </button>
         </div>

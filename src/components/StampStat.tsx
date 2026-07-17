@@ -36,7 +36,7 @@ export default function StampStat({
 
   const className = `stamp relative flex flex-col items-center transition-colors ${
     compact ? "min-w-[4.5rem] px-3 py-2" : "min-w-[5.5rem] px-4 py-3"
-  } ${href ? "hover:border-flash" : ""}`;
+  } ${href ? "hover:border-pink" : ""}`;
 
   if (href) {
     return (

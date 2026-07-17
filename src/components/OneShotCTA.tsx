@@ -9,7 +9,7 @@ export default function OneShotCTA({ slug }: { slug: string }) {
       className="group stamp flex items-end justify-between gap-3 px-3.5 py-3 transition-transform hover:-translate-y-0.5 active:scale-[0.99]"
     >
       <ShotHeadline compact />
-      <span className="shrink-0 font-mono text-lg leading-none text-vermilion transition-transform group-hover:translate-x-1">
+      <span className="shrink-0 font-mono text-lg leading-none text-flash transition-transform group-hover:translate-x-1">
         →
       </span>
     </Link>

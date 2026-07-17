@@ -7,6 +7,8 @@ export type ContactSheetGuest = {
   name: string;
   guestNumber: number;
   hasAvatar: boolean;
+  /** avatar cache-buster — changes when they recast their face */
+  avatarV?: string;
   soft: boolean;
   checkedIn: boolean;
   /** reveal album — tap to zoom */
@@ -51,7 +53,7 @@ export default function CrowdContactSheet({
               ) : g.hasAvatar ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
-                  src={`/api/avatar/${g.userId}`}
+                  src={`/api/avatar/${g.userId}${g.avatarV ? `?v=${g.avatarV}` : ""}`}
                   alt={`@${g.name}`}
                   loading="lazy"
                   className="aspect-[3/4] w-full object-cover"
@@ -80,7 +82,7 @@ export default function CrowdContactSheet({
                 </span>
               )}
               {g.checkedIn && (
-                <span className="absolute left-px top-px h-1.5 w-1.5 rounded-full bg-vermilion" />
+                <span className="absolute left-px top-px h-1.5 w-1.5 rounded-full bg-flash" />
               )}
             </>
           );

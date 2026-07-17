@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { daypart } from "@/lib/daypart";
+import { formatInZone, DEFAULT_TZ } from "@/lib/timezone";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { motion, useReducedMotion, AnimatePresence } from "motion/react";
@@ -24,6 +25,7 @@ import {
   chatSendAction,
   stillInAction,
   revealNowAction,
+  reactAction,
 } from "@/app/actions";
 import { SPRING } from "@/lib/motion";
 import ErrorStamp from "./ErrorStamp";
@@ -37,6 +39,7 @@ import StampDie from "./StampDie";
 interface LiveState {
   title: string;
   startsAt: string;
+  timezone?: string | null;
   capacity: number;
   stylePack: string;
   vibe: string;
@@ -64,6 +67,7 @@ interface LiveState {
     name: string;
     userId: string;
     hasAvatar: boolean;
+    avatarV?: string;
     guestNumber: number;
     status: string;
     checkedIn: boolean;
@@ -74,6 +78,8 @@ interface LiveState {
     isAgent: boolean;
     kind: string;
     body: string;
+    reactions?: Record<string, number>;
+    myReactions?: string[];
   }[];
 }
 
@@ -81,6 +87,89 @@ type Status = "in" | "manifesting" | "not_perceived";
 
 const spring = SPRING;
 const pad = (n: number) => String(n).padStart(3, "0");
+// the room's fixed reaction set — client-safe mirror of services' REACTIONS
+const REACTIONS = ["❤️", "😂", "🔥", "🙌", "👀"] as const;
+
+/* tap-reactions under a message — existing ones show as counts, a ＋ opens
+   the picker. no photos in the chat; this is the color. */
+function MessageReactions({
+  msg,
+  canReact,
+  onReact,
+}: {
+  msg: LiveState["messages"][number];
+  canReact: boolean;
+  onReact: (emoji: string) => void;
+}) {
+  const [picking, setPicking] = useState(false);
+  const counts = msg.reactions ?? {};
+  const mine = msg.myReactions ?? [];
+  const shown = REACTIONS.filter((e) => counts[e]);
+
+  return (
+    <div className="mt-1 flex flex-wrap items-center gap-1">
+      {shown.map((e) => {
+        const on = mine.includes(e);
+        return (
+          <button
+            key={e}
+            type="button"
+            disabled={!canReact}
+            onClick={() => onReact(e)}
+            className={`flex items-center gap-0.5 rounded-full border px-1.5 py-px text-xs leading-none transition-colors ${
+              on
+                ? "border-pink bg-pink/15 text-ink"
+                : "border-ink/20 bg-paper/60 text-smoke hover:border-ink"
+            } ${canReact ? "" : "cursor-default"}`}
+          >
+            <span>{e}</span>
+            <span className="tnum font-mono text-[10px]">{counts[e]}</span>
+          </button>
+        );
+      })}
+      {canReact && (
+        <div className="relative">
+          {/* a quiet react affordance — revealed on hover (desktop), kept
+              faint on touch; never a boxed ＋ shouting on every line */}
+          <button
+            type="button"
+            onClick={() => setPicking((p) => !p)}
+            aria-label="react"
+            className={`text-[11px] leading-none text-smoke/60 transition-opacity hover:text-pink focus-visible:opacity-100 max-sm:opacity-60 sm:opacity-0 sm:group-hover/msg:opacity-100 ${
+              picking ? "opacity-100 text-pink sm:opacity-100" : ""
+            }`}
+          >
+            react
+          </button>
+          {picking && (
+            <>
+              <div
+                className="fixed inset-0 z-20"
+                aria-hidden
+                onClick={() => setPicking(false)}
+              />
+              <div className="absolute bottom-full left-0 z-30 mb-1 flex gap-1 border-2 border-ink bg-paper px-1.5 py-1 shadow-[3px_3px_0_var(--color-ink)]">
+                {REACTIONS.map((e) => (
+                  <button
+                    key={e}
+                    type="button"
+                    onClick={() => {
+                      onReact(e);
+                      setPicking(false);
+                    }}
+                    className="text-lg leading-none transition-transform hover:scale-125"
+                  >
+                    {e}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
 /* deterministic fake barcode — seeded by guest number, stable across renders */
 function Barcode({ seed }: { seed: number }) {
   const bars = Array.from({ length: 12 }, (_, i) => ((seed * 31 + i * 17) % 3) + 1);
@@ -129,6 +218,7 @@ function PassportStamp({
 function Ticket({
   title,
   startsAt,
+  timezone,
   guestNumber,
   capacity,
   status,
@@ -139,6 +229,7 @@ function Ticket({
 }: {
   title: string;
   startsAt: string;
+  timezone?: string | null;
   guestNumber: number;
   capacity: number;
   status: string;
@@ -149,20 +240,21 @@ function Ticket({
 }) {
   const reduced = useReducedMotion();
   const d = new Date(startsAt);
-  const date = d
-    .toLocaleDateString("en-US", {
-      weekday: "long",
-      month: "short",
-      day: "numeric",
-    })
-    .toLowerCase();
-  const time = d
-    .toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })
+  // format in the VENUE's zone (fallback default), not the viewer's — so a
+  // guest in another city still sees the host's stated clock time
+  const tz = timezone ?? DEFAULT_TZ;
+  const date = formatInZone(d, tz, {
+    weekday: "long",
+    month: "short",
+    day: "numeric",
+  }).toLowerCase();
+  const time = formatInZone(d, tz, { hour: "numeric", minute: "2-digit" })
     .toLowerCase()
     .replace(" ", "");
-  const stampDate = d
-    .toLocaleDateString("en-US", { month: "short", day: "numeric" })
-    .toLowerCase();
+  const stampDate = formatInZone(d, tz, {
+    month: "short",
+    day: "numeric",
+  }).toLowerCase();
 
   return (
     <motion.div
@@ -182,7 +274,7 @@ function Ticket({
               {date} · {time}
             </p>
             {status === "in" ? (
-              <p className="mt-0.5 font-mono text-[11px] tracking-wide text-vermilion">
+              <p className="mt-0.5 font-mono text-[11px] tracking-wide text-flash">
                 {address ?? "…"}
               </p>
             ) : (
@@ -265,6 +357,7 @@ function lineupGuests(lineup: LineupGuest[]) {
     name: g.name,
     guestNumber: g.guestNumber,
     hasAvatar: g.hasAvatar,
+    avatarV: g.avatarV,
     soft: g.status === "manifesting",
     checkedIn: g.checkedIn,
   }));
@@ -344,6 +437,7 @@ function CrowdModal({
                 name={g.name}
                 guestNumber={g.guestNumber}
                 hasAvatar={g.hasAvatar}
+                avatarV={g.avatarV}
                 soft={g.status === "manifesting"}
                 checkedIn={g.checkedIn}
                 profileHref={linkable ? `/u/${g.name}` : undefined}
@@ -406,6 +500,7 @@ function CrowdWall({
             name={g.name}
             guestNumber={g.guestNumber}
             hasAvatar={g.hasAvatar}
+            avatarV={g.avatarV}
             soft={g.status === "manifesting"}
             checkedIn={g.checkedIn}
             profileHref={linkable ? `/u/${g.name}` : undefined}
@@ -417,7 +512,7 @@ function CrowdWall({
         <button
           type="button"
           onClick={() => setShowAll(true)}
-          className="mt-4 w-full border-2 border-ink px-4 py-2.5 font-mono text-xs tracking-wide transition-colors hover:border-flash hover:text-flash"
+          className="mt-4 w-full border-2 border-ink px-4 py-2.5 font-mono text-xs tracking-wide transition-colors hover:border-pink hover:text-pink"
         >
           view all {lineup.length} →
         </button>
@@ -448,9 +543,7 @@ function HostConsole({
   const started = new Date(state.startsAt) < new Date();
   return (
     <section>
-      <p className="font-mono text-[10px] tracking-[0.3em] text-smoke">
-        <span className="text-ink">✶</span> you&apos;re the host
-      </p>
+      <SectionLabel>you&apos;re the host</SectionLabel>
       <div className="relative mt-1 w-fit">
         <span
           aria-hidden
@@ -477,7 +570,7 @@ function HostConsole({
       <div className="mt-5 flex items-stretch gap-3">
         <Link
           href={`/e/${slug}/door`}
-          className="group flex min-w-0 flex-1 flex-col border-2 border-ink bg-paper transition-colors hover:border-flash"
+          className="group flex min-w-0 flex-1 flex-col border-2 border-ink bg-paper transition-colors hover:border-pink"
         >
           <div className="flex flex-1 flex-col justify-center px-3.5 py-2.5">
             <span className="font-mono text-[10px] tracking-[0.3em] text-smoke">
@@ -490,7 +583,7 @@ function HostConsole({
               no camera? type this ↑
             </span>
           </div>
-          <div className="flex items-center justify-between border-t-2 border-ink bg-ink px-3.5 py-2 font-mono text-xs text-paper transition-colors group-hover:bg-flash">
+          <div className="flex items-center justify-between border-t-2 border-ink bg-ink px-3.5 py-2 font-mono text-xs text-paper transition-colors group-hover:bg-pink">
             <span>open qr screen</span>
             <span
               aria-hidden
@@ -559,7 +652,7 @@ function HostConsole({
         <div className="mt-3 sm:flex sm:justify-end">
           <button
             onClick={onReveal}
-            className="w-full border-2 border-vermilion px-4 py-2 font-mono text-sm text-vermilion transition-colors hover:bg-vermilion hover:text-paper sm:w-auto"
+            className="w-full border-2 border-flash px-4 py-2 font-mono text-sm text-flash transition-colors hover:bg-pink hover:text-paper sm:w-auto"
           >
             develop the shots now →
           </button>
@@ -608,11 +701,28 @@ export default function EventLive({
     }
   }, [slug, inviteKey]);
 
+  // live polling that respects the phone: hidden tabs don't poll at all
+  // (they catch up the moment you come back), and once the night is over
+  // or developed the 4s heartbeat relaxes to 30s.
+  const liveNight =
+    !state ||
+    (!state.revealed &&
+      Date.now() < +new Date(state.startsAt) + DOORS_CLOSE_AFTER_MS);
   useEffect(() => {
     refresh();
-    const id = setInterval(refresh, 4000);
-    return () => clearInterval(id);
-  }, [refresh]);
+    const id = setInterval(() => {
+      if (document.visibilityState === "hidden") return;
+      refresh();
+    }, liveNight ? 4000 : 30000);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [refresh, liveNight]);
 
   // the chat window is a fixed pane — new messages scroll inside it,
   // they never stretch the page. keep the latest line in view.
@@ -643,6 +753,33 @@ export default function EventLive({
     await chatSendAction(slug, body, inviteKey);
     await refresh();
     chatEnd.current?.scrollIntoView({ behavior: "smooth" });
+  };
+
+  const react = async (messageId: string, emoji: string) => {
+    // optimistic: flip it locally, then confirm on the next poll
+    setState((s) => {
+      if (!s) return s;
+      return {
+        ...s,
+        messages: s.messages.map((m) => {
+          if (m.id !== messageId) return m;
+          const mine = m.myReactions ?? [];
+          const counts = { ...(m.reactions ?? {}) };
+          const on = mine.includes(emoji);
+          counts[emoji] = Math.max(0, (counts[emoji] ?? 0) + (on ? -1 : 1));
+          if (counts[emoji] === 0) delete counts[emoji];
+          return {
+            ...m,
+            reactions: counts,
+            myReactions: on
+              ? mine.filter((e) => e !== emoji)
+              : [...mine, emoji],
+          };
+        }),
+      };
+    });
+    await reactAction(slug, messageId, emoji);
+    await refresh();
   };
 
   if (!state)
@@ -728,31 +865,29 @@ export default function EventLive({
               </Link>
             </div>
           ) : (
-          /* rsvp — three honest options */
+          /* rsvp — three honest options, framed so it reads as THE action */
           <div className="flex flex-col gap-3">
-            {declined && (
-              <p className="font-quote italic text-smoke">
-                you said no. changed your mind?
-              </p>
-            )}
-            <div className="flex flex-wrap items-center gap-2">
+            <SectionLabel className="mb-0">
+              {declined ? "changed your mind?" : "will you be there?"}
+            </SectionLabel>
+            <div className="flex items-stretch gap-2">
               <button
                 onClick={() => doRsvp("in")}
-                className="border-2 border-ink bg-ink px-6 py-2.5 text-sm font-bold text-paper transition-colors hover:border-vermilion hover:bg-vermilion"
+                className="flex-1 border-2 border-ink bg-ink px-6 py-3 text-base font-bold text-paper transition-colors hover:border-pink hover:bg-pink"
               >
-                {state.spotsTaken >= state.capacity ? "join the waitlist" : "yes"}
+                {state.spotsTaken >= state.capacity ? "join the waitlist" : "yes ✶"}
               </button>
               <button
                 onClick={() => doRsvp("manifesting")}
                 title="a soft yes"
-                className="border-2 border-ink bg-butter px-5 py-2.5 text-sm font-semibold transition-colors hover:bg-paper"
+                className="border-2 border-ink bg-butter px-5 py-3 text-base font-semibold transition-colors hover:bg-paper"
               >
                 maybe
               </button>
               <button
                 onClick={() => doRsvp("not_perceived")}
                 title="no hard feelings"
-                className="border-2 border-ink/40 px-5 py-2.5 text-sm text-smoke transition-colors hover:border-ink"
+                className="border-2 border-ink/40 px-5 py-3 text-base text-smoke transition-colors hover:border-ink"
               >
                 no
               </button>
@@ -786,6 +921,7 @@ export default function EventLive({
             <Ticket
               title={state.title}
               startsAt={state.startsAt}
+              timezone={state.timezone}
               guestNumber={me.guestNumber}
               capacity={state.capacity}
               status={me.status}
@@ -805,6 +941,15 @@ export default function EventLive({
                 />
               }
             />
+
+            {me.status === "in" && !over && !state.revealed && (
+              <a
+                href={`/api/events/${slug}/calendar${inviteKey ? `?k=${inviteKey}` : ""}`}
+                className="w-fit border-2 border-ink bg-paper px-3 py-1.5 font-mono text-[11px] tracking-widest text-ink transition-colors hover:bg-butter"
+              >
+                ✶ add to calendar ↓
+              </a>
+            )}
 
             {me.checkedIn ? (
               !me.tookShot &&
@@ -869,7 +1014,7 @@ export default function EventLive({
         (isJoined ? (
           <Link
             href={`/e/${slug}/reveal`}
-            className="border-2 border-vermilion px-4 py-4 text-center font-bold text-vermilion transition-colors hover:bg-vermilion hover:text-paper"
+            className="border-2 border-flash px-4 py-4 text-center font-bold text-flash transition-colors hover:bg-pink hover:text-paper"
           >
             the {daypart(state.startsAt)} has developed → see the reveal
           </Link>
@@ -892,7 +1037,7 @@ export default function EventLive({
             ) : (
               <button
                 onClick={() => setRevealGate(true)}
-                className="w-full py-1 text-center font-bold text-vermilion"
+                className="w-full py-1 text-center font-bold text-flash"
               >
                 the {daypart(state.startsAt)} has developed ✶ sign in to see the reveal
               </button>
@@ -902,13 +1047,16 @@ export default function EventLive({
 
       {/* the crowd — faces, not a list of names */}
       <section>
-        <SectionLabel className="mb-3">
+        <SectionLabel
+          note={
+            !state.lineupHidden && state.lineup.length > 0 ? (
+              <span className="tnum text-flash">
+                {pad(state.lineup.length)}
+              </span>
+            ) : undefined
+          }
+        >
           {crowdLabel(started)}
-          {!state.lineupHidden && state.lineup.length > 0 && (
-            <span className="tnum ml-2 text-flash">
-              {pad(state.lineup.length)}
-            </span>
-          )}
         </SectionLabel>
         <CrowdWall
           lineup={state.lineup}
@@ -922,7 +1070,22 @@ export default function EventLive({
           laptop it flexes (basis-0, so content never sets the height) to
           bottom-align with the poster column and soak up the whitespace */}
       <section className="flex flex-col border-t-2 border-ink pt-6 lg:min-h-0 lg:flex-1">
-        <SectionLabel className="mb-3">the group chat</SectionLabel>
+        <SectionLabel
+          className="mb-3"
+          note={
+            started && state.checkedInCount > 0 ? (
+              <span className="flex items-center gap-1 text-leaf">
+                <span
+                  aria-hidden
+                  className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-leaf"
+                />
+                {state.checkedInCount} in the room
+              </span>
+            ) : undefined
+          }
+        >
+          the group chat
+        </SectionLabel>
         {state.lineupHidden ? (
           /* signed out: the room is talking, but you can't hear it yet */
           <p className="font-quote italic text-smoke">
@@ -945,26 +1108,33 @@ export default function EventLive({
                 initial={reduced ? false : { opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={spring}
-                className="text-sm"
+                className="group/msg text-sm"
               >
-                <span
-                  className={`font-mono text-xs font-semibold ${m.isAgent ? "text-vermilion" : ""}`}
-                  style={m.isAgent ? undefined : { color: personalInk(m.from) }}
-                >
-                  {m.from}:
-                </span>{" "}
-                {m.body}
-                {m.kind === "reminder" && isJoined && !state.isHost && (
-                  <button
-                    onClick={async () => {
-                      await stillInAction(slug);
-                      await refresh();
-                    }}
-                    className="ml-2 border border-ink bg-butter px-2 py-0.5 font-mono text-xs hover:bg-ink hover:text-paper"
+                <div>
+                  <span
+                    className={`font-mono text-xs font-semibold ${m.isAgent ? "text-flash" : ""}`}
+                    style={m.isAgent ? undefined : { color: personalInk(m.from) }}
                   >
-                    yes ✓
-                  </button>
-                )}
+                    {m.from}:
+                  </span>{" "}
+                  {m.body}
+                  {m.kind === "reminder" && isJoined && !state.isHost && (
+                    <button
+                      onClick={async () => {
+                        await stillInAction(slug);
+                        await refresh();
+                      }}
+                      className="ml-2 border border-ink bg-butter px-2 py-0.5 font-mono text-xs hover:bg-ink hover:text-paper"
+                    >
+                      yes ✓
+                    </button>
+                  )}
+                </div>
+                <MessageReactions
+                  msg={m}
+                  canReact={!!(state.isHost || state.me)}
+                  onReact={(emoji) => react(m.id, emoji)}
+                />
               </motion.div>
             ))}
           </AnimatePresence>
@@ -978,7 +1148,7 @@ export default function EventLive({
               value={chatInput}
               onChange={(e) => setChatInput(e.target.value)}
               placeholder="say something"
-              className="min-w-0 flex-1 border-2 border-ink bg-paper px-3 py-2 text-sm outline-none focus:border-vermilion"
+              className="min-w-0 flex-1 border-2 border-ink bg-paper px-3 py-2 text-sm outline-none focus:border-pink"
             />
             <button className="border-2 border-ink px-4 py-2 font-mono text-sm hover:bg-ink hover:text-paper">
               send

@@ -90,7 +90,7 @@ export default function InviteManager({
           value={label}
           onChange={(e) => setLabel(e.target.value.slice(0, 40))}
           placeholder="who's it for? e.g. maya"
-          className="min-w-0 flex-1 border-2 border-ink bg-paper px-3 py-2 font-mono text-xs outline-none focus:border-flash"
+          className="min-w-0 flex-1 border-2 border-ink bg-paper px-3 py-2 font-mono text-xs outline-none focus:border-pink"
         />
         <button
           disabled={busy === "mint" || !label.trim()}
@@ -120,14 +120,14 @@ export default function InviteManager({
                   <>
                     <button
                       onClick={() => copy(inv)}
-                      className="border border-ink px-2 py-0.5 font-mono text-[10px] transition-colors hover:bg-ink hover:text-paper"
+                      className="border-2 border-ink px-2.5 py-1 font-mono text-xs font-semibold transition-colors hover:bg-ink hover:text-paper"
                     >
                       {copiedId === inv.id ? "copied ✶" : "copy link"}
                     </button>
                     <button
                       onClick={() => revoke(inv)}
                       disabled={busy === inv.id}
-                      className="border border-ink/40 px-2 py-0.5 font-mono text-[10px] text-smoke transition-colors hover:border-ink hover:text-ink disabled:opacity-50"
+                      className="border-2 border-ink/40 px-2.5 py-1 font-mono text-xs text-smoke transition-colors hover:border-ink hover:text-ink disabled:opacity-50"
                     >
                       {busy === inv.id ? "killing…" : "revoke"}
                     </button>

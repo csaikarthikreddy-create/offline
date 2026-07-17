@@ -36,7 +36,7 @@ export default function PeopleList({
   if (connections.length === 0)
     return (
       <p className="font-quote italic text-smoke">
-        nobody yet. show up, take your one shot, tap after the reveal.
+        no cast yet. show up, take your one shot, tap after the reveal.
       </p>
     );
 
@@ -73,7 +73,7 @@ export default function PeopleList({
               />
               <Link
                 href={`/u/${c.name}`}
-                className="text-lg font-extrabold lowercase leading-none transition-colors hover:text-flash"
+                className="text-lg font-extrabold lowercase leading-none transition-colors hover:text-pink"
                 style={{ fontFamily: "var(--font-display)" }}
               >
                 @{c.name}
@@ -104,7 +104,7 @@ export default function PeopleList({
             c.awaitingMe && c.eventSlug ? (
               <Link
                 href={`/e/${c.eventSlug}/reveal`}
-                className="shrink-0 border-2 border-flash bg-flash/10 px-3 py-2 font-mono text-xs text-flash transition-colors hover:bg-flash hover:text-paper"
+                className="shrink-0 border-2 border-flash bg-flash/10 px-3 py-2 font-mono text-xs text-flash transition-colors hover:bg-pink hover:text-paper"
               >
                 answer →
               </Link>

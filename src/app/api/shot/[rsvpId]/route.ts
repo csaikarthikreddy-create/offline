@@ -13,19 +13,23 @@ export async function GET(
   { params }: { params: Promise<{ rsvpId: string }> },
 ) {
   const { rsvpId } = await params;
-  const token = new URL(req.url).searchParams.get("t");
+  const url = new URL(req.url);
+  const token = url.searchParams.get("t");
+  // ?selfie=1 serves the clean front-camera frame instead of the composite
+  const wantSelfie = url.searchParams.get("selfie") === "1";
   const tokenOk = !!token && verifyShotLinkToken(rsvpId, token);
   const viewerId = tokenOk ? null : await getUserId();
   if (!tokenOk && !(await canViewShot(viewerId, rsvpId)))
     return NextResponse.json({ error: "not visible" }, { status: 403 });
 
   const r = await db.rsvp.findUnique({ where: { id: rsvpId } });
-  if (!r?.shotData)
+  const ref = wantSelfie ? (r?.selfieData ?? r?.shotData) : r?.shotData;
+  if (!ref)
     return NextResponse.json({ error: "not found" }, { status: 404 });
 
   try {
     // handles both legacy inline data-urls and media-store refs
-    const { buf, mime } = await readMedia(r.shotData);
+    const { buf, mime } = await readMedia(ref);
     return new NextResponse(new Uint8Array(buf), {
       headers: {
         "Content-Type": mime,

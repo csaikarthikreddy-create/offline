@@ -10,7 +10,7 @@ import Logo from "./Logo";
 import Mission from "./Mission";
 import Poster from "./Poster";
 import EventTint from "./EventTint";
-import { Star } from "./SectionLabel";
+import SiteFooter from "./SiteFooter";
 import { SPRING } from "@/lib/motion";
 
 /** The sticker word reads the visitor's clock — at 8am this place sells
@@ -52,9 +52,9 @@ function StampRun() {
         <motion.span
           key={r.word}
           style={{ rotate: ((i * 41) % 11) - 5, borderColor: r.ink, color: r.ink }}
-          initial={reduced ? false : { scale: 2.4, opacity: 0 }}
+          initial={reduced ? false : { scale: 1.35, opacity: 0 }}
           animate={{ scale: 1, opacity: 0.9 }}
-          transition={{ ...SPRING, damping: 15, delay: reduced ? 0 : 0.55 + i * 0.14 }}
+          transition={{ ...SPRING, delay: reduced ? 0 : 0.55 + i * 0.14 }}
           className="crayon -ml-1 rounded-full border-2 border-dashed px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-widest first:ml-0"
         >
           {r.word}
@@ -67,7 +67,8 @@ function StampRun() {
 /** Sticker bombing — tap anywhere on the hero, leave a mark. The page is
  *  a zine cover, not a billboard; visitors get to deface it a little.
  *  (It also rehearses the one gesture the whole product is named after.) */
-const BOMB = ["✶", "♥", "☻", "byob", "late", "№ 001", "irl"];
+// glyphs only — words made the graffiti read like more copy
+const BOMB = ["✶", "♥", "☻", "✿", "☼", "★", "✌"];
 const BOMB_BG = ["bg-butter", "bg-pink", "bg-paper", "bg-powder"];
 
 interface Mark {
@@ -106,9 +107,54 @@ function Sticker({
   );
 }
 
+export interface LandingStats {
+  nights: number;
+  shots: number;
+  rsvps: number;
+}
+
+/** Social proof, but honest — real counts from the db, shown only once there
+ *  are enough to mean something. Below the floor it renders nothing, so an
+ *  empty product never brags. Numbers are tabular and zero-padded, per BRAND. */
+function ProofBar({ stats }: { stats: LandingStats }) {
+  const reduced = useReducedMotion();
+  // a fresh install has nothing to prove — stay quiet under the floor
+  if (stats.nights < 3) return null;
+
+  const cells = [
+    { n: stats.nights, label: "nights hosted" },
+    ...(stats.shots > 0
+      ? [{ n: stats.shots, label: "shots developed" }]
+      : []),
+    { n: stats.rsvps, label: "rsvps in" },
+  ];
+
+  return (
+    <motion.section
+      aria-label="offline by the numbers"
+      initial={reduced ? false : { opacity: 0, y: 20 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.5 }}
+      transition={SPRING}
+      className="grid grid-cols-3 divide-x-2 divide-ink border-2 border-ink bg-paper/70 backdrop-blur-[2px]"
+    >
+      {cells.map((c) => (
+        <div key={c.label} className="flex flex-col items-center gap-1 px-3 py-5">
+          <span className="tnum font-display text-3xl font-black leading-none text-ink sm:text-4xl">
+            {c.n.toLocaleString("en-US")}
+          </span>
+          <span className="text-center font-mono text-[10px] uppercase tracking-[0.2em] text-smoke">
+            {c.label}
+          </span>
+        </div>
+      ))}
+    </motion.section>
+  );
+}
+
 /** The cold-visitor landing: the pitch, LOUD — and the product itself,
  *  a real poster, doing the talking. Signed-in users get the agent home. */
-export default function Landing() {
+export default function Landing({ stats }: { stats?: LandingStats }) {
   const reduced = useReducedMotion();
   // the demo — a real Poster render, same component the app ships
   const demoStart = new Date(Date.now() + 6 * 86400000);
@@ -155,11 +201,11 @@ export default function Landing() {
           <motion.span
             key={m.id}
             aria-hidden
-            initial={reduced ? false : { scale: 2, opacity: 0 }}
+            initial={reduced ? false : { scale: 1.4, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
-            transition={{ ...SPRING, damping: 15 }}
+            transition={SPRING}
             style={{ left: m.x, top: m.y, rotate: m.rot }}
-            className={`pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-1/2 border-2 border-ink px-1.5 py-0.5 font-mono text-[10px] font-bold lowercase tracking-widest text-night shadow-[2px_2px_0_var(--color-ink)] ${m.bg}`}
+            className={`pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-1/2 border-2 border-ink px-1.5 py-1 text-sm font-bold leading-none text-night shadow-[2px_2px_0_var(--color-ink)] ${m.bg}`}
           >
             {m.label}
           </motion.span>
@@ -229,7 +275,7 @@ export default function Landing() {
             )}
             <motion.p
               {...drop(0.4)}
-              className="font-mono text-[10px] tracking-widest text-smoke/70"
+              className="font-mono text-[11px] tracking-widest text-smoke"
             >
               psst — tap anywhere ✶ leave a mark
             </motion.p>
@@ -241,17 +287,19 @@ export default function Landing() {
             {...drop(0.2)}
             className="relative mx-auto w-full max-w-sm lg:max-w-none"
           >
-            <Sticker className="-left-2 -top-3 bg-butter" rotate={-6} delay={0.5}>
-              no retakes ✶
-            </Sticker>
-            <Sticker
-              className="-right-2 -bottom-2 bg-pink"
-              rotate={3}
-              delay={0.65}
-            >
-              12h reveal
-            </Sticker>
-            <div className="rotate-2 border-2 border-ink shadow-[7px_7px_0_var(--color-butter)] transition-transform hover:rotate-1">
+            {/* stickers pin to the poster frame itself — anchored any higher
+                and they land on the caption below */}
+            <div className="relative rotate-2 border-2 border-ink shadow-[7px_7px_0_var(--color-butter)] transition-transform hover:rotate-1">
+              <Sticker className="-left-2 -top-3 bg-butter" rotate={-6} delay={0.5}>
+                no retakes ✶
+              </Sticker>
+              <Sticker
+                className="-right-2 -bottom-2 bg-pink"
+                rotate={3}
+                delay={0.65}
+              >
+                12h reveal
+              </Sticker>
               <Poster
                 title="dumplings at dusk"
                 startsAt={demoStart}
@@ -288,6 +336,8 @@ export default function Landing() {
             ))}
           </div>
         </section>
+
+        {stats && <ProofBar stats={stats} />}
 
         <Mission />
 
@@ -340,13 +390,7 @@ export default function Landing() {
           ))}
         </section>
 
-        <footer className="border-t-2 border-ink pt-4">
-          <p className="text-center font-mono text-[10px] tracking-widest text-smoke">
-            one page <Star className="text-smoke" /> one shot{" "}
-            <Star className="text-smoke" /> no feed{" "}
-            <Star className="text-smoke" /> no guilt
-          </p>
-        </footer>
+        <SiteFooter />
       </div>
     </main>
   );

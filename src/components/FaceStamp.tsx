@@ -26,7 +26,7 @@ export default function FaceStamp({
       ? "var(--color-smoke)"
       : "var(--color-ink)";
   const fill = checkedIn
-    ? "var(--color-vermilion)"
+    ? "var(--color-flash)"
     : maybe
       ? "transparent"
       : "var(--color-paper)";
@@ -54,7 +54,7 @@ export default function FaceStamp({
           cy="16"
           r="13.5"
           fill={fill}
-          stroke={checkedIn ? "var(--color-vermilion)" : stroke}
+          stroke={checkedIn ? "var(--color-flash)" : stroke}
           strokeWidth={maybe ? 1.8 : 2}
           strokeDasharray={ringDash}
         />

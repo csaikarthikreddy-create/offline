@@ -39,7 +39,7 @@ export default function FacePicker({
         onClick={() => setOpen(true)}
         className="cta-underline mt-4 font-mono text-[10px] tracking-widest text-smoke"
       >
-        ✶ wear a different one ({shots.length})
+        ✶ recast yourself ({shots.length} stills)
       </button>
     );
 
@@ -47,10 +47,10 @@ export default function FacePicker({
     <div className="mt-4">
       <p className="mb-2 flex items-center gap-3 font-mono text-[10px] tracking-widest text-smoke">
         <span>
-          <span className="text-ink">✶</span> wear a different one
+          <span className="text-ink">✶</span> recast yourself — pick a still
         </span>
         <button onClick={() => setOpen(false)} className="cta-underline">
-          fold away
+          that&apos;s a wrap
         </button>
       </p>
       <div className="flex flex-wrap items-start gap-3">
@@ -62,10 +62,10 @@ export default function FacePicker({
               key={s.rsvpId}
               disabled={busy !== null}
               onClick={() => pick(s.rsvpId)}
-              title={active ? "wearing this" : `wear ${s.eventTitle}`}
+              title={active ? "your current still" : `recast as ${s.eventTitle}`}
               className={`relative transition-transform active:scale-95 ${
                 active
-                  ? "ring-2 ring-vermilion ring-offset-2 ring-offset-paper"
+                  ? "ring-2 ring-flash ring-offset-2 ring-offset-paper"
                   : ""
               }`}
             >
@@ -77,7 +77,7 @@ export default function FacePicker({
                 flat
               />
               {active && (
-                <span className="absolute -right-1.5 -top-1.5 bg-vermilion px-1 py-0.5 font-mono text-[10px] font-bold text-paper">
+                <span className="absolute -right-1.5 -top-1.5 bg-flash px-1 py-0.5 font-mono text-[10px] font-bold text-paper">
                   you
                 </span>
               )}
