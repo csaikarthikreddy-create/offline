@@ -59,6 +59,158 @@
   --radius-none: 0px;
 }
 
+/* ─────────────────────────────────────────────────────────────
+   HYPER-SOCIAL FRAMEWORK — Stitch import ("Spark Collective",
+   projects/1336610195887841788), parallel token layer.
+
+   This is a SECOND, independent token namespace (every token is
+   `vibe-*`) living alongside the paper/ink system above. Nothing
+   in the existing brand tokens or ~90 existing components changes
+   here. Screens are ported onto `vibe-*` utilities one at a time;
+   once every screen is migrated, the paper/ink tokens above can be
+   retired. Until then, both systems are live at once by design —
+   do not let vibe-* tokens leak into un-migrated screens, and do
+   not reach for paper/ink tokens on newly-ported vibe screens.
+   Source doc: /imported/design-system.md.
+   ───────────────────────────────────────────────────────────── */
+@theme {
+  --color-vibe-primary: #ffffff;
+  --color-vibe-primary-fixed: #deed00;
+  --color-vibe-primary-fixed-dim: #c3d000;
+  --color-vibe-on-primary: #2f3300;
+  --color-vibe-on-primary-fixed: #1b1d00;
+  --color-vibe-on-primary-fixed-variant: #454a00;
+  --color-vibe-primary-container: #deed00;
+  --color-vibe-on-primary-container: #626900;
+  --color-vibe-inverse-primary: #5c6300;
+
+  --color-vibe-secondary: #ffb1c3;
+  --color-vibe-secondary-fixed: #ffd9e0;
+  --color-vibe-secondary-fixed-dim: #ffb1c3;
+  --color-vibe-on-secondary: #66002c;
+  --color-vibe-on-secondary-fixed: #3f0019;
+  --color-vibe-on-secondary-fixed-variant: #8f0041;
+  --color-vibe-secondary-container: #ff4b89;
+  --color-vibe-on-secondary-container: #590026;
+
+  --color-vibe-tertiary: #ffffff;
+  --color-vibe-tertiary-fixed: #7df4ff;
+  --color-vibe-tertiary-fixed-dim: #00dbe9;
+  --color-vibe-on-tertiary: #00363a;
+  --color-vibe-on-tertiary-fixed: #002022;
+  --color-vibe-on-tertiary-fixed-variant: #004f54;
+  --color-vibe-tertiary-container: #7df4ff;
+  --color-vibe-on-tertiary-container: #006f77;
+
+  --color-vibe-error: #ffb4ab;
+  --color-vibe-on-error: #690005;
+  --color-vibe-error-container: #93000a;
+  --color-vibe-on-error-container: #ffdad6;
+
+  --color-vibe-background: #131318;
+  --color-vibe-on-background: #e4e1e9;
+  --color-vibe-surface: #131318;
+  --color-vibe-surface-dim: #131318;
+  --color-vibe-surface-bright: #39383e;
+  --color-vibe-surface-variant: #35343a;
+  --color-vibe-surface-container-lowest: #0e0e13;
+  --color-vibe-surface-container-low: #1b1b20;
+  --color-vibe-surface-container: #1f1f25;
+  --color-vibe-surface-container-high: #2a292f;
+  --color-vibe-surface-container-highest: #35343a;
+  --color-vibe-on-surface: #e4e1e9;
+  --color-vibe-on-surface-variant: #c8c8ab;
+  --color-vibe-inverse-surface: #e4e1e9;
+  --color-vibe-inverse-on-surface: #303036;
+  --color-vibe-outline: #929277;
+  --color-vibe-outline-variant: #474832;
+  --color-vibe-surface-tint: #c3d000;
+
+  --font-vibe-display: var(--font-space-grotesk), ui-sans-serif, sans-serif;
+  --font-vibe-body: var(--font-inter), ui-sans-serif, sans-serif;
+
+  /* text-vibe-* utilities carry size + line-height + tracking + weight
+     together (Tailwind v4 compound font-size tokens) — one class, no
+     separate font-weight/tracking utility needed alongside it. */
+  --text-vibe-display-xl: 64px;
+  --text-vibe-display-xl--line-height: 1.1;
+  --text-vibe-display-xl--letter-spacing: -0.02em;
+  --text-vibe-display-xl--font-weight: 700;
+
+  --text-vibe-headline-lg: 40px;
+  --text-vibe-headline-lg--line-height: 1.2;
+  --text-vibe-headline-lg--letter-spacing: -0.01em;
+  --text-vibe-headline-lg--font-weight: 700;
+
+  --text-vibe-headline-lg-mobile: 32px;
+  --text-vibe-headline-lg-mobile--line-height: 1.2;
+  --text-vibe-headline-lg-mobile--font-weight: 700;
+
+  --text-vibe-headline-md: 24px;
+  --text-vibe-headline-md--line-height: 1.3;
+  --text-vibe-headline-md--font-weight: 600;
+
+  --text-vibe-body-lg: 18px;
+  --text-vibe-body-lg--line-height: 1.6;
+  --text-vibe-body-lg--font-weight: 400;
+
+  --text-vibe-body-md: 16px;
+  --text-vibe-body-md--line-height: 1.5;
+  --text-vibe-body-md--font-weight: 400;
+
+  --text-vibe-label-md: 14px;
+  --text-vibe-label-md--line-height: 1;
+  --text-vibe-label-md--letter-spacing: 0.05em;
+  --text-vibe-label-md--font-weight: 600;
+
+  --radius-vibe-sm: 0.25rem;
+  --radius-vibe-DEFAULT: 0.5rem;
+  --radius-vibe-md: 0.75rem;
+  --radius-vibe-lg: 1rem;
+  --radius-vibe-xl: 1.5rem;
+}
+
+/* vibe-* spacing intentionally has no separate token scale: the source
+   spec's unit (4px) is Tailwind's own base spacing unit, so its named
+   values map onto the existing numeric scale exactly —
+   unit=1, stack-sm=2, gutter/stack-md=4, container-margin=5, stack-lg=8
+   (e.g. "gutter" -> gap-4, "container-margin" -> px-5, "stack-lg" -> gap-8).
+   Use the numeric utilities directly; do not invent parallel spacing
+   tokens for values Tailwind's scale already expresses exactly. */
+
+/* z-index convention for vibe screens (Tailwind's default numeric
+   scale, used consistently rather than ad hoc per-screen numbers):
+     z-10  decorative/background floating elements (blobs, glows)
+     z-20  in-flow overlay content (image gradients, badges on cards)
+     z-30  active/featured interactive element on top of its siblings
+     z-50  sticky/fixed chrome (top nav, bottom nav, modals) */
+
+/* canonical glass + glow treatments — the Stitch import reimplemented
+   these 4 separate times per screen with drifting opacity values
+   (0.15/0.2/0.3) and 3 different class names for the same primary glow.
+   One definition each, here, for every vibe-* screen to share. */
+.vibe-glass-panel {
+  background: rgba(255, 255, 255, 0.05);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+.vibe-glow-primary {
+  box-shadow: 0 0 20px rgba(222, 237, 0, 0.3);
+}
+.vibe-glow-secondary {
+  box-shadow: 0 0 20px rgba(255, 75, 137, 0.3);
+}
+.vibe-glow-tertiary {
+  box-shadow: 0 0 20px rgba(125, 244, 255, 0.3);
+}
+.vibe-text-gradient {
+  background-image: linear-gradient(90deg, #deed00, #ff4b89);
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
 /* after dark — the product is about nights, so it has a night face.
    paper goes darkroom, ink goes cream; butter + sky stay and glow.
    flipped automatically in the evening, or by the nav toggle. */

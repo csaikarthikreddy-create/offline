@@ -6,6 +6,7 @@ import {
   Bricolage_Grotesque,
   Caveat,
   Reenie_Beanie,
+  Space_Grotesk,
 } from "next/font/google";
 import CrayonDefs from "@/components/CrayonDefs";
 import Grain from "@/components/Grain";
@@ -44,6 +45,14 @@ const playfair = Playfair_Display({
   style: ["italic"],
   weight: ["400"],
   variable: "--font-playfair",
+});
+// Hyper-Social Framework (Stitch import) display font — vibe-* screens only,
+// loaded with the full weight range the source spec uses (400/500/600/700)
+// so vibe screens never hit the missing-weight bug the raw Stitch mockups had.
+const spaceGrotesk = Space_Grotesk({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-space-grotesk",
 });
 
 // tolerate a scheme-less NEXT_PUBLIC_APP_URL (e.g. a bare railway domain) —
@@ -118,7 +127,7 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning>
       <body
         suppressHydrationWarning
-        className={`${inter.variable} ${jbmono.variable} ${playfair.variable} ${bricolage.variable} ${caveat.variable} ${reenie.variable} flex min-h-dvh flex-col text-ink`}
+        className={`${inter.variable} ${jbmono.variable} ${playfair.variable} ${bricolage.variable} ${caveat.variable} ${reenie.variable} ${spaceGrotesk.variable} flex min-h-dvh flex-col text-ink`}
       >
         {/* theme before paint: saved pick, else after-dark by the clock */}
         <script
