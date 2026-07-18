@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>VIBE - AI Discovery Feed</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+        tailwind.config = {
+          darkMode: "class",
+          theme: {
+            extend: {
+              "colors": {
+                      "primary": "#ffffff",
+                      "primary-fixed": "#deed00",
+                      "surface-container-highest": "#35343a",
+                      "on-secondary-fixed": "#3f0019",
+                      "surface-container": "#1f1f25",
+                      "background": "#131318",
+                      "tertiary-container": "#7df4ff",
+                      "on-tertiary-fixed-variant": "#004f54",
+                      "on-primary-fixed-variant": "#454a00",
+                      "on-secondary": "#66002c",
+                      "error": "#ffb4ab",
+                      "surface-tint": "#c3d000",
+                      "on-secondary-fixed-variant": "#8f0041",
+                      "inverse-surface": "#e4e1e9",
+                      "on-tertiary-fixed": "#002022",
+                      "surface-container-low": "#1b1b20",
+                      "outline-variant": "#474832",
+                      "surface-dim": "#131318",
+                      "secondary-fixed-dim": "#ffb1c3",
+                      "inverse-on-surface": "#303036",
+                      "on-surface-variant": "#c8c8ab",
+                      "surface-container-high": "#2a292f",
+                      "surface-container-lowest": "#0e0e13",
+                      "secondary-container": "#ff4b89",
+                      "on-background": "#e4e1e9",
+                      "secondary-fixed": "#ffd9e0",
+                      "on-primary": "#2f3300",
+                      "on-error-container": "#ffdad6",
+                      "tertiary-fixed-dim": "#00dbe9",
+                      "tertiary": "#ffffff",
+                      "on-tertiary": "#00363a",
+                      "secondary": "#ffb1c3",
+                      "on-primary-container": "#626900",
+                      "outline": "#929277",
+                      "on-surface": "#e4e1e9",
+                      "error-container": "#93000a",
+                      "on-primary-fixed": "#1b1d00",
+                      "tertiary-fixed": "#7df4ff",
+                      "on-error": "#690005",
+                      "primary-fixed-dim": "#c3d000",
+                      "on-secondary-container": "#590026",
+                      "on-tertiary-container": "#006f77",
+                      "surface-bright": "#39383e",
+                      "surface-variant": "#35343a",
+                      "surface": "#131318",
+                      "inverse-primary": "#5c6300",
+                      "primary-container": "#deed00"
+              },
+              "borderRadius": {
+                      "DEFAULT": "0.25rem",
+                      "lg": "0.5rem",
+                      "xl": "0.75rem",
+                      "full": "9999px"
+              },
+              "spacing": {
+                      "stack-sm": "8px",
+                      "unit": "4px",
+                      "stack-md": "16px",
+                      "container-margin": "20px",
+                      "stack-lg": "32px",
+                      "gutter": "16px"
+              },
+              "fontFamily": {
+                      "body-lg": [
+                              "Inter"
+                      ],
+                      "display-xl": [
+                              "Space Grotesk"
+                      ],
+                      "body-md": [
+                              "Inter"
+                      ],
+                      "headline-md": [
+                              "Space Grotesk"
+                      ],
+                      "headline-lg": [
+                              "Space Grotesk"
+                      ],
+                      "label-md": [
+                              "Space Grotesk"
+                      ],
+                      "headline-lg-mobile": [
+                              "Space Grotesk"
+                      ]
+              },
+              "fontSize": {
+                      "body-lg": [
+                              "18px",
+                              {
+                                      "lineHeight": "1.6",
+                                      "fontWeight": "400"
+                              }
+                      ],
+                      "display-xl": [
+                              "64px",
+                              {
+                                      "lineHeight": "1.1",
+                                      "letterSpacing": "-0.02em",
+                                      "fontWeight": "700"
+                              }
+                      ],
+                      "body-md": [
+                              "16px",
+                              {
+                                      "lineHeight": "1.5",
+                                      "fontWeight": "400"
+                              }
+                      ],
+                      "headline-md": [
+                              "24px",
+                              {
+                                      "lineHeight": "1.3",
+                                      "fontWeight": "600"
+                              }
+                      ],
+                      "headline-lg": [
+                              "40px",
+                              {
+                                      "lineHeight": "1.2",
+                                      "letterSpacing": "-0.01em",
+                                      "fontWeight": "700"
+                              }
+                      ],
+                      "label-md": [
+                              "14px",
+                              {
+                                      "lineHeight": "1",
+                                      "letterSpacing": "0.05em",
+                                      "fontWeight": "600"
+                              }
+                      ],
+                      "headline-lg-mobile": [
+                              "32px",
+                              {
+                                      "lineHeight": "1.2",
+                                      "fontWeight": "700"
+                              }
+                      ]
+              }
+      },
+          },
+        }
+    </script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings:
+                'FILL' 0,
+                'wght' 400,
+                'GRAD' 0,
+                'opsz' 24;
+        }
+        
+        /* Glassmorphism utility classes */
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .glass-card {
+            background: rgba(255, 255, 255, 0.03);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        /* Kinetic Glow effects */
+        .glow-primary {
+            box-shadow: 0 0 20px rgba(222, 237, 0, 0.3);
+        }
+        .glow-secondary {
+            box-shadow: 0 0 20px rgba(255, 75, 137, 0.3);
+        }
+        .glow-tertiary {
+            box-shadow: 0 0 20px rgba(125, 244, 255, 0.3);
+        }
+
+        /* Gradient Text */
+        .text-gradient {
+            background-clip: text;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-image: linear-gradient(90deg, #deed00, #ff4b89);
+        }
+
+        /* Hide scrollbar for horizontal scrolling areas */
+        .hide-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .hide-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="bg-background text-on-background font-body-lg min-h-screen selection:bg-primary-fixed selection:text-on-primary-fixed">
+<!-- TopNavBar (Shared Component) -->
+<header class="bg-background/80 backdrop-blur-xl border-b border-white/10 shadow-[0_0_20px_rgba(222,237,0,0.15)] flex justify-between items-center px-container-margin py-stack-sm w-full sticky top-0 z-50">
+<div class="flex items-center gap-gutter">
+<span class="font-display-xl text-headline-lg-mobile tracking-tighter text-primary-fixed">VIBE</span>
+</div>
+<!-- Search bar on right logic implies it exists if specified -->
+<div class="hidden md:flex flex-1 max-w-md mx-gutter">
+<div class="relative w-full">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant">search</span>
+<input class="w-full bg-[#1A1A24] border border-[#7df4ff]/30 rounded-full py-2 pl-10 pr-4 text-body-md text-on-surface focus:border-tertiary-container focus:ring-1 focus:ring-tertiary-container transition-all outline-none" placeholder="Search vibes..." type="text"/>
+</div>
+</div>
+<div class="flex items-center gap-stack-sm">
+<button class="hover:opacity-80 transition-opacity active:scale-95 transition-transform text-primary-fixed font-label-md text-label-md bg-white/5 rounded-full px-4 py-2 hidden sm:block border border-primary-fixed/30">
+                Create Event
+            </button>
+<button class="hover:opacity-80 transition-opacity active:scale-95 transition-transform p-2 text-on-surface">
+<span class="material-symbols-outlined">notifications</span>
+</button>
+<div class="h-8 w-8 rounded-full bg-surface-container-high overflow-hidden border border-white/10 ml-2">
+<img alt="User profile" class="w-full h-full object-cover" data-alt="A futuristic, hyper-stylized avatar of a Gen Z user in a neon-lit cyberpunk environment. High contrast lighting with electric yellow and hyper pink hues reflecting off a sleek, dark visor. The mood is energetic, enigmatic, and deeply rooted in contemporary digital aesthetics." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCHFBFllLpGGw9wtMvDHp3AUVEuK_Mr1SL6Y5mWI1UWPOmuEKKeRLK01SYaaBxuvlem-y_8B4BWdQQKicX1NbKZJszc8ccdsHikdLSvvYLrgEPaDowGS_08i-WfUI8qSxegyMAuohWlDcAgwChzpDPQ0vO9Tpll0h_wCkJq2TeYj-KB6GNpJv_U6DGdcVHmfV1AMLD98wreNFi6CnpVr1t4kmHKFCPqGYrlJ9SAKpk1IhXitv2K0cqa2FgdUIe3EJksczzukCHWHPQ"/>
+</div>
+</div>
+</header>
+<!-- Main Content Canvas -->
+<main class="pb-24 md:pb-12 pt-stack-md px-container-margin max-w-7xl mx-auto">
+<!-- AI Recommendation Bar -->
+<section class="mb-stack-lg glass-panel rounded-xl p-6 relative overflow-hidden group">
+<div class="absolute inset-0 bg-gradient-to-r from-primary-fixed/10 to-secondary-container/10 opacity-50 z-0"></div>
+<div class="relative z-10 flex flex-col md:flex-row gap-stack-md items-center justify-between">
+<div class="flex-1">
+<h2 class="font-headline-md text-headline-md mb-2 flex items-center gap-2">
+<span class="material-symbols-outlined text-primary-fixed animate-pulse">auto_awesome</span>
+                        AI Vibe Curator
+                    </h2>
+<div class="flex items-center flex-wrap gap-2 text-body-lg">
+<span class="text-on-surface-variant">I'm looking for...</span>
+<div class="relative inline-block">
+<input class="bg-surface-container-highest border border-primary-fixed/50 rounded-full py-1 px-4 text-primary-fixed font-headline-md focus:outline-none focus:border-primary-fixed focus:ring-1 focus:ring-primary-fixed glow-primary" placeholder="Pottery, Run Clubs..." type="text" value="Late Night Diner Runs"/>
+</div>
+</div>
+</div>
+<button class="bg-primary-fixed text-[#1b1d00] font-label-md text-label-md px-6 py-3 rounded-full hover:opacity-90 active:scale-95 transition-all glow-primary whitespace-nowrap flex items-center gap-2">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">explore</span>
+                    Find My Vibe
+                </button>
+</div>
+<!-- Quick AI Suggestions Chips -->
+<div class="flex gap-stack-sm mt-stack-md overflow-x-auto hide-scrollbar pb-2">
+<button class="whitespace-nowrap px-4 py-1.5 rounded-full bg-secondary-container/10 border border-secondary-container text-secondary-fixed text-label-md font-label-md hover:bg-secondary-container/20 transition-colors">
+                    #chill
+                </button>
+<button class="whitespace-nowrap px-4 py-1.5 rounded-full bg-secondary-container/10 border border-secondary-container text-secondary-fixed text-label-md font-label-md hover:bg-secondary-container/20 transition-colors">
+                    #active
+                </button>
+<button class="whitespace-nowrap px-4 py-1.5 rounded-full bg-tertiary-container/10 border border-tertiary-container text-tertiary-fixed text-label-md font-label-md hover:bg-tertiary-container/20 transition-colors">
+                    #creative
+                </button>
+<button class="whitespace-nowrap px-4 py-1.5 rounded-full bg-primary-fixed/10 border border-primary-fixed text-primary-fixed text-label-md font-label-md hover:bg-primary-fixed/20 transition-colors">
+                    #foodie
+                </button>
+</div>
+</section>
+<!-- Discovery Feed Grid (Bento Style) -->
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter auto-rows-[250px]">
+<!-- Large Feature Card -->
+<article class="glass-card rounded-xl overflow-hidden relative group col-span-1 md:col-span-2 lg:col-span-2 row-span-2 cursor-pointer transition-transform hover:-translate-y-1">
+<div class="absolute inset-0 bg-cover bg-center transition-transform duration-700 group-hover:scale-105" data-alt="A sprawling, high-energy underground roller disco scene. Neon lights reflecting off smooth wooden floors. People in eclectic, brightly colored Gen-Z fashion blurring past in motion. The lighting is dark with intense streaks of hyper pink and electric yellow. The mood is euphoric, dynamic, and unapologetically loud." style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuCTAkJHg82CnTsS-DaFpuNlV-yQJW-pK4OaYWNOhSfkkGgbPBZMevSp-_uqbr95wl7wKPLb_NzI6NA8IgYbenUOdHwbagPivG_aATcGX17AJSt93bqmjlkXqeUKvgRU6f2Ns4ZK8NQm6jo61ALo-3jUf4zeM7tsugHWfFM87JGI6uolz8vglrDk0EFdWhLp2IYDGylDLVJ8YYPUA7E-MzBkDL6r9pDeF2GhLHsezHi4QizGpYTWt8SsHeYq8IWq1LzXR28IdH7Wer4')"></div>
+<div class="absolute inset-0 bg-gradient-to-t from-background via-background/60 to-transparent"></div>
+<!-- Match Badge -->
+<div class="absolute top-4 right-4 bg-primary-fixed text-[#1b1d00] font-label-md text-label-md px-3 py-1 rounded-full glow-primary shadow-lg flex items-center gap-1 z-20">
+<span class="material-symbols-outlined text-[16px]">local_fire_department</span>
+                    98% Match
+                </div>
+<div class="absolute bottom-0 left-0 w-full p-6 z-20">
+<div class="flex gap-2 mb-3">
+<span class="px-3 py-1 rounded-full bg-secondary-container/20 border border-secondary-container/50 text-secondary-fixed text-xs font-label-md backdrop-blur-md">#nightlife</span>
+<span class="px-3 py-1 rounded-full bg-white/10 border border-white/20 text-white text-xs font-label-md backdrop-blur-md">#retro</span>
+</div>
+<h3 class="font-headline-lg text-headline-lg-mobile md:text-headline-lg text-white mb-2 group-hover:text-primary-fixed transition-colors">Midnight Roller Disco</h3>
+<p class="text-body-md text-on-surface-variant flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px]">calendar_month</span> Tonight, 10 PM
+                        <span class="material-symbols-outlined text-[18px] ml-2">location_on</span> The Rink, Downtown
+                    </p>
+</div>
+</article>
+<!-- Standard Card -->
+<article class="glass-card rounded-xl overflow-hidden relative group cursor-pointer transition-transform hover:-translate-y-1">
+<div class="absolute inset-0 bg-cover bg-center transition-transform duration-700 group-hover:scale-105" data-alt="A tranquil, dimly lit pottery studio at dusk. Soft, warm amber light illuminates a potter's wheel and wet clay. Hands covered in slip are molding a vase. The background features shelves of unfinished ceramics. The mood is calm, tactile, and focused, contrasting with high-energy environments." style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuABxVoGh8kPVGWhrMruDe-2UTIuYnYl9YdMjG9OK6P1Bh4p5vJvdXh2dvip6xz9RAA0UGCQurbOb54r4DL7YqgAiUB4IEcpHGTd70jceG_0BtKAkQwf4moOj9ylb_c--9q_2tgredDhR0yHQWAIlZ5kqfExyNQc3qnFvOc-4RivvploXvi4dGJZ5Mmklo2TPuDM5HC7AZtRFLdrCtuEe0q6clB6bMNMg8OzsG8WDXyqL41YY1nYYkhgUpWF0xQKL6zmR3CwoxBZvJ4')"></div>
+<div class="absolute inset-0 bg-gradient-to-t from-background via-background/80 to-transparent"></div>
+<div class="absolute top-4 right-4 bg-surface-container-highest/80 backdrop-blur-md text-primary-fixed font-label-md text-xs px-2 py-1 rounded-full border border-primary-fixed/30 z-20">
+                    85% Match
+                </div>
+<div class="absolute bottom-0 left-0 w-full p-4 z-20">
+<h3 class="font-headline-md text-headline-md text-white mb-1 group-hover:text-tertiary-container transition-colors">Sip &amp; Spin Pottery</h3>
+<p class="text-body-md text-on-surface-variant text-sm flex items-center gap-1 mb-2">
+<span class="material-symbols-outlined text-[16px]">schedule</span> Tomorrow, 7 PM
+                    </p>
+<div class="flex gap-2">
+<span class="px-2 py-0.5 rounded-full bg-tertiary-container/10 border border-tertiary-container text-tertiary-fixed text-[10px] font-label-md">#creative</span>
+</div>
+</div>
+</article>
+<!-- Standard Card -->
+<article class="glass-card rounded-xl overflow-hidden relative group cursor-pointer transition-transform hover:-translate-y-1">
+<div class="absolute inset-0 bg-cover bg-center transition-transform duration-700 group-hover:scale-105" data-alt="A group of diverse, fit young adults running through a modern urban park at twilight. The city skyline glows in the background with cyan and magenta city lights. The runners are wearing sleek, reflective athletic gear. Motion blur emphasizes speed and energy. The aesthetic is active, urban, and community-focused." style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuBMTkIRuFcFOZKOYyplOP6KV6WxRT41shiA2TxwOOJz6VmxsMCF_4C9Jy00b2KR44UemhuH_jyqp2b_4bL6bY2zlEbtX--_CEWRiT244wP9A9nSPTB6g3UrjhSLh0Z5DogRfV2tczzF4mxjtvT5XFMVK_wqZzu-EqxsQXiWhrtOfW63cTA7W4z86M6MwmRVxT-ddAgvBeTiSY1hJyH3ytt2dhGTtEp9idtXvjSyYl9MEbXbFY0jFUFe_2mK2PK_LBSjgQ1iGCu9B2g')"></div>
+<div class="absolute inset-0 bg-gradient-to-t from-background via-background/80 to-transparent"></div>
+<div class="absolute top-4 right-4 bg-surface-container-highest/80 backdrop-blur-md text-primary-fixed font-label-md text-xs px-2 py-1 rounded-full border border-primary-fixed/30 z-20">
+                    72% Match
+                </div>
+<div class="absolute bottom-0 left-0 w-full p-4 z-20">
+<h3 class="font-headline-md text-headline-md text-white mb-1 group-hover:text-primary-fixed transition-colors">Neon Run Club</h3>
+<p class="text-body-md text-on-surface-variant text-sm flex items-center gap-1 mb-2">
+<span class="material-symbols-outlined text-[16px]">schedule</span> Sat, 6 AM
+                    </p>
+<div class="flex gap-2">
+<span class="px-2 py-0.5 rounded-full bg-secondary-container/10 border border-secondary-container text-secondary-fixed text-[10px] font-label-md">#active</span>
+</div>
+</div>
+</article>
+</div>
+</main>
+<!-- BottomNavBar (Shared Component) - Mobile Only -->
+<nav class="md:hidden fixed bottom-0 left-0 w-full z-50 flex justify-around items-center px-4 pb-6 pt-2 bg-surface-container/90 backdrop-blur-lg rounded-t-xl border-t border-white/5 shadow-[0_-4px_24px_rgba(0,0,0,0.4)]">
+<!-- Discover (Active) -->
+<a class="flex flex-col items-center justify-center bg-primary-container text-on-primary-container rounded-full px-4 py-1 active:scale-90 transition-all font-label-md text-label-md" href="#">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">explore</span>
+<span class="text-[10px] mt-1">Discover</span>
+</a>
+<!-- Events -->
+<a class="flex flex-col items-center justify-center text-on-surface-variant hover:text-primary-fixed active:scale-90 transition-all font-label-md text-label-md" href="#">
+<span class="material-symbols-outlined">event</span>
+<span class="text-[10px] mt-1">Events</span>
+</a>
+<!-- Vibe -->
+<a class="flex flex-col items-center justify-center text-on-surface-variant hover:text-primary-fixed active:scale-90 transition-all font-label-md text-label-md relative -top-4 bg-surface-container-highest p-3 rounded-full border border-white/10 glow-secondary" href="#">
+<span class="material-symbols-outlined text-secondary-fixed" style="font-variation-settings: 'FILL' 1;">auto_awesome</span>
+</a>
+<!-- Inbox -->
+<a class="flex flex-col items-center justify-center text-on-surface-variant hover:text-primary-fixed active:scale-90 transition-all font-label-md text-label-md" href="#">
+<span class="material-symbols-outlined">chat_bubble</span>
+<span class="text-[10px] mt-1">Inbox</span>
+</a>
+<!-- Profile -->
+<a class="flex flex-col items-center justify-center text-on-surface-variant hover:text-primary-fixed active:scale-90 transition-all font-label-md text-label-md" href="#">
+<span class="material-symbols-outlined">person</span>
+<span class="text-[10px] mt-1">Profile</span>
+</a>
+</nav>
+</body></html>

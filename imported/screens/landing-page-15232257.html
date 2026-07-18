@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>VIBE - Find Your Vibe, In Person</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#ffffff",
+                        "primary-fixed": "#deed00",
+                        "surface-container-highest": "#35343a",
+                        "on-secondary-fixed": "#3f0019",
+                        "surface-container": "#1f1f25",
+                        "background": "#131318",
+                        "tertiary-container": "#7df4ff",
+                        "on-tertiary-fixed-variant": "#004f54",
+                        "on-primary-fixed-variant": "#454a00",
+                        "on-secondary": "#66002c",
+                        "error": "#ffb4ab",
+                        "surface-tint": "#c3d000",
+                        "on-secondary-fixed-variant": "#8f0041",
+                        "inverse-surface": "#e4e1e9",
+                        "on-tertiary-fixed": "#002022",
+                        "surface-container-low": "#1b1b20",
+                        "outline-variant": "#474832",
+                        "surface-dim": "#131318",
+                        "secondary-fixed-dim": "#ffb1c3",
+                        "inverse-on-surface": "#303036",
+                        "on-surface-variant": "#c8c8ab",
+                        "surface-container-high": "#2a292f",
+                        "surface-container-lowest": "#0e0e13",
+                        "secondary-container": "#ff4b89",
+                        "on-background": "#e4e1e9",
+                        "secondary-fixed": "#ffd9e0",
+                        "on-primary": "#2f3300",
+                        "on-error-container": "#ffdad6",
+                        "tertiary-fixed-dim": "#00dbe9",
+                        "tertiary": "#ffffff",
+                        "on-tertiary": "#00363a",
+                        "secondary": "#ffb1c3",
+                        "on-primary-container": "#626900",
+                        "outline": "#929277",
+                        "on-surface": "#e4e1e9",
+                        "error-container": "#93000a",
+                        "on-primary-fixed": "#1b1d00",
+                        "tertiary-fixed": "#7df4ff",
+                        "on-error": "#690005",
+                        "primary-fixed-dim": "#c3d000",
+                        "on-secondary-container": "#590026",
+                        "on-tertiary-container": "#006f77",
+                        "surface-bright": "#39383e",
+                        "surface-variant": "#35343a",
+                        "surface": "#131318",
+                        "inverse-primary": "#5c6300",
+                        "primary-container": "#deed00"
+                    },
+                    borderRadius: {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                    spacing: {
+                        "stack-sm": "8px",
+                        "unit": "4px",
+                        "stack-md": "16px",
+                        "container-margin": "20px",
+                        "stack-lg": "32px",
+                        "gutter": "16px"
+                    },
+                    fontFamily: {
+                        "body-lg": ["Inter"],
+                        "display-xl": ["Space Grotesk"],
+                        "body-md": ["Inter"],
+                        "headline-md": ["Space Grotesk"],
+                        "headline-lg": ["Space Grotesk"],
+                        "label-md": ["Space Grotesk"],
+                        "headline-lg-mobile": ["Space Grotesk"]
+                    },
+                    fontSize: {
+                        "body-lg": ["18px", { lineHeight: "1.6", fontWeight: "400" }],
+                        "display-xl": ["64px", { lineHeight: "1.1", letterSpacing: "-0.02em", fontWeight: "700" }],
+                        "body-md": ["16px", { lineHeight: "1.5", fontWeight: "400" }],
+                        "headline-md": ["24px", { lineHeight: "1.3", fontWeight: "600" }],
+                        "headline-lg": ["40px", { lineHeight: "1.2", letterSpacing: "-0.01em", fontWeight: "700" }],
+                        "label-md": ["14px", { lineHeight: "1", letterSpacing: "0.05em", fontWeight: "600" }],
+                        "headline-lg-mobile": ["32px", { lineHeight: "1.2", fontWeight: "700" }]
+                    }
+                }
+            }
+        }
+    </script>
+<style>
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .glow-primary {
+            box-shadow: 0 0 20px rgba(222, 237, 0, 0.2);
+        }
+        .glow-secondary {
+            box-shadow: 0 0 20px rgba(255, 75, 137, 0.2);
+        }
+        .text-gradient {
+            background: linear-gradient(90deg, #deed00, #ff4b89);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+    </style>
+</head>
+<body class="bg-background text-on-background min-h-screen font-body-md selection:bg-primary-fixed selection:text-background pb-24 md:pb-0">
+<!-- TopNavBar -->
+<nav class="hidden md:flex flex justify-between items-center px-container-margin py-stack-sm w-full sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-white/10 shadow-[0_0_20px_rgba(222,237,0,0.15)]">
+<div class="font-display-xl text-headline-lg-mobile tracking-tighter text-primary-fixed">VIBE</div>
+<div class="flex items-center gap-6">
+<a class="text-primary-fixed font-bold hover:opacity-80 transition-opacity active:scale-95 transition-transform" href="#">Discover</a>
+<a class="text-on-surface-variant font-medium hover:opacity-80 transition-opacity active:scale-95 transition-transform" href="#">Events</a>
+<a class="text-on-surface-variant font-medium hover:opacity-80 transition-opacity active:scale-95 transition-transform" href="#">Vibe</a>
+<button class="flex items-center justify-center p-2 rounded-full hover:bg-white/10 transition-colors">
+<span class="material-symbols-outlined text-primary-fixed" data-icon="notifications">notifications</span>
+</button>
+<button class="bg-primary-fixed text-on-primary-fixed font-label-md text-label-md px-6 py-2 rounded-full hover:opacity-80 transition-opacity active:scale-95 glow-primary">
+                Create Event
+            </button>
+<img alt="User profile" class="w-10 h-10 rounded-full object-cover border-2 border-primary-fixed" data-alt="Close up portrait of a young adult looking vibrant and energetic, bathed in neon pink and yellow rim lighting, dark moody background, high contrast, cyberpunk social aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBPecc1dNgae4eTxMC1SiE3QYx4OFmB0P2f5UHuuolH7VKHKsKPDb2_kCoH4qWcTR6pVIs1XYCNNB9JCYoAbUcfISTPH-ULWTKDWcXmiSXmWdEVHhdPm40YIFBm6xW622Ax1T3rmMIq7J7ub5UEnYAwVR1m9HDkAsqgYZMTD_NdnA5mE_2c6BR2aeOmD11r6fa_wgoMeLhdNHA1fGC7Woh90AN9mNWltpCVdu61NJXtiYTNiddeQB9zEUQnI9MGRgwykzLwmSAJntI"/>
+</div>
+</nav>
+<!-- Hero Section -->
+<header class="relative w-full min-h-[921px] flex items-center justify-center overflow-hidden px-container-margin py-stack-lg">
+<!-- Abstract Background Blobs -->
+<div class="absolute top-1/4 left-1/4 w-[500px] h-[500px] bg-primary-fixed/20 rounded-full blur-[100px] -z-10 mix-blend-screen"></div>
+<div class="absolute bottom-1/4 right-1/4 w-[400px] h-[400px] bg-secondary-container/20 rounded-full blur-[100px] -z-10 mix-blend-screen"></div>
+<div class="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-stack-lg items-center w-full z-10">
+<div class="flex flex-col gap-stack-md text-center md:text-left">
+<div class="inline-flex items-center gap-2 self-center md:self-start bg-secondary-container/10 border border-secondary-container/30 px-4 py-1 rounded-full text-secondary-container font-label-md text-label-md mb-4 glow-secondary">
+<span class="material-symbols-outlined text-sm" data-icon="auto_awesome">auto_awesome</span>
+                    AI-Powered Matchmaking
+                </div>
+<h1 class="font-display-xl text-headline-lg-mobile md:text-display-xl leading-tight">
+                    Find Your <span class="text-gradient">Vibe,</span><br/>
+                    In Person.
+                </h1>
+<p class="font-body-lg text-body-lg text-on-surface-variant max-w-xl mx-auto md:mx-0">
+                    Ditch the endless scrolling. VIBE connects you with local run clubs, pottery workshops, and underground music events tailored to your energy.
+                </p>
+<div class="flex flex-col sm:flex-row gap-4 mt-4 justify-center md:justify-start">
+<button class="bg-primary-fixed text-on-primary-fixed font-label-md text-label-md px-8 py-4 rounded-full hover:opacity-80 transition-opacity active:scale-95 glow-primary w-full sm:w-auto">
+                        Join the Vibe
+                    </button>
+<button class="glass-panel text-on-surface font-label-md text-label-md px-8 py-4 rounded-full hover:bg-white/10 transition-colors w-full sm:w-auto border-secondary-container border">
+                        See Events
+                    </button>
+</div>
+</div>
+<!-- Hero Image Collage -->
+<div class="relative h-[500px] md:h-[600px] w-full hidden md:block">
+<div class="absolute top-0 right-10 w-[60%] h-[60%] rounded-2xl overflow-hidden glass-panel transform rotate-3 hover:rotate-0 transition-transform duration-500 z-20">
+<img class="w-full h-full object-cover" data-alt="Energetic shot of a diverse group of young adults running through a vibrant city street at twilight, motion blur, neon city lights reflecting off the wet pavement, high contrast, cinematic, cyberpunk social aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAWzE5WKXEQoxW6ZinJxlfh2Ac3ByPsDW9pcmHaZ1rpPYpQ50tMwobZ2wf8CTuKoUtCddPtCrvSXXjEsFTi1wtOBsRmsxyrGiC9N96Oln2XRt2BkVh1CaLetwC343eDQITRusfIozht2ZWl3DkdiS7P6rp_WTE5cCnTHQpeYyqzDryqDvv86hEXBsValEQG6hR73S163xV_AkBZSjpzWm1zlMrZUWfZ7-8kPKTlO4Xvf1qSrVHpSDBLceowuLAzYyvMxnF7xM2to90"/>
+<div class="absolute bottom-0 left-0 w-full p-4 bg-gradient-to-t from-background to-transparent">
+<div class="font-headline-md text-headline-md">Midnight Run Club</div>
+<div class="font-label-md text-label-md text-primary-fixed">24 Attending</div>
+</div>
+</div>
+<div class="absolute bottom-10 left-0 w-[65%] h-[55%] rounded-2xl overflow-hidden glass-panel transform -rotate-2 hover:rotate-0 transition-transform duration-500 z-10">
+<img class="w-full h-full object-cover" data-alt="Cozy but vibrant pottery workshop, young adults laughing and shaping clay, warm rim lighting contrasting with deep dark background, neon pink string lights, high contrast, energetic social vibe." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDZPqAyE3M4XEJ5tA7XSYMGFzD3vcG8MZPXdxTEy-Fk1k0L9ZJz4_yPOXxoKL4_2WJq0fA6FPLAw40M1z9SEqCrdpNoTIKD6AA2mRdvFE7vHs9pTijfp_HM9AKFCLeWCCp6mT133gB6aL5RTVG42nODGfK77LdXsSA1j0dTVIesDgmqJJ8ZjL1Rt3BduMWHz4lVyOr_DBY5r4qMIqi-QP0jmhXz3RE380KqklM7MjxzdJb9uoDH6wPNIOQmLQ7GhbKiEUevBeLEBfo"/>
+<div class="absolute bottom-0 left-0 w-full p-4 bg-gradient-to-t from-background to-transparent">
+<div class="font-headline-md text-headline-md">Neon Ceramics</div>
+<div class="font-label-md text-label-md text-secondary-container">Only 3 spots left</div>
+</div>
+</div>
+<!-- Floating Element -->
+<div class="absolute top-1/2 right-0 transform -translate-y-1/2 bg-primary-fixed text-on-primary-fixed rounded-full p-4 shadow-lg z-30 animate-bounce glow-primary">
+<span class="material-symbols-outlined text-3xl" data-icon="local_fire_department">local_fire_department</span>
+</div>
+</div>
+</div>
+</header>
+<!-- BottomNavBar (Mobile Only) -->
+<nav class="md:hidden fixed bottom-0 left-0 w-full z-50 flex justify-around items-center px-4 pb-6 pt-2 bg-surface-container/90 backdrop-blur-lg border-t border-white/5 shadow-[0_-4px_24px_rgba(0,0,0,0.4)] rounded-t-xl">
+<a class="flex flex-col items-center justify-center bg-primary-container text-on-primary-container rounded-full px-4 py-1 active:scale-90 transition-all hover:text-primary-fixed" href="#">
+<span class="material-symbols-outlined" data-icon="explore" style="font-variation-settings: 'FILL' 1;">explore</span>
+<span class="font-label-md text-label-md mt-1 text-[10px]">Discover</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant active:scale-90 transition-all hover:text-primary-fixed" href="#">
+<span class="material-symbols-outlined" data-icon="event">event</span>
+<span class="font-label-md text-label-md mt-1 text-[10px]">Events</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant active:scale-90 transition-all hover:text-primary-fixed" href="#">
+<span class="material-symbols-outlined" data-icon="auto_awesome">auto_awesome</span>
+<span class="font-label-md text-label-md mt-1 text-[10px]">Vibe</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant active:scale-90 transition-all hover:text-primary-fixed" href="#">
+<span class="material-symbols-outlined" data-icon="chat_bubble">chat_bubble</span>
+<span class="font-label-md text-label-md mt-1 text-[10px]">Inbox</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant active:scale-90 transition-all hover:text-primary-fixed" href="#">
+<span class="material-symbols-outlined" data-icon="person">person</span>
+<span class="font-label-md text-label-md mt-1 text-[10px]">Profile</span>
+</a>
+</nav>
+</body></html>

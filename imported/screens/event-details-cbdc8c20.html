@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Event Details - VIBE</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400&amp;family=Space+Grotesk:wght@600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "primary": "#ffffff",
+                        "primary-fixed": "#deed00",
+                        "surface-container-highest": "#35343a",
+                        "on-secondary-fixed": "#3f0019",
+                        "surface-container": "#1f1f25",
+                        "background": "#131318",
+                        "tertiary-container": "#7df4ff",
+                        "on-tertiary-fixed-variant": "#004f54",
+                        "on-primary-fixed-variant": "#454a00",
+                        "on-secondary": "#66002c",
+                        "error": "#ffb4ab",
+                        "surface-tint": "#c3d000",
+                        "on-secondary-fixed-variant": "#8f0041",
+                        "inverse-surface": "#e4e1e9",
+                        "on-tertiary-fixed": "#002022",
+                        "surface-container-low": "#1b1b20",
+                        "outline-variant": "#474832",
+                        "surface-dim": "#131318",
+                        "secondary-fixed-dim": "#ffb1c3",
+                        "inverse-on-surface": "#303036",
+                        "on-surface-variant": "#c8c8ab",
+                        "surface-container-high": "#2a292f",
+                        "surface-container-lowest": "#0e0e13",
+                        "secondary-container": "#ff4b89",
+                        "on-background": "#e4e1e9",
+                        "secondary-fixed": "#ffd9e0",
+                        "on-primary": "#2f3300",
+                        "on-error-container": "#ffdad6",
+                        "tertiary-fixed-dim": "#00dbe9",
+                        "tertiary": "#ffffff",
+                        "on-tertiary": "#00363a",
+                        "secondary": "#ffb1c3",
+                        "on-primary-container": "#626900",
+                        "outline": "#929277",
+                        "on-surface": "#e4e1e9",
+                        "error-container": "#93000a",
+                        "on-primary-fixed": "#1b1d00",
+                        "tertiary-fixed": "#7df4ff",
+                        "on-error": "#690005",
+                        "primary-fixed-dim": "#c3d000",
+                        "on-secondary-container": "#590026",
+                        "on-tertiary-container": "#006f77",
+                        "surface-bright": "#39383e",
+                        "surface-variant": "#35343a",
+                        "surface": "#131318",
+                        "inverse-primary": "#5c6300",
+                        "primary-container": "#deed00"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                    "spacing": {
+                        "stack-sm": "8px",
+                        "unit": "4px",
+                        "stack-md": "16px",
+                        "container-margin": "20px",
+                        "stack-lg": "32px",
+                        "gutter": "16px"
+                    },
+                    "fontFamily": {
+                        "body-lg": ["Inter"],
+                        "display-xl": ["Space Grotesk"],
+                        "body-md": ["Inter"],
+                        "headline-md": ["Space Grotesk"],
+                        "headline-lg": ["Space Grotesk"],
+                        "label-md": ["Space Grotesk"],
+                        "headline-lg-mobile": ["Space Grotesk"]
+                    },
+                    "fontSize": {
+                        "body-lg": ["18px", { "lineHeight": "1.6", "fontWeight": "400" }],
+                        "display-xl": ["64px", { "lineHeight": "1.1", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+                        "body-md": ["16px", { "lineHeight": "1.5", "fontWeight": "400" }],
+                        "headline-md": ["24px", { "lineHeight": "1.3", "fontWeight": "600" }],
+                        "headline-lg": ["40px", { "lineHeight": "1.2", "letterSpacing": "-0.01em", "fontWeight": "700" }],
+                        "label-md": ["14px", { "lineHeight": "1", "letterSpacing": "0.05em", "fontWeight": "600" }],
+                        "headline-lg-mobile": ["32px", { "lineHeight": "1.2", "fontWeight": "700" }]
+                    }
+                }
+            }
+        }
+    </script>
+<style>
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .vibe-gradient {
+            background: linear-gradient(135deg, #ff4b89 0%, #deed00 100%);
+        }
+        .glow-active {
+            box-shadow: 0 0 20px rgba(222, 237, 0, 0.3);
+        }
+    </style>
+</head>
+<body class="bg-background text-on-background min-h-screen font-body-md overflow-x-hidden selection:bg-primary-fixed selection:text-on-primary-fixed">
+<!-- Top Navigation (Web) -->
+<header class="hidden md:flex justify-between items-center px-container-margin py-stack-sm w-full sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-white/10 shadow-[0_0_20px_rgba(222,237,0,0.15)]">
+<div class="flex items-center gap-4">
+<span class="font-display-xl text-headline-md tracking-tighter text-primary-fixed">VIBE</span>
+</div>
+<nav class="flex gap-8">
+<a class="text-on-surface-variant font-medium hover:opacity-80 transition-opacity" href="#">Discover</a>
+<a class="text-primary-fixed font-bold hover:opacity-80 transition-opacity flex flex-col items-center" href="#">
+                Events
+                <div class="w-1.5 h-1.5 rounded-full bg-primary-fixed mt-1"></div>
+</a>
+<a class="text-on-surface-variant font-medium hover:opacity-80 transition-opacity" href="#">Vibe</a>
+<a class="text-on-surface-variant font-medium hover:opacity-80 transition-opacity" href="#">Inbox</a>
+<a class="text-on-surface-variant font-medium hover:opacity-80 transition-opacity" href="#">Profile</a>
+</nav>
+<div class="flex items-center gap-4">
+<button class="text-on-surface-variant hover:text-primary-fixed transition-colors">
+<span class="material-symbols-outlined">notifications</span>
+</button>
+<button class="bg-primary-fixed text-on-primary-fixed font-label-md text-label-md px-6 py-2 rounded-full hover:opacity-90 active:scale-95 transition-all glow-active">
+                Create Event
+            </button>
+<div class="w-10 h-10 rounded-full overflow-hidden border border-white/10">
+<img alt="User profile" class="w-full h-full object-cover" data-alt="A stylized digital portrait of an energetic young adult with neon accents and vibrant colorful lighting reflecting a high-octane social lifestyle. Dark background with glowing magenta highlights." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBCevLWi_VQ2NAHJb7m4aQh8PVx_sK2f7RfAyoFEMB-HjAvAyLAuWqCWTqg8Kiboh0ZPUxy5x_Lm54fKw-AuKqvBmhT5qznpUwvQU2o7j5otqSROeDxLbGadugTS16_mrKSl9g30KsWTvKxKL9h4Dkp24eXkZyZLTUmlmTb1jhJboLoxkxuysbG8IuAbt-5qNMrl3OaSC6GmxIFS0swkOjAnnhlhZdERbZ53nsr81K4vlirPKuV-rYDGUn-92RE7ECBhbKV-Sbsl3c"/>
+</div>
+</div>
+</header>
+<!-- Main Content -->
+<main class="w-full max-w-7xl mx-auto pb-32 md:pb-16">
+<!-- Hero Section -->
+<div class="relative w-full h-[512px] md:h-[614px] mt-0 md:mt-4 md:rounded-xl overflow-hidden group">
+<div class="absolute inset-0 bg-cover bg-center w-full h-full transition-transform duration-700 group-hover:scale-105" data-alt="A vibrant, high-contrast overhead shot of a long Mediterranean dining table set for an evening feast. Glowing neon yellow and pink ambient lights illuminate fresh colorful dishes, citrus, and wine glasses against a dark, atmospheric outdoor setting." style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuD6Xva8z4njmK-H5ii2y-uqT-sAI5PwPIKxO9DLisu6gPw8XC49hnOjALNHzoRpeI3NqspasYu6cKSCkQnDzi_sdlnRInNfdvZ6nJ0aCiM5xdhIZ-tOMky6mQLl1apUomqRS2RASKhn338wQdVbcmyqPG3O45-lzpbl6u_9XVMdJFY6Jtr1px27crufb3xGuoapl63n5IPhuGhGAXK4RcMiGd3i4OXEQGy3xw3lE2YMknvEfR_aieWCeymoLrtop9jx14FJJGc5Ets')"></div>
+<div class="absolute inset-0 bg-gradient-to-t from-background via-background/60 to-transparent"></div>
+<button class="md:hidden absolute top-4 left-4 w-10 h-10 glass-panel rounded-full flex items-center justify-center text-white z-10">
+<span class="material-symbols-outlined">arrow_back</span>
+</button>
+<div class="absolute top-4 right-4 flex gap-2 z-10">
+<button class="w-10 h-10 glass-panel rounded-full flex items-center justify-center text-white hover:text-secondary-container transition-colors">
+<span class="material-symbols-outlined">favorite</span>
+</button>
+<button class="w-10 h-10 glass-panel rounded-full flex items-center justify-center text-white hover:text-tertiary-container transition-colors">
+<span class="material-symbols-outlined">share</span>
+</button>
+</div>
+<div class="absolute bottom-0 left-0 w-full p-container-margin md:p-stack-lg z-10">
+<div class="flex flex-wrap items-center gap-2 mb-3">
+<span class="px-3 py-1 rounded-full bg-secondary-container/20 border border-secondary-container text-secondary-container font-label-md text-xs backdrop-blur-md">Culinary</span>
+<span class="px-3 py-1 rounded-full bg-tertiary-container/20 border border-tertiary-container text-tertiary-container font-label-md text-xs backdrop-blur-md">Exclusive</span>
+<span class="flex items-center gap-1 text-primary-fixed text-sm font-medium ml-2">
+<span class="material-symbols-outlined text-sm" style="font-variation-settings: 'FILL' 1;">local_fire_department</span>
+                        Trending
+                    </span>
+</div>
+<h1 class="font-headline-lg-mobile md:font-headline-lg text-headline-lg-mobile md:text-headline-lg text-white mb-2 leading-tight">Chef's Table:<br/>Mediterranean Nights</h1>
+<p class="font-body-lg text-body-lg text-on-surface-variant max-w-2xl">An immersive 7-course tasting menu exploring the vibrant coasts of the Mediterranean, paired with curated natural wines and curated beats.</p>
+</div>
+</div>
+<div class="px-container-margin md:px-0 mt-stack-md grid grid-cols-1 lg:grid-cols-12 gap-gutter">
+<!-- Left Column: Details -->
+<div class="lg:col-span-8 flex flex-col gap-stack-lg">
+<!-- Description -->
+<section class="glass-panel rounded-xl p-stack-md relative overflow-hidden">
+<div class="absolute -right-20 -top-20 w-40 h-40 bg-primary-fixed/10 blur-[50px] rounded-full pointer-events-none"></div>
+<h2 class="font-headline-md text-headline-md text-primary mb-4">The Experience</h2>
+<p class="text-on-surface-variant font-body-md text-body-md mb-4 leading-relaxed">
+                        Step into a transformed warehouse space where the rustic charm of Mediterranean coastal dining meets high-energy city nightlife. Chef Marco Valetti brings his signature bold flavors to an intimate communal table of 20 guests. Expect live fire cooking, interactive plating, and a soundtrack that transitions from sunset chill to late-night electric as the evening progresses.
+                    </p>
+<div class="flex flex-wrap gap-4 mt-6">
+<div class="flex items-center gap-2 bg-surface-container px-4 py-2 rounded-lg border border-white/5">
+<span class="material-symbols-outlined text-secondary-container">restaurant</span>
+<span class="text-sm font-medium">7 Courses</span>
+</div>
+<div class="flex items-center gap-2 bg-surface-container px-4 py-2 rounded-lg border border-white/5">
+<span class="material-symbols-outlined text-tertiary-container">wine_bar</span>
+<span class="text-sm font-medium">Wine Pairing Inc.</span>
+</div>
+<div class="flex items-center gap-2 bg-surface-container px-4 py-2 rounded-lg border border-white/5">
+<span class="material-symbols-outlined text-primary-fixed">music_note</span>
+<span class="text-sm font-medium">Live DJ</span>
+</div>
+</div>
+</section>
+<!-- Vibe Matches -->
+<section>
+<div class="flex justify-between items-end mb-4">
+<h2 class="font-headline-md text-headline-md text-primary">Vibe Matches <span class="text-primary-fixed text-sm align-top">• 8</span></h2>
+<a class="text-secondary-container font-label-md text-sm hover:underline" href="#">View All</a>
+</div>
+<p class="text-on-surface-variant text-sm mb-4">Guests attending with similar interests to you.</p>
+<div class="flex overflow-x-auto pb-4 gap-4 snap-x no-scrollbar">
+<!-- Match 1 -->
+<div class="snap-start shrink-0 w-32 glass-panel rounded-xl p-3 flex flex-col items-center relative">
+<div class="absolute top-2 right-2 w-2 h-2 rounded-full bg-primary-fixed animate-pulse"></div>
+<div class="w-16 h-16 rounded-full overflow-hidden mb-3 border-2 border-primary-fixed/50">
+<img class="w-full h-full object-cover" data-alt="Close up portrait of a stylish person with neon rim lighting in a dark energetic social environment." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDI10JCFxvdFPfISQGw6HabAksR8EZEu350QZnpMjhOO0FQTLxbdOHjxWG9p9qq63t_o3AJym43-CsZOMWBVqb4Mw2AwQbgrvwFfCgww3ga9PVMIDnGaF9JIJdtIbe0r7BUAXkpnIHrbVtxiG6q8werA6vociV-1fMWfeWZjkiQLSrt7WwNPEaBTllBIXtFAcgDZ3TdZ7IJ_hKpxraVZEf3u0fywus2Q8mKizDrurc0UylicQ9_N0XJUtUeXCH1Udoo7hj7p9ZWsrQ"/>
+</div>
+<span class="font-medium text-sm text-center line-clamp-1 w-full">Sam K.</span>
+<span class="text-xs text-on-surface-variant mt-1">98% Match</span>
+</div>
+<!-- Match 2 -->
+<div class="snap-start shrink-0 w-32 glass-panel rounded-xl p-3 flex flex-col items-center">
+<div class="w-16 h-16 rounded-full overflow-hidden mb-3 border-2 border-secondary-container/50">
+<img class="w-full h-full object-cover" data-alt="Portrait of a young creative person in a dimly lit vibrant bar setting with magenta highlights." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCjeY-xUcvw0rA2WKT34BGJPL77FDlgoiXua7hzzcTx_7TvIRk3xOzCgp4wAw6Hv7TIud9zkkd4Xn-AbM7yQzI9zu-7JOB7cEFzotLFPi1znaBlAZ2RRZALrDQHL_Ldme2ZwuiqLKBs-XrDDfLmVB_kYn5b2H-QfYhsW0WsrRXZYq1ruAs_B6K_Ns-Ng9S_Fms7MeLdIIgYMiMH9pqu62jJfkeZEkadde1QW4wU133wFSuXYilyCv_6ND1-k6d2IgNpps0KgCM-bLE"/>
+</div>
+<span class="font-medium text-sm text-center line-clamp-1 w-full">Jordan T.</span>
+<span class="text-xs text-on-surface-variant mt-1">92% Match</span>
+</div>
+<!-- Match 3 -->
+<div class="snap-start shrink-0 w-32 glass-panel rounded-xl p-3 flex flex-col items-center">
+<div class="w-16 h-16 rounded-full overflow-hidden mb-3 border-2 border-white/20">
+<img class="w-full h-full object-cover" data-alt="Candid shot of someone smiling at a social gathering, illuminated by colorful neon glow in the background." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCxEFhri4MPBJypBTyY5JC-5obn_BRglcGgh-kVikoP8e2h1YGnu2WXxhDiTN4DRb7S51mqJV28ed7aaShTMe-ocokFv4KPu4JKuyxoWA7idjwP6RctGuwDXP0WzGDAcx_iL0TS-R_6JKdnM7OHwYFueOOAS4FXETAAJAqITo1lOfJ0ePTSfRm_zszWJ78YjIeZYn7QNPN0vnXz0feuYWM6pcNcwEEIX_YcJHosp7VCFTuJsekvXiD-gUqQ6qWeEcP_4WI_7klMtaE"/>
+</div>
+<span class="font-medium text-sm text-center line-clamp-1 w-full">Alex M.</span>
+<span class="text-xs text-on-surface-variant mt-1">85% Match</span>
+</div>
+</div>
+</section>
+<!-- Host Info -->
+<section class="glass-panel rounded-xl p-stack-md flex flex-col sm:flex-row gap-4 items-center sm:items-start">
+<div class="w-24 h-24 shrink-0 rounded-full overflow-hidden border-2 border-tertiary-container p-1 relative">
+<div class="w-full h-full rounded-full overflow-hidden">
+<img class="w-full h-full object-cover" data-alt="Portrait of a ruggedly stylish chef in a dark moody kitchen setting with dramatic spotlighting and hints of neon." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBT0RoqFdLaWvsKPBFT1ZyYK6PYWOl2KJii2G-gqDjTfc2aB5_xrbGMeAWQa5ifEzWyfJ1jajHnjfoo7ZawFbHAL6BRlurwJ5XALGDLHuza4rywTGRpChX0FrwCoOC-dmF01E-bZY3XzfCWT5mvtg4nxa_VGsXns3PW4jKM06SiyLvL6WivctsIk4wHetGB3_eT1qeKWZ2UngHtg_qvN6smfHMPxwfvuhvehDFPONTiX_Gl-l1vW7NQaD6NpQ6xtPhcnRk4l3po2Ps"/>
+</div>
+<div class="absolute bottom-0 right-0 bg-tertiary-container text-on-tertiary-container rounded-full p-1 border-2 border-background">
+<span class="material-symbols-outlined text-[12px]" style="font-variation-settings: 'FILL' 1;">verified</span>
+</div>
+</div>
+<div class="text-center sm:text-left flex-1">
+<h3 class="font-headline-md text-lg text-primary mb-1">Chef Marco Valetti</h3>
+<p class="text-sm text-tertiary-container font-medium mb-2">VIBE Elite Creator</p>
+<p class="text-on-surface-variant text-sm line-clamp-2 mb-3">Former head chef at 'Lumina' turning underground dining into a full sensory experience.</p>
+<button class="px-4 py-1.5 rounded-full border border-white/20 text-sm font-medium hover:bg-white/5 transition-colors">Follow</button>
+</div>
+</section>
+</div>
+<!-- Right Column: Sticky Sidebar -->
+<div class="lg:col-span-4 relative">
+<div class="sticky top-24 flex flex-col gap-4">
+<!-- Action Card -->
+<div class="glass-panel rounded-xl p-stack-md shadow-2xl relative overflow-hidden">
+<div class="absolute top-0 left-0 w-full h-1 vibe-gradient"></div>
+<div class="flex justify-between items-end mb-6">
+<div>
+<span class="text-on-surface-variant text-sm block mb-1">Ticket Price</span>
+<span class="font-headline-md text-2xl text-primary">$185<span class="text-sm text-on-surface-variant font-normal">/person</span></span>
+</div>
+<div class="text-right">
+<span class="text-on-surface-variant text-sm block mb-1">Spots Left</span>
+<span class="font-headline-md text-xl text-secondary-container">4 / 20</span>
+</div>
+</div>
+<button class="w-full bg-primary-fixed text-on-primary-fixed font-label-md text-label-md py-4 rounded-full mb-3 hover:opacity-90 active:scale-95 transition-all glow-active flex justify-center items-center gap-2">
+                            Join Event
+                            <span class="material-symbols-outlined">arrow_forward</span>
+</button>
+<p class="text-center text-xs text-on-surface-variant">Includes all food, pairings, and gratuity.</p>
+</div>
+<!-- Logistics Card -->
+<div class="glass-panel rounded-xl p-4 flex flex-col gap-4">
+<div class="flex gap-4 items-start">
+<div class="w-10 h-10 rounded-full bg-surface-container flex items-center justify-center shrink-0 text-primary-fixed">
+<span class="material-symbols-outlined">calendar_today</span>
+</div>
+<div>
+<span class="block font-medium text-primary">Friday, Oct 27th</span>
+<span class="block text-sm text-on-surface-variant">8:00 PM - 12:00 AM</span>
+<a class="text-xs text-secondary-container hover:underline mt-1 inline-block" href="#">Add to Calendar</a>
+</div>
+</div>
+<div class="h-[1px] w-full bg-white/10"></div>
+<div class="flex gap-4 items-start">
+<div class="w-10 h-10 rounded-full bg-surface-container flex items-center justify-center shrink-0 text-tertiary-container">
+<span class="material-symbols-outlined">location_on</span>
+</div>
+<div class="flex-1">
+<span class="block font-medium text-primary">The Warehouse</span>
+<span class="block text-sm text-on-surface-variant mb-2">Secret Location, Arts District</span>
+<!-- Map Placeholder -->
+<div class="w-full h-24 rounded-lg overflow-hidden border border-white/10 relative mt-2 group cursor-pointer">
+<img class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" data-alt="A stylized digital map interface showing a sleek dark mode city layout with a glowing neon marker indicating a location in an arts district." data-location="Los Angeles Arts District" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDT8u5zDW45B2qpMW1qUzE38Sff8VgLPIqJlax4em_jLnaRdUfzz1ZFFhluB8V8TwpeK5i_eoJnmUKje-_rSYwCOFZPHnxm8Nr3G10IhuH8GpNY6QRJ5jNlCpPEXKTXxNRg3j7P0RUZ_HIULa5rA7E3JHD7Lx2M0kCMu-_X8l9vfX3_K8CcIKvvd6FPtvItLnzUsoaYfiJaQXf5TEe0sVfaVfMRnMAyBtfVpwoWsNaaDYuVXm7hTFL5LFIw7mfpAh7D5GyqmL4jcog"/>
+<div class="absolute inset-0 bg-black/20 group-hover:bg-black/0 transition-colors flex items-center justify-center">
+<span class="bg-black/60 backdrop-blur text-white text-xs px-2 py-1 rounded-full opacity-0 group-hover:opacity-100 transition-opacity">View Map</span>
+</div>
+</div>
+<span class="block text-xs text-on-surface-variant mt-2 italic">Exact address revealed to attendees 24hr before.</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</main>
+<!-- Bottom Navigation (Mobile) -->
+<nav class="md:hidden fixed bottom-0 left-0 w-full z-50 flex justify-around items-center px-4 pb-6 pt-2 bg-surface-container/90 backdrop-blur-lg border-t border-white/5 shadow-[0_-4px_24px_rgba(0,0,0,0.4)] rounded-t-xl">
+<a class="flex flex-col items-center justify-center text-on-surface-variant hover:text-primary-fixed active:scale-90 transition-all" href="#">
+<span class="material-symbols-outlined mb-1">explore</span>
+<span class="font-label-md text-[10px]">Discover</span>
+</a>
+<a class="flex flex-col items-center justify-center bg-primary-container text-on-primary-container rounded-full px-4 py-1 active:scale-90 transition-all" href="#">
+<span class="material-symbols-outlined mb-1" style="font-variation-settings: 'FILL' 1;">event</span>
+<span class="font-label-md text-[10px]">Events</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant hover:text-primary-fixed active:scale-90 transition-all" href="#">
+<span class="material-symbols-outlined mb-1">auto_awesome</span>
+<span class="font-label-md text-[10px]">Vibe</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant hover:text-primary-fixed active:scale-90 transition-all" href="#">
+<span class="material-symbols-outlined mb-1">chat_bubble</span>
+<span class="font-label-md text-[10px]">Inbox</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant hover:text-primary-fixed active:scale-90 transition-all" href="#">
+<span class="material-symbols-outlined mb-1">person</span>
+<span class="font-label-md text-[10px]">Profile</span>
+</a>
+</nav>
+<style>
+        /* Hide scrollbar for horizontal scrolling elements */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</body></html>
