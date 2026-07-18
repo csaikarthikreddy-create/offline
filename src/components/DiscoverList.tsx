@@ -49,7 +49,7 @@ export default function DiscoverList({
   }
 
   return (
-    <ul className="flex flex-col gap-2">
+    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
       {events.map((e) => {
         const inCount = guestCount(e, e.host.id);
         const spotsLeft = Math.max(0, e.capacity - inCount);
@@ -73,14 +73,15 @@ export default function DiscoverList({
           <li key={e.id}>
             <Link
               href={`/e/${e.slug}`}
-              className={`stamp group flex items-center gap-3 px-3 py-2.5 text-ink transition-transform hover:-translate-y-0.5 active:scale-[0.99] ${
+              className={`stamp group flex flex-col overflow-hidden text-ink transition-transform hover:-translate-y-0.5 active:scale-[0.99] ${
                 past ? "opacity-80" : ""
               }`}
             >
-              {/* the poster, stamp-sized — the real one, captured or live */}
+              {/* the poster — full-bleed, the loud part; chrome (below)
+                  stays quiet paper/ink per brand law */}
               <span
                 aria-hidden
-                className="pointer-events-none h-12 w-12 shrink-0 overflow-hidden border-2 border-ink bg-paper"
+                className="pointer-events-none relative block aspect-square w-full overflow-hidden border-b-2 border-ink bg-paper"
               >
                 {e.customPosterRef || e.posterCardRef ? (
                   // eslint-disable-next-line @next/next/no-img-element
@@ -116,66 +117,67 @@ export default function DiscoverList({
                     );
                   })()
                 )}
-              </span>
-              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="flex items-baseline justify-between gap-3">
-                <span className="min-w-0 truncate font-bold">{e.title}</span>
-                {needsPeople ? (
-                  <span className="tnum shrink-0 bg-pink px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-wide text-night">
+                {needsPeople && (
+                  <span className="tnum absolute right-1.5 top-1.5 bg-pink px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-wide text-night">
                     needs {spotsLeft} more
                   </span>
-                ) : (
-                  <span className="tnum shrink-0 font-mono text-xs text-smoke">
-                    {past
-                      ? e.revealedAt
-                        ? "developed"
-                        : "happened"
-                      : spotsLeft > 0
-                        ? `${spotsLeft} left`
-                        : "full"}
-                  </span>
                 )}
               </span>
-              <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 font-mono text-[10px] tracking-wide text-smoke">
-                <span title={eventActivity(e.title, e.vibe)}>
-                  {ACTIVITY_GLYPH[eventActivity(e.title, e.vibe)]}
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5 px-2.5 py-2">
+                <span className="flex items-baseline justify-between gap-2">
+                  <span className="min-w-0 truncate font-bold">{e.title}</span>
+                  {!needsPeople && (
+                    <span className="tnum shrink-0 font-mono text-xs text-smoke">
+                      {past
+                        ? e.revealedAt
+                          ? "developed"
+                          : "happened"
+                        : spotsLeft > 0
+                          ? `${spotsLeft} left`
+                          : "full"}
+                    </span>
+                  )}
                 </span>
-                <span>
-                  {fmtDate(e.startsAt)} · {fmtTime(e.startsAt)}
-                </span>
-                <span className="text-ink/30">·</span>
-                <span>@{e.host.name}</span>
-                {/* flag closed nights — open ones need no chip (discover is
-                    all-open anyway); private/unlisted are the ones to spot */}
-                {e.visibility === "private" && (
-                  <span className="bg-ink px-1 uppercase tracking-wider text-paper">
-                    private
+                <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 font-mono text-[10px] tracking-wide text-smoke">
+                  <span title={eventActivity(e.title, e.vibe)}>
+                    {ACTIVITY_GLYPH[eventActivity(e.title, e.vibe)]}
                   </span>
-                )}
-                {e.visibility === "unlisted" && (
-                  <span className="bg-butter px-1 uppercase tracking-wider text-ink">
-                    unlisted
+                  <span>
+                    {fmtDate(e.startsAt)} · {fmtTime(e.startsAt)}
                   </span>
-                )}
-                {hosting && <span className="text-flash">hosting</span>}
-                {inside && !hosting && (
-                  <span className="text-flash">inside</span>
-                )}
-                {going && !hosting && !inside && (
-                  <span className="text-flash">you&apos;re in</span>
-                )}
-                {maybe && !hosting && (
-                  <span className="text-smoke">maybe</span>
-                )}
-                {e.revealedAt && (
-                  <span className="text-smoke">✶ developed</span>
-                )}
-              </span>
-              {e.vibe ? (
-                <span className="truncate font-quote text-xs italic text-smoke/80">
-                  {e.vibe}
+                  <span className="text-ink/30">·</span>
+                  <span>@{e.host.name}</span>
+                  {/* flag closed nights — open ones need no chip (discover is
+                      all-open anyway); private/unlisted are the ones to spot */}
+                  {e.visibility === "private" && (
+                    <span className="bg-ink px-1 uppercase tracking-wider text-paper">
+                      private
+                    </span>
+                  )}
+                  {e.visibility === "unlisted" && (
+                    <span className="bg-butter px-1 uppercase tracking-wider text-ink">
+                      unlisted
+                    </span>
+                  )}
+                  {hosting && <span className="text-flash">hosting</span>}
+                  {inside && !hosting && (
+                    <span className="text-flash">inside</span>
+                  )}
+                  {going && !hosting && !inside && (
+                    <span className="text-flash">you&apos;re in</span>
+                  )}
+                  {maybe && !hosting && (
+                    <span className="text-smoke">maybe</span>
+                  )}
+                  {e.revealedAt && (
+                    <span className="text-smoke">✶ developed</span>
+                  )}
                 </span>
-              ) : null}
+                {e.vibe ? (
+                  <span className="truncate font-quote text-xs italic text-smoke/80">
+                    {e.vibe}
+                  </span>
+                ) : null}
               </span>
             </Link>
           </li>
