@@ -27,6 +27,8 @@ export const VIBE_IDS = [
   "gameNight",
   "grandpaCore",
   "rooftopHour",
+  "afterDark",
+  "admitOne",
   "quietFlex",
 ] as const;
 export type VibeId = (typeof VIBE_IDS)[number];
@@ -140,6 +142,32 @@ export const VIBES: Record<VibeId, Vibe> = {
     flair: "rays",
     aiPrompt: `${BASE_PROMPT}, city skyline photo cutouts, spritz glass photos, ${TREND.filmstrip}, sunset paper scraps, coral and magenta and gold`,
   },
+  afterDark: {
+    id: "afterDark",
+    label: "after dark",
+    hint: "moody gradient glow, nightlife",
+    posterMode: "gradient",
+    accent: "#FF3D81",
+    accentB: "#7B3DE0",
+    paperTint: "paper",
+    titleFont: "unbounded",
+    textEffect: "glow",
+    flair: "none",
+    aiPrompt: "", // gradient template is fully code-drawn
+  },
+  admitOne: {
+    id: "admitOne",
+    label: "admit one",
+    hint: "retro paper ticket, barcode + stamp",
+    posterMode: "ticket",
+    accent: "#2F4D3A",
+    accentB: "#B3402E",
+    paperTint: "paper",
+    titleFont: "dela",
+    textEffect: "pop",
+    flair: "none",
+    aiPrompt: "", // ticket template is fully code-drawn
+  },
   quietFlex: {
     id: "quietFlex",
     label: "quiet flex",
@@ -167,6 +195,8 @@ const VIBE_KEYWORDS: [VibeId, string[]][] = [
   ["gameNight", ["game", "poker", "trivia", "mario", "chess", "bingo", "tournament", "fifa", "smash"]],
   ["grandpaCore", ["book club", "knit", "crochet", "tea", "crossword", "jazz", "vinyl", "wine and"]],
   ["rooftopHour", ["rooftop", "sundowner", "golden hour", "terrace", "sunset", "spritz", "happy hour"]],
+  ["afterDark", ["rave", "techno", "warehouse", "late night", "midnight", "after party", "afters", "surprise"]],
+  ["admitOne", ["show", "gig", "concert", "screening", "movie", "premiere", "launch", "opening", "comedy"]],
   ["quietFlex", ["dinner", "networking", "mixer", "salon", "gallery", "listening"]],
   ["discoFever", ["disco", "dance", "rave", "club", "dj", "party", "birthday", "karaoke"]],
 ];

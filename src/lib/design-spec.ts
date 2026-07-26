@@ -97,12 +97,12 @@ export function rollLook(): LookRoll {
   // classic is the safe center; collage/type turn up now and then so a
   // shuffle can surprise, but the drawn flyer stays the most likely roll
   const mode = pick([
-    "classic",
-    "classic",
-    "classic",
     "collage",
     "collage",
+    "classic",
     "type",
+    "gradient",
+    "ticket",
   ] as const);
   return {
     accent: FRESH_INKS[i],
@@ -140,6 +140,9 @@ export const POSTER_MODES = {
   classic: { label: "classic" },
   collage: { label: "collage" },
   type: { label: "big type" },
+  // fully code-drawn templates — no image gen, instant + deterministic
+  gradient: { label: "gradient" },
+  ticket: { label: "ticket" },
 } as const;
 export type PosterMode = keyof typeof POSTER_MODES;
 export const POSTER_MODE_IDS = Object.keys(POSTER_MODES) as PosterMode[];
@@ -227,7 +230,7 @@ title fonts: dela (chunky default), bungeeShade (3d gig flyer), rubikMono (block
 text effects: pop (hard offset shadow, zine), glow (neon halo, night), outline (hollow sticker letters, playful), riso3d (stacked misprint layers), marker (highlighter swipe under the words)
 paper tints: ${PAPER_TINT_IDS.join(", ")} (the sheet color — butter/peach for warm, blush/lilac for cute, mint/sky/pistachio for fresh, paper for stark)
 flair: rays (sunburst corner), checker (checkerboard rails), halftone (dot fade), scallop (scalloped border, bakery-cute), grid (notebook grid, diy zine), none (quiet), auto (let the template pick)
-posterMode: collage (chaotic torn-paper scrapbook — cream stock, tape, ransom cut-out letters + dense stickers; THE DEFAULT for parties, birthdays, kickbacks, house parties, girls' night, most social nights), type (NO art, one giant headline on a tinted sheet; pick for confident/minimal/word-driven nights — "rooftop. saturday. be there."), classic (clean drawn flyer with art + logistics card; pick only for polished/upscale/networking/workshop nights). Default to collage unless the vibe is clearly minimal (type) or polished (classic).
+posterMode: collage (chaotic torn-paper scrapbook — cream stock, tape, ransom cut-out letters + dense stickers; THE DEFAULT for parties, birthdays, kickbacks, house parties, girls' night, most social nights), type (NO art, one giant headline on a tinted sheet; pick for confident/minimal/word-driven nights — "rooftop. saturday. be there."), gradient (dreamy dark blurred-gradient glow with clean modern type; pick for nightlife, raves, clubs, late-night, surprise parties, moody/electric vibes), ticket (retro paper admission ticket with perforation + barcode + stamp; pick for shows, screenings, gigs, launches, dinners, anything that wants a polished "admit one" feel), classic (clean drawn flyer with art + logistics card). Default to collage unless the vibe is clearly minimal (type), nightlife (gradient), or event-ticket (ticket).
 
 host's description:
 """${text.slice(0, 500)}"""

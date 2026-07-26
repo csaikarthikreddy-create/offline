@@ -25,6 +25,8 @@ import {
   type TitleFontId,
 } from "@/lib/poster-fonts";
 import { packFor } from "@/lib/stylepacks";
+import GradientPoster from "./GradientPoster";
+import TicketPoster from "./TicketPoster";
 
 /** Host-facing invite poster — square flyer, event info only.
  *  Structure: art SVG underneath, real HTML text layers scaled on top,
@@ -32,7 +34,7 @@ import { packFor } from "@/lib/stylepacks";
  *  the wrong scale and lets text escape the poster; plain scaled HTML
  *  behaves identically everywhere (and rips to PNG cleanly). */
 
-interface PosterProps {
+export interface PosterProps {
   title: string;
   startsAt: Date;
   stylePack: string;
@@ -356,6 +358,10 @@ export default function Poster(p: PosterProps) {
       width: w,
       ...(h !== undefined ? { height: h } : {}),
     });
+
+  /* ---- code-drawn templates — their own self-contained components ---- */
+  if (mode === "gradient") return <GradientPoster {...p} />;
+  if (mode === "ticket") return <TicketPoster {...p} />;
 
   /* ---- big-type mode: no art, one enormous headline. the quiet flex ---- */
   if (isType) {
