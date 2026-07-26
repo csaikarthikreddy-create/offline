@@ -55,11 +55,13 @@ async function handleInbound(inbound: InboundMessage, origin: string) {
     await db.agentChat.create({
       data: { userId: user.id, role: "user", body: clean },
     });
+    // latest 30 turns, oldest→newest — desc+reverse so new messages are never cut off
     const rows = await db.agentChat.findMany({
       where: { userId: user.id },
-      orderBy: { createdAt: "asc" },
+      orderBy: { createdAt: "desc" },
       take: 30,
     });
+    rows.reverse();
     const history: ChatTurn[] = rows.map((r) => ({
       role: r.role as "user" | "agent",
       body: r.body,
