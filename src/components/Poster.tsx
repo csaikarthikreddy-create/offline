@@ -27,6 +27,12 @@ import {
 import { packFor } from "@/lib/stylepacks";
 import GradientPoster from "./GradientPoster";
 import TicketPoster from "./TicketPoster";
+import StarburstPoster from "./StarburstPoster";
+import DoodlePoster from "./DoodlePoster";
+import EditorialPoster from "./EditorialPoster";
+import Win95Poster from "./Win95Poster";
+import ViewfinderPoster from "./ViewfinderPoster";
+import SilhouettePoster from "./SilhouettePoster";
 
 /** Host-facing invite poster — square flyer, event info only.
  *  Structure: art SVG underneath, real HTML text layers scaled on top,
@@ -362,6 +368,12 @@ export default function Poster(p: PosterProps) {
   /* ---- code-drawn templates — their own self-contained components ---- */
   if (mode === "gradient") return <GradientPoster {...p} />;
   if (mode === "ticket") return <TicketPoster {...p} />;
+  if (mode === "starburst") return <StarburstPoster {...p} />;
+  if (mode === "doodle") return <DoodlePoster {...p} />;
+  if (mode === "editorial") return <EditorialPoster {...p} />;
+  if (mode === "win95") return <Win95Poster {...p} />;
+  if (mode === "viewfinder") return <ViewfinderPoster {...p} />;
+  if (mode === "silhouette") return <SilhouettePoster {...p} />;
 
   /* ---- big-type mode: no art, one enormous headline. the quiet flex ---- */
   if (isType) {

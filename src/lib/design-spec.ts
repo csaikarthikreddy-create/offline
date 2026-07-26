@@ -143,6 +143,12 @@ export const POSTER_MODES = {
   // fully code-drawn templates — no image gen, instant + deterministic
   gradient: { label: "gradient" },
   ticket: { label: "ticket" },
+  starburst: { label: "starburst" },
+  doodle: { label: "doodle" },
+  editorial: { label: "editorial" },
+  win95: { label: "dial-up" },
+  viewfinder: { label: "point & shoot" },
+  silhouette: { label: "flyposter" },
 } as const;
 export type PosterMode = keyof typeof POSTER_MODES;
 export const POSTER_MODE_IDS = Object.keys(POSTER_MODES) as PosterMode[];
