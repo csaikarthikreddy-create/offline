@@ -12,7 +12,13 @@ import {
 } from "@/lib/design-spec";
 import { type TextEffectId, type TitleFontId } from "@/lib/poster-fonts";
 import { posterAddressAction, applyVibeAction } from "@/app/actions";
-import { VIBES, VIBE_IDS, type VibeId } from "@/lib/vibes";
+import {
+  VIBES,
+  VIBE_IDS,
+  resolveVibeId,
+  vibeShortlist,
+  type VibeId,
+} from "@/lib/vibes";
 import ErrorStamp from "./ErrorStamp";
 
 /** The poster + its restyle controls, in one client island so the host can
@@ -68,7 +74,12 @@ export default function PosterPanel({
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
+  const [showAllVibes, setShowAllVibes] = useState(false);
   const [hasCustom, setHasCustom] = useState(!!customPoster);
+
+  // which vibe is on the poster right now → lead the picker with its family
+  const currentVibe = resolveVibeId(spec.posterMode, spec.palette?.accent);
+  const shownVibes = showAllVibes ? VIBE_IDS : vibeShortlist(currentVibe);
   const [customV, setCustomV] = useState(0); // cache-buster after an upload
 
   // whenever the SAVED look is on screen, capture it once so link previews
@@ -232,10 +243,20 @@ export default function PosterPanel({
           {/* VIBE — the one control. one vibe = one matching template + palette.
               the event's name already picks a fitting one automatically. */}
           <div>
-            <p className="mb-1.5 font-mono text-[10px] text-smoke">the vibe ✶ pick your poster</p>
-            <div className="flex max-h-56 flex-wrap gap-2 overflow-y-auto">
-              {VIBE_IDS.map((id) => {
-                const active = VIBES[id].posterMode === spec.posterMode;
+            <div className="mb-1.5 flex items-baseline justify-between gap-2">
+              <p className="font-mono text-[10px] text-smoke">
+                the vibe ✶ {showAllVibes ? "all templates" : "more like yours"}
+              </p>
+              <button
+                onClick={() => setShowAllVibes((s) => !s)}
+                className="font-mono text-[10px] text-flash underline decoration-dotted underline-offset-2"
+              >
+                {showAllVibes ? "show fewer ▴" : `see all ${VIBE_IDS.length} ▾`}
+              </button>
+            </div>
+            <div className={`flex flex-wrap gap-2 ${showAllVibes ? "max-h-56 overflow-y-auto" : ""}`}>
+              {shownVibes.map((id) => {
+                const active = id === currentVibe;
                 return (
                   <button
                     key={id}

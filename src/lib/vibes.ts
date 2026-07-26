@@ -522,6 +522,58 @@ export const VIBES: Record<VibeId, Vibe> = {
 export const vibeById = (id: string | null | undefined): Vibe | null =>
   VIBES[id as VibeId] ?? null;
 
+/** Vibe families — so the picker can lead with "more like this one" instead of
+ *  dumping all 34. Each vibe belongs to exactly one mood family. */
+export const VIBE_FAMILIES = [
+  "party", "y2k", "romance", "summer", "games",
+  "sport", "dinner", "editorial", "show", "retro",
+] as const;
+export type VibeFamily = (typeof VIBE_FAMILIES)[number];
+
+export const VIBE_FAMILY: Record<VibeId, VibeFamily> = {
+  discoFever: "party", mirrorball: "party", oneNightOnly: "party", discoParty: "party", afterDark: "party",
+  y2kSleepover: "y2k", dialUp: "y2k", pointShoot: "y2k", hotlineBling: "y2k",
+  heartbreakClub: "romance", coquetteBow: "romance", loveNote: "romance", bowCake: "romance",
+  sunburn: "summer", rooftopHour: "summer", picnicClub: "summer",
+  gameNight: "games", queenOfHearts: "games",
+  greenNights: "sport", varsityPink: "sport",
+  dinnerParty: "dinner", guestCheck: "dinner", frontPage: "dinner", sliceSlice: "dinner", cocktailClock: "dinner", bigBlue: "dinner",
+  gallery: "editorial", quietFlex: "editorial", classico: "editorial", coverGirl: "editorial",
+  admitOne: "show", popUp: "show", flyposter: "show",
+  grandpaCore: "retro",
+};
+
+/** Resolve the vibe currently printed on a poster from its saved tokens. The
+ *  vibe id isn't persisted, so match posterMode + accent (near-unique together,
+ *  since applyVibe writes the vibe's exact accent); fall back to the first
+ *  vibe of that mode, then the default party. */
+export function resolveVibeId(
+  posterMode?: string | null,
+  accent?: string | null,
+): VibeId {
+  if (accent) {
+    const a = accent.toLowerCase();
+    const exact = VIBE_IDS.find(
+      (id) => VIBES[id].posterMode === posterMode && VIBES[id].accent.toLowerCase() === a,
+    );
+    if (exact) return exact;
+  }
+  return VIBE_IDS.find((id) => VIBES[id].posterMode === posterMode) ?? "discoFever";
+}
+
+/** The picker shortlist: the current vibe first, then its family siblings,
+ *  padded with the next vibes so there's always a full couple of rows. The
+ *  full library stays one "see all" tap away. */
+export function vibeShortlist(current: VibeId, n = 8): VibeId[] {
+  const fam = VIBE_FAMILY[current];
+  const family = [
+    current,
+    ...VIBE_IDS.filter((id) => id !== current && VIBE_FAMILY[id] === fam),
+  ];
+  const rest = VIBE_IDS.filter((id) => !family.includes(id));
+  return [...family, ...rest].slice(0, Math.max(n, family.length));
+}
+
 /** Infer the vibe from the host's own words — first keyword hit wins, so
  *  "y2k sleepover" never lands on disco. discoFever is the default party. */
 const VIBE_KEYWORDS: [VibeId, string[]][] = [

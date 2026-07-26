@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { Category } from "@/lib/categories";
 import { PALETTES } from "@/lib/design-spec";
-import CategoryArt from "./CategoryArt";
+import { VIBES, type VibeId } from "@/lib/vibes";
+import Poster from "./Poster";
 
 const EXTENSIONS = [".png", ".webp", ".jpg", ".jpeg"];
 
@@ -75,16 +76,25 @@ export function CategoryImage({
   );
 }
 
-/** punchier tile names + a signature ink per scene — the scrapbook label,
- *  not the functional category name used by the agent / category page */
-const TILE: Record<string, { name: string; ink: string; tape: string }> = {
-  parties: { name: "the function", ink: "#FF2D92", tape: "#FFD23F" },
-  birthdays: { name: "bday szn", ink: "#FF6B35", tape: "#3BCEAC" },
-  workshops: { name: "make stuff", ink: "#7C3AED", tape: "#FF8FAB" },
-  yoga: { name: "touch grass", ink: "#00A95C", tape: "#0EA5E9" },
-  sports: { name: "game on", ink: "#0EA5E9", tape: "#FF6B35" },
-  more: { name: "wildcard", ink: "#F43F5E", tape: "#FFD23F" },
+/** the template that represents each category — the tile shows a REAL poster
+ *  the host could make, not stock cartoon art. `vibe` maps to a VibeId, `demo`
+ *  is the dummy headline printed on the sample, `tape` tints the washi strip.
+ *  All new-library templates (no busy old collage sheets). */
+const TILE: Record<
+  string,
+  { label: string; tape: string; vibe: VibeId; demo: string }
+> = {
+  parties: { label: "parties", tape: "#FFD23F", vibe: "mirrorball", demo: "house party" },
+  birthdays: { label: "birthdays", tape: "#3BCEAC", vibe: "bowCake", demo: "bday bash" },
+  workshops: { label: "workshops", tape: "#FF8FAB", vibe: "gallery", demo: "pottery night" },
+  yoga: { label: "yoga", tape: "#0EA5E9", vibe: "coquetteBow", demo: "sunrise flow" },
+  sports: { label: "sports", tape: "#FF6B35", vibe: "greenNights", demo: "doubles night" },
+  more: { label: "more", tape: "#FFD23F", vibe: "queenOfHearts", demo: "game night" },
 };
+
+/** fixed sample date so the drawn poster is identical on server + client
+ *  (no hydration drift from `new Date()`) */
+const SAMPLE_DATE = new Date("2026-08-15T20:00:00");
 
 /** One browse card — a taped-down scrapbook cutout: tilted, a strip of washi
  *  tape across the top, the scene photo, and a bold cut-out name chip. */
@@ -95,7 +105,10 @@ export default function CategoryCard({
   category: Category;
   rotate?: number;
 }) {
-  const t = TILE[category.id] ?? { name: category.label, ink: "#FF2D92", tape: "#FFD23F" };
+  const t =
+    TILE[category.id] ??
+    { label: category.label, tape: "#FFD23F", vibe: "mirrorball" as VibeId, demo: category.label };
+  const v = VIBES[t.vibe];
   return (
     <Link
       href={`/c/${category.id}`}
@@ -108,18 +121,30 @@ export default function CategoryCard({
         className="absolute -top-2 left-1/2 z-10 h-5 w-16 -translate-x-1/2 -rotate-3 opacity-70"
         style={{ background: t.tape, boxShadow: "0 1px 0 rgba(0,0,0,.12)" }}
       />
-      <span className="relative block overflow-hidden border-2 border-ink">
-        <CategoryArt id={category.id} className="aspect-4/3 w-full" />
+      <span className="pointer-events-none relative block aspect-square overflow-hidden border-2 border-ink">
+        <Poster
+          title={t.demo}
+          startsAt={SAMPLE_DATE}
+          stylePack=""
+          vibe=""
+          spotsLeft={6}
+          capacity={12}
+          palette={{ accent: v.accent, accentB: v.accentB }}
+          titleFont={v.titleFont}
+          textEffect={v.textEffect}
+          paperTint={v.paperTint}
+          flair={v.flair}
+          posterMode={v.posterMode}
+        />
       </span>
-      {/* the cut-out name chip — bold, tilted, colored paper */}
-      <span
-        className="absolute -bottom-2 left-2 z-10 inline-block -rotate-1 border-2 border-ink px-2 py-0.5 font-display text-sm font-black lowercase leading-none text-paper shadow-[2px_2px_0_var(--color-ink)]"
-        style={{ background: t.ink }}
-      >
-        {t.name}
-      </span>
-      <span className="absolute -bottom-2 right-1 z-10 text-flash transition-transform group-hover:translate-x-1">
-        →
+      {/* the label — clean ink text, not a loud chip */}
+      <span className="mt-1.5 flex items-center justify-between gap-1 px-0.5">
+        <span className="truncate font-mono text-xs font-semibold lowercase tracking-wide text-ink">
+          {t.label}
+        </span>
+        <span className="shrink-0 text-flash transition-transform group-hover:translate-x-1">
+          →
+        </span>
       </span>
     </Link>
   );
