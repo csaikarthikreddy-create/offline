@@ -60,10 +60,10 @@ export default function DoodlePoster(p: PosterProps) {
       <svg viewBox={`0 0 ${SIZE} ${SIZE}`} className="absolute inset-0 h-full w-full" aria-hidden>
         <defs><filter id="ddGrain"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" stitchTiles="stitch" /><feColorMatrix type="saturate" values="0" /></filter></defs>
         <rect width={SIZE} height={SIZE} fill={paper} />
-        {/* the crowd — a rowdy line-art band across the middle */}
-        <g transform="translate(0 380)">
-          <DiscoBall x={200} y={-70} ink={INK} />
-          <DiscoBall x={470} y={-96} ink={INK} />
+        {/* the crowd — a rowdy line-art band, dropped clear of the info line */}
+        <g transform="translate(0 470)">
+          <DiscoBall x={200} y={-58} ink={INK} />
+          <DiscoBall x={470} y={-78} ink={INK} />
           <Reveler x={110} s={1.5} up ink={INK} />
           <Reveler x={210} s={1.7} up={false} ink={INK} />
           <Reveler x={300} s={1.9} up ink={INK} />
