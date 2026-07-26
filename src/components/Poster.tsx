@@ -33,6 +33,22 @@ import EditorialPoster from "./EditorialPoster";
 import Win95Poster from "./Win95Poster";
 import ViewfinderPoster from "./ViewfinderPoster";
 import SilhouettePoster from "./SilhouettePoster";
+import ClubPoster from "./ClubPoster";
+import ReceiptPoster from "./ReceiptPoster";
+import {
+  NewspaperPoster,
+  DiscoCupPoster,
+  DiscoRedPoster,
+  HotlinePoster,
+} from "./RetroPhotoPosters";
+import {
+  BrunchBluePoster,
+  PlayingCardPoster,
+  HandwrittenPoster,
+  PicnicPoster,
+  CakeSketchPoster,
+  PizzaSketchPoster,
+} from "./SketchPosters";
 
 /** Host-facing invite poster — square flyer, event info only.
  *  Structure: art SVG underneath, real HTML text layers scaled on top,
@@ -374,6 +390,18 @@ export default function Poster(p: PosterProps) {
   if (mode === "win95") return <Win95Poster {...p} />;
   if (mode === "viewfinder") return <ViewfinderPoster {...p} />;
   if (mode === "silhouette") return <SilhouettePoster {...p} />;
+  if (mode === "club") return <ClubPoster {...p} />;
+  if (mode === "receipt") return <ReceiptPoster {...p} />;
+  if (mode === "newspaperCocktail") return <NewspaperPoster {...p} />;
+  if (mode === "discoCup") return <DiscoCupPoster {...p} />;
+  if (mode === "discoRed") return <DiscoRedPoster {...p} />;
+  if (mode === "hotline") return <HotlinePoster {...p} />;
+  if (mode === "brunchBlue") return <BrunchBluePoster {...p} />;
+  if (mode === "playingCard") return <PlayingCardPoster {...p} />;
+  if (mode === "handwritten") return <HandwrittenPoster {...p} />;
+  if (mode === "picnic") return <PicnicPoster {...p} />;
+  if (mode === "cakeSketch") return <CakeSketchPoster {...p} />;
+  if (mode === "pizzaSketch") return <PizzaSketchPoster {...p} />;
 
   /* ---- big-type mode: no art, one enormous headline. the quiet flex ---- */
   if (isType) {

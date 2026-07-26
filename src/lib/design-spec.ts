@@ -103,6 +103,16 @@ export function rollLook(): LookRoll {
     "type",
     "gradient",
     "ticket",
+    "club",
+    "receipt",
+    "brunchBlue",
+    "newspaperCocktail",
+    "discoCup",
+    "playingCard",
+    "hotline",
+    "cakeSketch",
+    "pizzaSketch",
+    "picnic",
   ] as const);
   return {
     accent: FRESH_INKS[i],
@@ -149,6 +159,18 @@ export const POSTER_MODES = {
   win95: { label: "dial-up" },
   viewfinder: { label: "point & shoot" },
   silhouette: { label: "flyposter" },
+  handwritten: { label: "handwritten" },
+  receipt: { label: "guest check" },
+  discoRed: { label: "one night only" },
+  club: { label: "country club" },
+  brunchBlue: { label: "blue brunch" },
+  newspaperCocktail: { label: "newspaper" },
+  discoCup: { label: "disco cup" },
+  playingCard: { label: "queen card" },
+  hotline: { label: "hotline" },
+  cakeSketch: { label: "cake sketch" },
+  pizzaSketch: { label: "pizza sketch" },
+  picnic: { label: "picnic" },
 } as const;
 export type PosterMode = keyof typeof POSTER_MODES;
 export const POSTER_MODE_IDS = Object.keys(POSTER_MODES) as PosterMode[];
@@ -236,7 +258,7 @@ title fonts: dela (chunky default), bungeeShade (3d gig flyer), rubikMono (block
 text effects: pop (hard offset shadow, zine), glow (neon halo, night), outline (hollow sticker letters, playful), riso3d (stacked misprint layers), marker (highlighter swipe under the words)
 paper tints: ${PAPER_TINT_IDS.join(", ")} (the sheet color — butter/peach for warm, blush/lilac for cute, mint/sky/pistachio for fresh, paper for stark)
 flair: rays (sunburst corner), checker (checkerboard rails), halftone (dot fade), scallop (scalloped border, bakery-cute), grid (notebook grid, diy zine), none (quiet), auto (let the template pick)
-posterMode: collage (chaotic torn-paper scrapbook — cream stock, tape, ransom cut-out letters + dense stickers; THE DEFAULT for parties, birthdays, kickbacks, house parties, girls' night, most social nights), type (NO art, one giant headline on a tinted sheet; pick for confident/minimal/word-driven nights — "rooftop. saturday. be there."), gradient (dreamy dark blurred-gradient glow with clean modern type; pick for nightlife, raves, clubs, late-night, surprise parties, moody/electric vibes), ticket (retro paper admission ticket with perforation + barcode + stamp; pick for shows, screenings, gigs, launches, dinners, anything that wants a polished "admit one" feel), classic (clean drawn flyer with art + logistics card). Default to collage unless the vibe is clearly minimal (type), nightlife (gradient), or event-ticket (ticket).
+posterMode: collage (chaotic torn-paper scrapbook — cream stock, tape, ransom cut-out letters + dense stickers; THE DEFAULT for parties, birthdays, kickbacks, house parties, girls' night, most social nights), type (NO art, one giant headline on a tinted sheet; pick for confident/minimal/word-driven nights — "rooftop. saturday. be there."), gradient (dreamy dark blurred-gradient glow with clean modern type; pick for nightlife, raves, clubs, late-night, surprise parties, moody/electric vibes), ticket (retro paper admission ticket with perforation + barcode + stamp; pick for shows, screenings, gigs, launches, anything that wants a polished "admit one" feel), club (dark green club poster with pink line-art glass/chair/hand; pick for tennis, screenings, court nights, country-club-ish hangs), receipt (cream dinner-party poster with cobalt retro type, green bottle/plate art, and pink accents; pick for dinners, supper clubs, potlucks, table hangs), classic (clean drawn flyer with art + logistics card). Default to collage unless the vibe is clearly minimal (type), nightlife (gradient), event-ticket (ticket), tennis/club (club), or dinner/table (receipt).
 
 host's description:
 """${text.slice(0, 500)}"""
@@ -337,7 +359,13 @@ function extractFallback(text: string): DesignSpec {
     vibeWords: [],
     // scrapbook collage is the house style; only the buttoned-up themes
     // (networking, film screenings) fall back to the clean flyer
-    posterMode: theme === "network" || theme === "film" ? "classic" : "collage",
+    posterMode: /dinner|supper|potluck|feast/i.test(text)
+      ? "receipt"
+      : /tennis|court|match point|country club|green night/i.test(text)
+        ? "club"
+        : theme === "network" || theme === "film"
+          ? "classic"
+          : "collage",
   };
 }
 

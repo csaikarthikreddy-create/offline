@@ -278,6 +278,21 @@ const SPARK_OPENERS = [
 const sparkOpener = () =>
   SPARK_OPENERS[Math.floor(Math.random() * SPARK_OPENERS.length)];
 
+function referenceModeFor(text: string): PosterMode | null {
+  const hay = ` ${text.toLowerCase()} `;
+  const hits: [PosterMode, RegExp][] = [
+    ["brunchBlue", /\bbrunch\b|\bbreakfast\b/],
+    ["newspaperCocktail", /\bnewspaper\b|\bpress\b|\bcocktail hour\b/],
+    ["discoCup", /\bdisco birthday\b|\bmirrorball\b|\bdisco cup\b/],
+    ["playingCard", /\bcasino\b|\bpoker\b|\bcard night\b|\bqueen card\b/],
+    ["hotline", /\bhotline\b|\bdisco is calling\b|\bphone\b/],
+    ["cakeSketch", /\bcake\b|\bcandles\b/],
+    ["pizzaSketch", /\bpizza\b|\bslice\b/],
+    ["picnic", /\bpicnic\b|\bsave the date\b/],
+  ];
+  return hits.find(([, re]) => re.test(hay))?.[0] ?? null;
+}
+
 export async function createEvent(hostId: string, input: CreateEventInput) {
   const title = tidyTitle(input.title, input.address);
   if (!title) throw new Error("an event needs a name");
@@ -317,6 +332,9 @@ export async function createEvent(hostId: string, input: CreateEventInput) {
   spec.textEffect = vp.textEffect;
   spec.flair = vp.flair;
   spec.posterMode = vp.posterMode;
+  spec.posterMode =
+    referenceModeFor(input.sourceText?.trim() || [title, input.vibe].filter(Boolean).join(", ")) ??
+    spec.posterMode;
 
   const event = await db.event.create({
     data: {
