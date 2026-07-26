@@ -21,10 +21,12 @@ import {
   FLAIR_IDS,
   PALETTES,
   PAPER_TINTS,
+  POSTER_MODE_IDS,
   type DesignSpec,
   type FlairId,
   type PaletteId,
   type PaperTintId,
+  type PosterMode,
 } from "./design-spec";
 import {
   TEXT_EFFECT_IDS,
@@ -300,6 +302,22 @@ export async function createEvent(hostId: string, input: CreateEventInput) {
     (input.vibe ?? "").toLowerCase() ||
     spec.vibeWords.slice(0, 3).join(", ").toLowerCase();
 
+  // the vibe library is the real art director: infer it from the host's own
+  // words and let its preset drive the whole look. the extractor's picks
+  // survive only where the vibe doesn't care.
+  const { inferVibe, vibeById: lookupVibe } = await import("./vibes");
+  const vibeId = inferVibe(
+    input.sourceText?.trim() || [title, input.vibe].filter(Boolean).join(", "),
+  );
+  const vp = lookupVibe(vibeId)!;
+  spec.accent = vp.accent;
+  spec.accentB = vp.accentB;
+  spec.paperTint = vp.paperTint;
+  spec.titleFont = vp.titleFont;
+  spec.textEffect = vp.textEffect;
+  spec.flair = vp.flair;
+  spec.posterMode = vp.posterMode;
+
   const event = await db.event.create({
     data: {
       slug: `${slugify(title)}-${rand(4)}`,
@@ -325,6 +343,12 @@ export async function createEvent(hostId: string, input: CreateEventInput) {
             ),
       designSpec: JSON.stringify(spec),
     },
+  });
+
+  // print the vibe's background off the critical path — creation returns
+  // immediately; the collage upgrades itself on the next paint
+  import("./poster-bg").then(({ generatePosterBg, aiBgEnabled }) => {
+    if (aiBgEnabled()) void generatePosterBg(event.id, vibeId);
   });
 
   // the agent opens the room with a spark — a vibe prompt, not a system
@@ -362,6 +386,8 @@ export interface RestylePatch {
   titleFont?: string;
   textEffect?: string;
   flair?: string;
+  /** whole-sheet composition — classic flyer, collage, or big type */
+  posterMode?: string;
   /** free ink hexes — validated through the readability gate */
   accent?: string;
   accentB?: string;
@@ -385,6 +411,8 @@ export async function restyleEvent(hostId: string, slug: string, patch: RestyleP
     throw new Error("unknown text effect");
   if (patch.flair !== undefined && !FLAIR_IDS.includes(patch.flair as FlairId))
     throw new Error("unknown flair");
+  if (patch.posterMode !== undefined && !POSTER_MODE_IDS.includes(patch.posterMode as PosterMode))
+    throw new Error("unknown poster mode");
   if (patch.accent !== undefined && !readableInk(patch.accent))
     throw new Error("that ink won't read on paper");
   if (patch.accentB !== undefined && !readableInk(patch.accentB))
@@ -407,6 +435,7 @@ export async function restyleEvent(hostId: string, slug: string, patch: RestyleP
   if (patch.titleFont !== undefined) spec.titleFont = patch.titleFont as TitleFontId;
   if (patch.textEffect !== undefined) spec.textEffect = patch.textEffect as TextEffectId;
   if (patch.flair !== undefined) spec.flair = patch.flair as FlairId;
+  if (patch.posterMode !== undefined) spec.posterMode = patch.posterMode as PosterMode;
   if (patch.accent !== undefined) spec.accent = patch.accent.toUpperCase();
   if (patch.accentB !== undefined) spec.accentB = patch.accentB.toUpperCase();
 
@@ -434,6 +463,31 @@ export async function setEventPalette(hostId: string, slug: string, paletteId: s
  *  all rolled at once. The host never picks colors — they just re-roll. */
 export async function shuffleEventLook(hostId: string, slug: string) {
   return restyleEvent(hostId, slug, rollLook());
+}
+
+/** The vibe library — one tap applies a whole named look, and (when the AI
+ *  flag is on) prints a collage background for it, once, cached forever. */
+export async function applyVibe(hostId: string, slug: string, vibeId: string) {
+  const { vibeById } = await import("./vibes");
+  const vibe = vibeById(vibeId);
+  if (!vibe) throw new Error("unknown vibe");
+  const updated = await restyleEvent(hostId, slug, {
+    accent: vibe.accent,
+    accentB: vibe.accentB,
+    paperTint: vibe.paperTint,
+    titleFont: vibe.titleFont,
+    textEffect: vibe.textEffect,
+    flair: vibe.flair,
+    posterMode: vibe.posterMode,
+  });
+  // a vibe swap orphans the old background either way
+  await db.event.update({
+    where: { id: updated.id },
+    data: { posterBgRef: null },
+  });
+  const { generatePosterBg, aiBgEnabled } = await import("./poster-bg");
+  if (aiBgEnabled()) await generatePosterBg(updated.id, vibeId);
+  return updated;
 }
 
 export async function updateEvent(
@@ -1584,6 +1638,56 @@ export async function saveCustomPoster(hostId: string, slug: string, dataUrl: st
     where: { id: event.id },
     data: { customPosterRef: ref },
   });
+}
+
+/** The host's ~8s voice-note cover — "hey, come friday, bring nothing."
+ *  Warmer than any graphic; plays right on the invite. */
+export async function saveVoiceNote(hostId: string, slug: string, dataUrl: string) {
+  const event = await db.event.findUnique({ where: { slug } });
+  if (!event) throw new Error("no such event");
+  if (event.hostId !== hostId) throw new Error("host only");
+  if (!dataUrl.startsWith("data:audio/")) throw new Error("bad recording");
+  if (dataUrl.length > 1_500_000) throw new Error("keep it under ~10 seconds");
+  const { saveMedia } = await import("./storage");
+  const ref = await saveMedia("voices", event.id, dataUrl);
+  return db.event.update({ where: { id: event.id }, data: { voiceNoteRef: ref } });
+}
+
+/** Tape a host photo into the collage — up to 3, torn + taped like the
+ *  scrapbook refs. THE gen-z move: your actual faces, not clip art. */
+export async function addCollagePhoto(hostId: string, slug: string, dataUrl: string) {
+  const event = await db.event.findUnique({ where: { slug } });
+  if (!event) throw new Error("no such event");
+  if (event.hostId !== hostId) throw new Error("host only");
+  if (!dataUrl.startsWith("data:image/")) throw new Error("bad image");
+  const photos: string[] = JSON.parse(event.collagePhotos ?? "[]");
+  if (photos.length >= 3) throw new Error("three photos max — it's a collage, not a camera roll");
+  const { saveMedia } = await import("./storage");
+  const ref = await saveMedia("collage", `${event.id}-${photos.length}-${Date.now()}`, dataUrl);
+  photos.push(ref);
+  return db.event.update({
+    where: { id: event.id },
+    data: { collagePhotos: JSON.stringify(photos) },
+  });
+}
+
+/** Peel all the photos off. */
+export async function clearCollagePhotos(hostId: string, slug: string) {
+  const event = await db.event.findUnique({ where: { slug } });
+  if (!event) throw new Error("no such event");
+  if (event.hostId !== hostId) throw new Error("host only");
+  return db.event.update({
+    where: { id: event.id },
+    data: { collagePhotos: null },
+  });
+}
+
+/** Take the voice note down. */
+export async function clearVoiceNote(hostId: string, slug: string) {
+  const event = await db.event.findUnique({ where: { slug } });
+  if (!event) throw new Error("no such event");
+  if (event.hostId !== hostId) throw new Error("host only");
+  return db.event.update({ where: { id: event.id }, data: { voiceNoteRef: null } });
 }
 
 /** Host opt-in: print the address on the public flyer (default: ticket-only). */

@@ -185,11 +185,17 @@ async function runFallback(ctx: ToolCtx, history: ChatTurn[]): Promise<string> {
   const first = userMsgs[0] ?? "";
   const last = userMsgs[userMsgs.length - 1] ?? "";
 
-  // already created in this conversation → just point back at the page
+  // already created one in this conversation → point back at the page, BUT
+  // only if the latest message isn't itself a fresh plan (else "packing night
+  // at my house" would bounce to the last event instead of starting a new one)
   const made = agentMsgs.find((m) => m.includes("/e/"));
-  if (made) {
+  const looksLikeNewPlan =
+    /\b(party|night|nite|dinner|lunch|brunch|hang|hangout|run|game|match|drinks|birthday|bday|bbq|cookout|picnic|potluck|club|session|meetup|rave|show|screening|jam|workshop|class|yoga|hike|trip)\b/i.test(
+      last,
+    ) || /\b(tonight|tomorrow|this|next|at my|at the|\d\s*(?:people|ppl|pm|am))\b/i.test(last);
+  if (made && !looksLikeNewPlan) {
     const slug = made.match(/\/e\/([a-z0-9-]+)/)?.[1];
-    return `your page is live → /e/${slug}. share the link. i'll handle rsvps, reminders, and the reveal. (set ANTHROPIC_API_KEY or GEMINI_API_KEY for the fully conversational me.)`;
+    return `your page is live → /e/${slug} ✶ share the link and i'll handle the rsvps, the day-of reminder, and the reveal.`;
   }
 
   const capacity = parseInt(

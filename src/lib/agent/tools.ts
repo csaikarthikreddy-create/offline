@@ -39,9 +39,13 @@ export const TOOLS = [
   tool({
     name: "create_event",
     description:
-      "Create an event and generate its poster page. Call once you know title, start time, address, and rough capacity. Returns the shareable link, the door secret code, and the chosen style pack. The host runs the door and does not take a guest spot.",
+      "Create an event and generate its poster page. Call once you know title, start time, address, and rough capacity. Returns the shareable link, the door secret code, and the chosen style pack. The host runs the door and does not take a guest spot. NAMING: keep the host's subject recognizable, just punch it up lightly with a cute/funny synonym or short twist — 'game night' → 'game night, high stakes', 'friday drinks' → 'friday wind-down', 'world cup party' → 'world cup watch party'. Small glow-up, NOT a rewrite: the host must still recognize their event at a glance. Lowercase, 2-4 words, no hashtags/emoji in the title. If the host already named it well, keep theirs.",
     schema: z.object({
-      title: z.string().describe("short lowercase event name, e.g. 'rooftop sundowner'"),
+      title: z
+        .string()
+        .describe(
+          "short lowercase event name — the host's subject, lightly punched up (see NAMING), never a full rewrite. e.g. 'rooftop sundowner', 'game night, high stakes'",
+        ),
       starts_at: z
         .string()
         .describe("ISO 8601 local datetime, e.g. 2026-07-12T18:00:00"),
@@ -123,6 +127,12 @@ export const TOOLS = [
         .optional(),
       text_effect: z.enum(["pop", "glow", "outline", "riso3d", "marker"]).optional(),
       flair: z.enum(["auto", "rays", "checker", "halftone", "scallop", "grid", "none"]).optional(),
+      poster_mode: z
+        .enum(["classic", "collage", "type"])
+        .optional()
+        .describe(
+          "whole-sheet composition. classic = drawn flyer (default). collage = chaotic torn-paper scrapbook (pick for 'messy', 'chaotic', 'crafty', 'kickback', 'house party'). type = one giant headline, no art (pick for 'minimal', 'clean', 'just text', 'confident').",
+        ),
     }),
     execute: async (ctx, input) => {
       const updated = input.shuffle
@@ -134,6 +144,7 @@ export const TOOLS = [
             titleFont: input.title_font,
             textEffect: input.text_effect,
             flair: input.flair,
+            posterMode: input.poster_mode,
           });
       return { slug: updated.slug, url: eventUrl(updated.slug), restyled: true };
     },

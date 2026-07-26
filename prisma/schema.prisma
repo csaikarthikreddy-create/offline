@@ -65,6 +65,9 @@ model Event {
   canceledAt     DateTime? // host called it off — page shows the notice, rsvps freeze
   posterCardRef   String? // captured render of the real poster — the link preview IS this
   customPosterRef String? // host-uploaded artwork — when set, it IS the poster everywhere
+  voiceNoteRef    String? // host's ~8s voice-note cover — plays on the invite
+  posterBgRef     String? // ai-generated collage background — drawn layers render on top
+  collagePhotos   String? // json array of media refs — host photos torn into the collage (max 3)
   addressOnPoster Boolean @default(false) // host opt-in: print the address on the public flyer
   timezone       String? // IANA tz the wall-clock startsAt was entered in (e.g. "America/New_York")
   createdAt      DateTime  @default(now())

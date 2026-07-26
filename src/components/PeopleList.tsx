@@ -1,9 +1,7 @@
 import Link from "next/link";
-import { personalInk } from "@/lib/design-spec";
 import { faceSeed } from "@/lib/faces";
 import FaceStamp from "./FaceStamp";
 import Polaroid from "./Polaroid";
-import { levelName } from "@/lib/stamps";
 
 /** Your people ✶ polaroid rows, no digits on display.
  *  The number stays private behind "text them →" (opens their thread) —
@@ -66,11 +64,6 @@ export default function PeopleList({
 
           <span className="min-w-0 flex-1">
             <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span
-                aria-hidden
-                className="crayon inline-block h-2.5 w-2.5 shrink-0 rounded-full"
-                style={{ background: personalInk(c.name) }}
-              />
               <Link
                 href={`/u/${c.name}`}
                 className="text-lg font-extrabold lowercase leading-none transition-colors hover:text-pink"
@@ -89,9 +82,10 @@ export default function PeopleList({
                 </span>
               )}
               {(c.nightsTogether ?? 1) > 1 && (
-                <span className="whitespace-nowrap bg-butter px-1.5 py-0.5 text-night">
-                  {/* the ladder only climbs in person */}
-                  {c.nightsTogether} hangs · {levelName(c.nightsTogether ?? 0)} ♥
+                <span className="tnum whitespace-nowrap bg-butter px-1.5 py-0.5 text-night">
+                  {/* just the count — the "not a coincidence" editorializing
+                      read as repetition once every card wore it */}
+                  ×{c.nightsTogether} ♥
                 </span>
               )}
               {c.eventTitle && (

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { Category } from "@/lib/categories";
 import { PALETTES } from "@/lib/design-spec";
+import CategoryArt from "./CategoryArt";
 
 const EXTENSIONS = [".png", ".webp", ".jpg", ".jpeg"];
 
@@ -74,7 +75,19 @@ export function CategoryImage({
   );
 }
 
-/** One browse card — the discover grid and anywhere else categories surface. */
+/** punchier tile names + a signature ink per scene — the scrapbook label,
+ *  not the functional category name used by the agent / category page */
+const TILE: Record<string, { name: string; ink: string; tape: string }> = {
+  parties: { name: "the function", ink: "#FF2D92", tape: "#FFD23F" },
+  birthdays: { name: "bday szn", ink: "#FF6B35", tape: "#3BCEAC" },
+  workshops: { name: "make stuff", ink: "#7C3AED", tape: "#FF8FAB" },
+  yoga: { name: "touch grass", ink: "#00A95C", tape: "#0EA5E9" },
+  sports: { name: "game on", ink: "#0EA5E9", tape: "#FF6B35" },
+  more: { name: "wildcard", ink: "#F43F5E", tape: "#FFD23F" },
+};
+
+/** One browse card — a taped-down scrapbook cutout: tilted, a strip of washi
+ *  tape across the top, the scene photo, and a bold cut-out name chip. */
 export default function CategoryCard({
   category,
   rotate = 0,
@@ -82,20 +95,31 @@ export default function CategoryCard({
   category: Category;
   rotate?: number;
 }) {
+  const t = TILE[category.id] ?? { name: category.label, ink: "#FF2D92", tape: "#FFD23F" };
   return (
     <Link
       href={`/c/${category.id}`}
       style={{ rotate: `${rotate}deg` }}
-      className="group block border-2 border-ink bg-paper shadow-[5px_5px_0_var(--color-butter)] transition-transform hover:-rotate-1 hover:scale-[1.02]"
+      className="group relative block border-2 border-ink bg-paper p-2 shadow-[5px_5px_0_var(--color-ink)] transition-transform hover:-rotate-1 hover:scale-[1.03]"
     >
-      <CategoryImage category={category} className="aspect-[4/3] w-full" />
-      <span className="flex items-center justify-between border-t-2 border-ink px-3 py-2">
-        <span className="font-mono text-[11px] font-bold lowercase tracking-widest">
-          {category.label}
-        </span>
-        <span className="text-flash transition-transform group-hover:translate-x-1">
-          →
-        </span>
+      {/* washi tape holding the photo down */}
+      <span
+        aria-hidden
+        className="absolute -top-2 left-1/2 z-10 h-5 w-16 -translate-x-1/2 -rotate-3 opacity-70"
+        style={{ background: t.tape, boxShadow: "0 1px 0 rgba(0,0,0,.12)" }}
+      />
+      <span className="relative block overflow-hidden border-2 border-ink">
+        <CategoryArt id={category.id} className="aspect-4/3 w-full" />
+      </span>
+      {/* the cut-out name chip — bold, tilted, colored paper */}
+      <span
+        className="absolute -bottom-2 left-2 z-10 inline-block -rotate-1 border-2 border-ink px-2 py-0.5 font-display text-sm font-black lowercase leading-none text-paper shadow-[2px_2px_0_var(--color-ink)]"
+        style={{ background: t.ink }}
+      >
+        {t.name}
+      </span>
+      <span className="absolute -bottom-2 right-1 z-10 text-flash transition-transform group-hover:translate-x-1">
+        →
       </span>
     </Link>
   );

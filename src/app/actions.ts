@@ -301,6 +301,16 @@ export async function cancelEventAction(slug: string, reason?: string) {
   });
 }
 
+/** host-only: apply a vibe from the library — the whole look in one tap */
+export async function applyVibeAction(slug: string, vibeId: string) {
+  return attempt(async () => {
+    const user = await requireUser();
+    rateLimit(`vibe:${user.id}`, 10, 60 * 1000, "vibing");
+    await svc.applyVibe(user.id, slug, vibeId);
+    revalidatePath(`/e/${slug}`);
+  });
+}
+
 /** host-only: re-roll the whole look in one tap */
 export async function shuffleLookAction(slug: string) {
   return attempt(async () => {

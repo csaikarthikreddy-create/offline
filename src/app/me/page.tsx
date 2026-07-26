@@ -12,7 +12,6 @@ import {
 } from "@/lib/services";
 import { faceSeed } from "@/lib/faces";
 import { fmtMonth } from "@/lib/dates";
-import { personalInk } from "@/lib/design-spec";
 import EmptyPrompt from "@/components/EmptyPrompt";
 import SectionLabel from "@/components/SectionLabel";
 import ProfileSettings from "@/components/ProfileSettings";
@@ -151,19 +150,8 @@ export default async function MePage() {
                   @{user.name}
                 </h1>
               </div>
-              <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[10px] tracking-[0.2em] text-smoke">
-                <span className="tnum whitespace-nowrap text-ink">
-                  member № {String(memberNo).padStart(4, "0")}
-                </span>
-                <span className="whitespace-nowrap">
-                  since {fmtMonth(user.createdAt)}
-                </span>
-                <span
-                  aria-label="your ink"
-                  title="your ink"
-                  className="crayon inline-block h-2.5 w-2.5 rounded-full"
-                  style={{ background: personalInk(user.name) }}
-                />
+              <p className="mt-2 font-mono text-[10px] tracking-[0.2em] text-smoke">
+                since {fmtMonth(user.createdAt)}
               </p>
               {streak >= 2 && (
                 <p className="mt-2 w-fit border-2 border-ink bg-alarm/10 px-2 py-0.5 font-mono text-[11px] font-bold tracking-widest text-alarm">

@@ -1045,26 +1045,29 @@ export default function EventLive({
           </div>
         ))}
 
-      {/* the crowd — faces, not a list of names */}
-      <section>
-        <SectionLabel
-          note={
-            !state.lineupHidden && state.lineup.length > 0 ? (
-              <span className="tnum text-flash">
-                {pad(state.lineup.length)}
-              </span>
-            ) : undefined
-          }
-        >
-          {crowdLabel(started)}
-        </SectionLabel>
-        <CrowdWall
-          lineup={state.lineup}
-          hidden={state.lineupHidden}
-          started={started}
-          linkable={!state.lineupHidden}
-        />
-      </section>
+      {/* the crowd — faces, not a list of names. once the night has
+          developed, the reveal album owns "who was there", so this drops */}
+      {!state.revealed && (
+        <section>
+          <SectionLabel
+            note={
+              !state.lineupHidden && state.lineup.length > 0 ? (
+                <span className="tnum text-flash">
+                  {pad(state.lineup.length)}
+                </span>
+              ) : undefined
+            }
+          >
+            {crowdLabel(started)}
+          </SectionLabel>
+          <CrowdWall
+            lineup={state.lineup}
+            hidden={state.lineupHidden}
+            started={started}
+            linkable={!state.lineupHidden}
+          />
+        </section>
+      )}
 
       {/* group chat — agent + host + guests. fixed pane on phones; on
           laptop it flexes (basis-0, so content never sets the height) to
@@ -1099,8 +1102,17 @@ export default function EventLive({
         ) : (
         <div
           ref={chatScroll}
-          className="flex h-64 flex-col gap-2 overflow-y-auto lg:h-auto lg:min-h-56 lg:flex-1 lg:basis-0"
+          className={`flex flex-col gap-2 overflow-y-auto lg:h-auto lg:flex-1 lg:basis-0 ${
+            state.messages.length === 0
+              ? "" /* empty room: no fixed void — the input sits right here */
+              : "max-h-64 lg:min-h-56"
+          }`}
         >
+          {state.messages.length === 0 && (
+            <p className="font-quote text-sm italic text-smoke">
+              nobody&apos;s said anything yet ✶ you first.
+            </p>
+          )}
           <AnimatePresence initial={false}>
             {state.messages.map((m) => (
               <motion.div

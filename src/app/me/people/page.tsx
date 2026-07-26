@@ -31,18 +31,28 @@ export default async function PeoplePage() {
   return (
     <main className="mx-auto flex flex-1 w-full max-w-xl flex-col px-5 py-10 lg:max-w-6xl lg:px-10">
       <ProfileBack />
-      <SectionLabel>your cast</SectionLabel>
+      <SectionLabel
+        note={
+          connections.length
+            ? `${connections.length} ${connections.length === 1 ? "face" : "faces"}`
+            : undefined
+        }
+      >
+        your cast
+      </SectionLabel>
       {connections.length === 0 ? (
         <PeopleList connections={[]} />
       ) : (
         <div className="flex flex-col gap-7">
           {seasons.map(({ key, conns }) => (
             <section key={key}>
-              <SectionLabel
-                note={`${conns.length} ${conns.length === 1 ? "face" : "faces"}`}
-              >
-                {key}
-              </SectionLabel>
+              {/* only tag a season divider when there's more than one — a
+                  single season under "your cast" needs no second heading */}
+              {seasons.length > 1 && (
+                <SectionLabel mark={false} className="mb-2 text-smoke">
+                  {key}
+                </SectionLabel>
+              )}
               <PeopleList connections={conns} />
             </section>
           ))}

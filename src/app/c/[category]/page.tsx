@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { categoryById } from "@/lib/categories";
 import { categoryEvents } from "@/lib/services";
 import { getUser } from "@/lib/session";
-import { CategoryImage } from "@/components/CategoryCard";
+import CategoryArt from "@/components/CategoryArt";
 import DiscoverList from "@/components/DiscoverList";
 import SectionLabel, { EchoTitle, Star } from "@/components/SectionLabel";
 
@@ -51,7 +51,7 @@ export default async function CategoryPage({ params }: Props) {
             <p className="mt-2 font-quote text-lg italic text-smoke">{cat.blurb}</p>
           </div>
           <div className="rotate-1 border-2 border-ink shadow-[7px_7px_0_var(--color-butter)]">
-            <CategoryImage category={cat} className="aspect-[4/3] w-full" />
+            <CategoryArt id={cat.id} className="aspect-[4/3] w-full" />
           </div>
           <div className="flex flex-wrap items-center gap-3.5">
             <Link

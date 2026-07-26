@@ -8,9 +8,12 @@ import SharePoster, { embeddedFontCss } from "./SharePoster";
 import {
   rollLook,
   FLAIR_IDS,
+  POSTER_MODES,
+  POSTER_MODE_IDS,
   type FlairId,
   type LookRoll,
   type PaperTintId,
+  type PosterMode,
 } from "@/lib/design-spec";
 import {
   TEXT_EFFECT_IDS,
@@ -19,7 +22,8 @@ import {
   type TextEffectId,
   type TitleFontId,
 } from "@/lib/poster-fonts";
-import { restyleAction, posterAddressAction } from "@/app/actions";
+import { restyleAction, posterAddressAction, applyVibeAction } from "@/app/actions";
+import { VIBES, VIBE_IDS } from "@/lib/vibes";
 import type { RestylePatch } from "@/lib/services";
 import ErrorStamp from "./ErrorStamp";
 
@@ -34,6 +38,7 @@ export default function PosterPanel({
   poster,
   spec,
   customPoster,
+  collagePhotos = [],
   addressOnPoster,
 }: {
   slug: string;
@@ -59,9 +64,14 @@ export default function PosterPanel({
     textEffect?: TextEffectId;
     paperTint?: PaperTintId;
     flair?: FlairId;
+    posterMode?: PosterMode;
+    /** ai collage background url, when one has been printed */
+    bgImage?: string;
   };
   /** host hung their own artwork — it replaces the drawn poster everywhere */
   customPoster?: boolean;
+  /** host photos taped into the collage (urls, max 3) */
+  collagePhotos?: string[];
   /** host opted to print the address on the public flyer */
   addressOnPoster?: boolean;
 }) {
@@ -229,6 +239,9 @@ export default function PosterPanel({
             textEffect={preview?.textEffect ?? spec.textEffect}
             paperTint={preview?.paperTint ?? spec.paperTint}
             flair={preview?.flair ?? spec.flair}
+            posterMode={preview?.posterMode ?? spec.posterMode}
+            bgImage={preview ? undefined : spec.bgImage}
+            photos={collagePhotos}
           />
           )}
         </div>
@@ -240,6 +253,144 @@ export default function PosterPanel({
           <p className="font-mono text-[10px] tracking-[0.3em] text-smoke">
             ✶ host tools — only you see this
           </p>
+
+          {/* the vibe library — the front door. one tap = the whole look;
+              shuffle + fine-tune below are the power-user drawer */}
+          {!preview && (
+            <div>
+              <p className="mb-1.5 font-mono text-[10px] text-smoke">pick a vibe</p>
+              <div className="flex flex-wrap gap-2">
+                {VIBE_IDS.map((id) => (
+                  <button
+                    key={id}
+                    onClick={async () => {
+                      setBusy(`vibe:${id}`);
+                      setError(null);
+                      const res = await applyVibeAction(slug, id);
+                      setBusy(null);
+                      if (!res.ok) return setError(res.error);
+                      router.refresh();
+                      // the background prints async (10–30s on the free
+                      // provider) — keep pulling until it lands, then stop
+                      let tries = 0;
+                      const tick = setInterval(() => {
+                        router.refresh();
+                        if (++tries >= 8) clearInterval(tick);
+                      }, 6000);
+                    }}
+                    disabled={busy !== null}
+                    title={VIBES[id].hint}
+                    className={`${chip(false, `vibe:${id}`)} inline-flex items-center gap-1.5`}
+                  >
+                    <span
+                      aria-hidden
+                      className="inline-block h-2.5 w-2.5 rounded-full border border-ink/30"
+                      style={{ background: VIBES[id].accent }}
+                    />
+                    {VIBES[id].label}
+                  </button>
+                ))}
+              </div>
+              <p className="mt-1 font-quote text-[11px] italic text-smoke">
+                one tap sets everything ✶ {VIBES[VIBE_IDS[0]].hint.split(",")[0]} to
+                quiet flex — shuffle below if you&apos;d rather roll dice
+              </p>
+            </div>
+          )}
+
+          {/* pics — tape up to 3 real photos into the collage. optional,
+              but it's what makes the poster YOURS */}
+          {!preview && (
+            <div>
+              <p className="mb-1.5 font-mono text-[10px] text-smoke">
+                pics <span className="normal-case">(optional)</span>
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                {collagePhotos.map((src, i) => (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    key={i}
+                    src={src}
+                    alt=""
+                    className="h-12 w-12 rotate-2 border-2 border-ink object-cover"
+                  />
+                ))}
+                {collagePhotos.length < 3 && (
+                  <label className={`${chip(false, "pic")} cursor-pointer`}>
+                    {busy === "pic" ? "taping…" : "＋ tape a photo"}
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      className="hidden"
+                      disabled={busy !== null}
+                      onChange={async (e) => {
+                        const f = e.target.files?.[0];
+                        e.target.value = "";
+                        if (!f) return;
+                        setBusy("pic");
+                        setError(null);
+                        try {
+                          const objUrl = URL.createObjectURL(f);
+                          const img = new Image();
+                          await new Promise<void>((res, rej) => {
+                            img.onload = () => res();
+                            img.onerror = () => rej(new Error("couldn't read that image"));
+                            img.src = objUrl;
+                          });
+                          URL.revokeObjectURL(objUrl);
+                          const S = 720;
+                          const canvas = document.createElement("canvas");
+                          canvas.width = S;
+                          canvas.height = S;
+                          const c = canvas.getContext("2d")!;
+                          const k = Math.max(S / img.naturalWidth, S / img.naturalHeight);
+                          c.drawImage(
+                            img,
+                            (S - img.naturalWidth * k) / 2,
+                            (S - img.naturalHeight * k) / 2,
+                            img.naturalWidth * k,
+                            img.naturalHeight * k,
+                          );
+                          const blob = await new Promise<Blob>((res, rej) =>
+                            canvas.toBlob((b) => (b ? res(b) : rej(new Error("crop failed"))), "image/jpeg", 0.85),
+                          );
+                          const r = await fetch(`/api/events/${slug}/photos`, {
+                            method: "POST",
+                            headers: { "content-type": "image/jpeg" },
+                            body: blob,
+                          });
+                          if (!r.ok) throw new Error((await r.json()).error ?? "upload failed");
+                          router.refresh();
+                        } catch (err) {
+                          setError((err as Error).message);
+                        } finally {
+                          setBusy(null);
+                        }
+                      }}
+                    />
+                  </label>
+                )}
+                {collagePhotos.length > 0 && (
+                  <button
+                    onClick={async () => {
+                      setBusy("unpic");
+                      const r = await fetch(`/api/events/${slug}/photos`, { method: "DELETE" });
+                      setBusy(null);
+                      if (!r.ok) return setError("couldn't peel them off");
+                      router.refresh();
+                    }}
+                    disabled={busy !== null}
+                    className={chip(false, "unpic")}
+                  >
+                    peel them off
+                  </button>
+                )}
+              </div>
+              <p className="mt-1 font-quote text-[11px] italic text-smoke">
+                real photos, torn + taped in ✶ the itzy-poster move
+              </p>
+            </div>
+          )}
           {preview ? (
             /* previewing — one row; the hold note above already says
                "just a preview", so no trailing label to wrap the line */
@@ -286,7 +437,7 @@ export default function PosterPanel({
                   open ? "border-ink bg-ink text-paper" : "border-ink"
                 }`}
               >
-                ✎ fine-tune {open ? "▴" : "▾"}
+                ✎ tweak {open ? "▴" : "▾"}
               </button>
               {editSlot}
             </div>
@@ -294,6 +445,25 @@ export default function PosterPanel({
 
           {open && !preview && (
             <div className="flex flex-col gap-3 border-l-2 border-ink/30 pl-3">
+              <div>
+                <p className="mb-1.5 font-mono text-[10px] text-smoke">poster style</p>
+                <div className="flex flex-wrap gap-2">
+                  {POSTER_MODE_IDS.map((id) => (
+                    <button
+                      key={id}
+                      onClick={() => commit(`mode:${id}`, { posterMode: id })}
+                      disabled={busy !== null}
+                      className={chip(id === (spec.posterMode ?? "classic"), `mode:${id}`)}
+                    >
+                      {POSTER_MODES[id].label}
+                    </button>
+                  ))}
+                </div>
+                <p className="mt-1 font-quote text-[11px] italic text-smoke">
+                  classic = drawn flyer ✶ collage = torn-paper scrapbook ✶ big
+                  type = one giant headline, no art
+                </p>
+              </div>
               <div>
                 <p className="mb-1.5 font-mono text-[10px] text-smoke">type</p>
                 <div className="flex flex-wrap gap-2">
@@ -417,6 +587,24 @@ export default function PosterPanel({
                   ))}
                 </div>
               </div>
+
+              {/* every chip already saves on tap — this just confirms it and
+                  closes the tray. the refresh re-captures the link/story card
+                  so the new look travels to the invite + previews too */}
+              <button
+                onClick={() => {
+                  setOpen(false);
+                  router.refresh();
+                }}
+                disabled={busy !== null}
+                className="mt-1 w-full whitespace-nowrap border-2 border-ink bg-butter px-4 py-2.5 font-mono text-xs font-semibold tracking-wide transition-colors hover:bg-ink hover:text-paper sm:text-sm"
+              >
+                ✓ save &amp; close
+              </button>
+              <p className="-mt-1 font-quote text-[11px] italic text-smoke">
+                changes save as you tap ✶ this closes the tray and pushes the
+                new look to the invite, link preview + story
+              </p>
             </div>
           )}
 

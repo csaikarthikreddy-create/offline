@@ -31,7 +31,7 @@ export default async function Home({
   const history = await agentHistory();
   const [mine, live] = await Promise.all([myEvents(user.id), liveNow(user.id)]);
   const { upcoming } = splitEventsByDate(mine);
-  const next = upcoming.slice(0, 2);
+  const next = upcoming.slice(0, 4);
   // brand-new member (no events yet, no agent chats) → show the loop once
   const isNew = mine.length === 0 && history.length === 0;
 
@@ -70,10 +70,10 @@ export default async function Home({
           <SectionLabel>up next</SectionLabel>
           {next.length > 0 ? (
             <>
-              <DiscoverList events={next} viewerId={user.id} empty="" />
-              {upcoming.length > 2 && (
+              <DiscoverList events={next} viewerId={user.id} empty="" rail />
+              {upcoming.length > next.length && (
                 <p className="mt-2 font-mono text-[10px] tracking-widest text-smoke">
-                  +{upcoming.length - 2} more coming up
+                  +{upcoming.length - next.length} more coming up
                 </p>
               )}
             </>

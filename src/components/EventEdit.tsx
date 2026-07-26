@@ -96,7 +96,7 @@ export default function EventEdit({
       <button
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        className={`flex-1 whitespace-nowrap border-2 px-2 py-2 font-mono text-[10px] tracking-wide transition-colors hover:bg-ink hover:text-paper sm:px-3 sm:text-xs ${
+        className={`flex-1 whitespace-nowrap border-2 px-2 py-2.5 font-mono text-xs font-semibold tracking-wide transition-colors hover:bg-ink hover:text-paper sm:px-4 sm:text-sm ${
           open ? "border-ink bg-ink text-paper" : "border-ink"
         }`}
       >

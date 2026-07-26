@@ -83,6 +83,7 @@ export interface LookRoll {
   titleFont: TitleFontId;
   textEffect: TextEffectId;
   flair: FlairId;
+  posterMode: PosterMode;
 }
 
 export function rollLook(): LookRoll {
@@ -93,6 +94,16 @@ export function rollLook(): LookRoll {
   const j =
     (i + 4 + Math.floor(Math.random() * (FRESH_INKS.length - 8))) %
     FRESH_INKS.length;
+  // classic is the safe center; collage/type turn up now and then so a
+  // shuffle can surprise, but the drawn flyer stays the most likely roll
+  const mode = pick([
+    "classic",
+    "classic",
+    "classic",
+    "collage",
+    "collage",
+    "type",
+  ] as const);
   return {
     accent: FRESH_INKS[i],
     accentB: FRESH_INKS[j],
@@ -100,12 +111,13 @@ export function rollLook(): LookRoll {
     titleFont: pick(TITLE_FONT_IDS),
     textEffect: pick(TEXT_EFFECT_IDS),
     flair: pick(["rays", "checker", "halftone", "scallop", "grid", "none"] as const),
+    posterMode: mode,
   };
 }
 
 /** Poster paper tints — the sheet itself gets a color now, not just the inks. */
 export const PAPER_TINTS = {
-  paper: { hex: "#FAFAFA", label: "plain" },
+  paper: { hex: "#FAF5E9", label: "cream" },
   butter: { hex: "#FBF0C0", label: "butter" },
   blush: { hex: "#FFE9F2", label: "blush" },
   mint: { hex: "#E7F7EC", label: "mint" },
@@ -117,6 +129,20 @@ export const PAPER_TINTS = {
 
 export type PaperTintId = keyof typeof PAPER_TINTS;
 export const PAPER_TINT_IDS = Object.keys(PAPER_TINTS) as PaperTintId[];
+
+/** How the whole sheet is composed — the biggest lever there is.
+ *  classic: the drawn flyer (art + title + logistics card, today's default).
+ *  collage: chaotic cut-out scrapbook — torn paper, tape, ransom scraps,
+ *           dense stickers. handmade energy in an AI-clean world.
+ *  type:    no art at all. one enormous headline on a tinted sheet, logistics
+ *           whispered at the foot. the confident quiet flex. */
+export const POSTER_MODES = {
+  classic: { label: "classic" },
+  collage: { label: "collage" },
+  type: { label: "big type" },
+} as const;
+export type PosterMode = keyof typeof POSTER_MODES;
+export const POSTER_MODE_IDS = Object.keys(POSTER_MODES) as PosterMode[];
 
 /** Big background flourish behind everything — the "extra" layer. */
 export const FLAIR_IDS = [
@@ -152,6 +178,9 @@ export const DesignSpecSchema = z.object({
     .enum(PAPER_TINT_IDS as [PaperTintId, ...PaperTintId[]])
     .optional(),
   flair: z.enum(FLAIR_IDS).optional(),
+  posterMode: z
+    .enum(POSTER_MODE_IDS as [PosterMode, ...PosterMode[]])
+    .optional(),
   /* free inks — any fresh hex the vibe calls for; paletteId is the fallback */
   accent: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
   accentB: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
@@ -198,6 +227,7 @@ title fonts: dela (chunky default), bungeeShade (3d gig flyer), rubikMono (block
 text effects: pop (hard offset shadow, zine), glow (neon halo, night), outline (hollow sticker letters, playful), riso3d (stacked misprint layers), marker (highlighter swipe under the words)
 paper tints: ${PAPER_TINT_IDS.join(", ")} (the sheet color — butter/peach for warm, blush/lilac for cute, mint/sky/pistachio for fresh, paper for stark)
 flair: rays (sunburst corner), checker (checkerboard rails), halftone (dot fade), scallop (scalloped border, bakery-cute), grid (notebook grid, diy zine), none (quiet), auto (let the template pick)
+posterMode: collage (chaotic torn-paper scrapbook — cream stock, tape, ransom cut-out letters + dense stickers; THE DEFAULT for parties, birthdays, kickbacks, house parties, girls' night, most social nights), type (NO art, one giant headline on a tinted sheet; pick for confident/minimal/word-driven nights — "rooftop. saturday. be there."), classic (clean drawn flyer with art + logistics card; pick only for polished/upscale/networking/workshop nights). Default to collage unless the vibe is clearly minimal (type) or polished (classic).
 
 host's description:
 """${text.slice(0, 500)}"""
@@ -218,10 +248,11 @@ const RESPONSE_SCHEMA = {
     textEffect: { type: "STRING", enum: TEXT_EFFECT_IDS },
     paperTint: { type: "STRING", enum: PAPER_TINT_IDS },
     flair: { type: "STRING", enum: FLAIR_IDS },
+    posterMode: { type: "STRING", enum: POSTER_MODE_IDS },
     accent: { type: "STRING" },
     accentB: { type: "STRING" },
   },
-  required: ["eventType", "mood", "formality", "colorDirection", "paletteId", "layout", "vibeWords", "titleFont", "textEffect", "paperTint", "flair", "accent", "accentB"],
+  required: ["eventType", "mood", "formality", "colorDirection", "paletteId", "layout", "vibeWords", "titleFont", "textEffect", "paperTint", "flair", "posterMode", "accent", "accentB"],
 } as const;
 
 async function extractWithGemini(text: string): Promise<DesignSpec> {
@@ -295,6 +326,9 @@ function extractFallback(text: string): DesignSpec {
     paletteId: THEME_PALETTE[theme],
     layout: "auto",
     vibeWords: [],
+    // scrapbook collage is the house style; only the buttoned-up themes
+    // (networking, film screenings) fall back to the clean flyer
+    posterMode: theme === "network" || theme === "film" ? "classic" : "collage",
   };
 }
 

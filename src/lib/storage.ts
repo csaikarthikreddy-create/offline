@@ -22,16 +22,36 @@ if (process.env.NODE_ENV === "production" && !process.env.MEDIA_DIR) {
 }
 
 const parseDataUrl = (dataUrl: string) => {
-  const m = dataUrl.match(/^data:(image\/\w+);base64,(.+)$/s);
+  // images and short audio (voice-note covers) share the same store
+  const m = dataUrl.match(/^data:((?:image|audio)\/[\w.+-]+);base64,(.+)$/s);
   if (!m) throw new Error("not a data url");
   return { mime: m[1], buf: Buffer.from(m[2], "base64") };
+};
+
+/** extension for a stored object — images default to jpg, audio keeps type */
+const extFor = (mime: string) => {
+  if (mime === "image/png") return "png";
+  if (mime.startsWith("image/")) return "jpg";
+  if (mime.includes("webm")) return "webm";
+  if (mime.includes("mp4") || mime.includes("m4a") || mime.includes("aac")) return "m4a";
+  if (mime.includes("ogg")) return "ogg";
+  return "mp3";
+};
+
+const MIME_BY_EXT: Record<string, string> = {
+  png: "image/png",
+  jpg: "image/jpeg",
+  webm: "audio/webm",
+  m4a: "audio/mp4",
+  ogg: "audio/ogg",
+  mp3: "audio/mpeg",
 };
 
 /** Persist a data-url; returns the ref to store in the db. */
 export async function saveMedia(kind: string, id: string, dataUrl: string): Promise<string> {
   // S3 path: plug the bucket client in here; same signature, same ref shape.
   const { mime, buf } = parseDataUrl(dataUrl);
-  const ext = mime.split("/")[1] === "png" ? "png" : "jpg";
+  const ext = extFor(mime);
   const key = `${kind}/${id}.${ext}`;
   const file = path.join(ROOT, key);
   await mkdir(path.dirname(file), { recursive: true });
@@ -65,5 +85,6 @@ export async function readMedia(ref: string): Promise<{ buf: Buffer; mime: strin
   const key = ref.slice(6);
   if (key.includes("..")) throw new Error("bad key");
   const buf = await readFile(path.join(ROOT, key));
-  return { buf, mime: key.endsWith(".png") ? "image/png" : "image/jpeg" };
+  const ext = key.split(".").pop() ?? "jpg";
+  return { buf, mime: MIME_BY_EXT[ext] ?? "image/jpeg" };
 }

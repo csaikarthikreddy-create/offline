@@ -47,6 +47,7 @@ export default function SeasonRecord({
 
   // default to the newest season — the one you're living in
   const [idx, setIdx] = useState(Math.max(0, order.length - 1));
+  const [dir, setDir] = useState(1); // +1 turning to a newer page, -1 older
   const [editing, setEditing] = useState(false);
   const [picking, setPicking] = useState(false);
   const [draft, setDraft] = useState("");
@@ -54,6 +55,41 @@ export default function SeasonRecord({
   const season = order[idx] ?? seasonOf(new Date());
   const total = order.length;
   const current = seasonOf(new Date());
+
+  // turn to a page, remembering which way we flipped (drives the animation)
+  const go = (n: number) => {
+    const clamped = Math.max(0, Math.min(total - 1, n));
+    if (clamped === idx) return;
+    setDir(clamped > idx ? 1 : -1);
+    setIdx(clamped);
+  };
+
+  // one book page slides in from the side it's turning from
+  const pageVariants = {
+    enter: (d: number) => ({ x: d > 0 ? "45%" : "-45%", opacity: 0 }),
+    center: { x: 0, opacity: 1 },
+    exit: (d: number) => ({ x: d > 0 ? "-45%" : "45%", opacity: 0 }),
+  };
+
+  // a page-turn arrow — hidden entirely when there's only one season
+  const arrow = (
+    glyph: string,
+    label: string,
+    disabled: boolean,
+    onClick: () => void,
+  ) =>
+    total > 1 ? (
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={onClick}
+        aria-label={label}
+        title={label}
+        className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-ink bg-paper text-lg leading-none shadow-[2px_2px_0_var(--color-ink)] transition-all hover:bg-butter active:translate-x-0.5 active:translate-y-0.5 active:shadow-none disabled:opacity-20 disabled:shadow-none disabled:hover:bg-paper"
+      >
+        {glyph}
+      </button>
+    ) : null;
 
   const seasonStamps = stamps.filter((s) => s.season === season);
   const epCount = seasonStamps.filter((s) => s.ep).length;
@@ -79,131 +115,128 @@ export default function SeasonRecord({
 
   return (
     <div className="flex flex-col gap-5">
-      {/* the switcher — prev/next around the season name, position + count */}
-      <div className="flex items-center gap-3">
-        <button
-          type="button"
-          disabled={idx === 0}
-          onClick={() => setIdx((i) => Math.max(0, i - 1))}
-          aria-label="older season"
-          className="flex h-8 w-8 shrink-0 items-center justify-center border-2 border-ink font-mono text-sm transition-colors hover:bg-ink hover:text-paper disabled:opacity-25 disabled:hover:bg-transparent disabled:hover:text-ink"
+      {/* the switcher — a centered cluster: arrows hug the season name, so
+          it reads as one control, not two buttons flung to the margins */}
+      {editing ? (
+        /* the naming booth — a small framed card, not a bare input */
+        <form
+          onSubmit={saveTitle}
+          className="mx-auto flex w-full max-w-sm flex-col gap-2 border-2 border-ink bg-paper p-3 shadow-[4px_4px_0_var(--color-butter)]"
         >
-          ←
-        </button>
-        <div className="min-w-0 flex-1 text-center">
-          {editing ? (
-            <form onSubmit={saveTitle} className="flex items-center gap-2">
-              <input
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                maxLength={40}
-                autoFocus
-                placeholder={season}
-                aria-label={`name for ${season}`}
-                className="min-w-0 flex-1 border-2 border-ink bg-paper px-2 py-1 text-center font-mono text-sm outline-none focus:border-pink"
-              />
-              <button
-                disabled={busy}
-                className="shrink-0 border-2 border-ink bg-ink px-2.5 py-1 font-mono text-xs text-paper disabled:opacity-50"
+          <label
+            htmlFor="season-name"
+            className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-smoke"
+          >
+            ✶ title this season
+          </label>
+          <input
+            id="season-name"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            maxLength={40}
+            autoFocus
+            placeholder={season}
+            className="w-full border-2 border-ink bg-paper px-3 py-2 text-center text-lg font-extrabold lowercase tracking-tight outline-none focus:border-pink"
+            style={{ fontFamily: "var(--font-display)" }}
+          />
+          <div className="flex gap-2">
+            <button
+              disabled={busy}
+              className="flex-1 border-2 border-ink bg-butter px-3 py-2 font-mono text-xs font-semibold transition-colors hover:bg-ink hover:text-paper disabled:opacity-50"
+            >
+              {busy ? "…" : "✓ name it"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setEditing(false)}
+              className="border-2 border-ink/40 px-3 py-2 font-mono text-xs text-smoke transition-colors hover:border-ink hover:text-ink"
+            >
+              never mind
+            </button>
+          </div>
+        </form>
+      ) : (
+        <div className="relative flex flex-col items-center gap-1">
+          <div className="flex items-center gap-1.5">
+            {arrow("‹", "older season", idx <= 0, () => go(idx - 1))}
+            <AnimatePresence mode="wait">
+              <motion.button
+                key={title}
+                type="button"
+                onClick={() => total > 1 && setPicking((p) => !p)}
+                title={total > 1 ? "jump to a season" : undefined}
+                initial={reduced ? false : { opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={reduced ? undefined : { opacity: 0, y: -6 }}
+                transition={SPRING}
+                className={`flex max-w-60 items-baseline gap-1 text-center font-extrabold lowercase leading-tight tracking-tight text-ink transition-colors hover:text-pink sm:max-w-md ${
+                  title.length > 14 ? "text-lg sm:text-xl" : "text-2xl"
+                }`}
+                style={{ fontFamily: "var(--font-display)" }}
               >
-                {busy ? "…" : "name it"}
-              </button>
-            </form>
-          ) : (
-            <div className="relative">
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={title}
-                  initial={reduced ? false : { opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={reduced ? undefined : { opacity: 0, y: -6 }}
-                  transition={SPRING}
-                  className="flex items-center justify-center gap-1.5"
-                >
-                  {/* tap the name to JUMP to any season (scales past the
-                      arrows); the ✎ renames just this one */}
-                  <button
-                    type="button"
-                    onClick={() => setPicking((p) => !p)}
-                    title="jump to a season"
-                    className="min-w-0 truncate text-2xl font-extrabold lowercase leading-none tracking-tight text-ink transition-colors hover:text-pink"
-                    style={{ fontFamily: "var(--font-display)" }}
-                  >
-                    {title}
-                    {total > 1 && (
-                      <span className="ml-1 align-middle font-mono text-xs text-smoke">
-                        ▾
-                      </span>
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDraft(rollNames[idx] ?? "");
-                      setEditing(true);
-                    }}
-                    aria-label="rename this season"
-                    title="rename this season"
-                    className="flex h-8 w-8 shrink-0 items-center justify-center border-2 border-ink text-sm text-ink transition-colors hover:bg-ink hover:text-paper"
-                  >
-                    ✎
-                  </button>
-                </motion.div>
-              </AnimatePresence>
-              <p className="mt-1.5 font-mono text-[10px] uppercase tracking-[0.18em] text-smoke">
-                s{idx + 1}/{total} · {epCount} {epCount === 1 ? "ep" : "eps"}
-                {season === current && (
-                  <span className="ml-1.5 text-flash">● now filming</span>
+                <span className="wrap-break-word">{title}</span>
+                {total > 1 && (
+                  <span className="shrink-0 align-middle font-mono text-xs text-smoke">▾</span>
                 )}
-              </p>
+              </motion.button>
+            </AnimatePresence>
+            {arrow("›", "newer season", idx >= total - 1, () => go(idx + 1))}
+            <button
+              type="button"
+              onClick={() => {
+                setDraft(rollNames[idx] ?? "");
+                setEditing(true);
+              }}
+              aria-label="rename this season"
+              title="rename this season"
+              className="ml-0.5 flex h-8 w-8 shrink-0 items-center justify-center border-2 border-ink text-sm text-ink transition-colors hover:bg-ink hover:text-paper"
+            >
+              ✎
+            </button>
+          </div>
+          <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-smoke">
+            s{idx + 1}/{total} · {epCount} {epCount === 1 ? "ep" : "eps"}
+            {season === current && (
+              <span className="ml-1.5 text-flash">● now filming</span>
+            )}
+          </p>
 
-              {/* the jump menu — a scrollable list, so 2 or 20 seasons all
-                  reach in one tap */}
-              {picking && (
-                <>
-                  <div
-                    className="fixed inset-0 z-20"
-                    onClick={() => setPicking(false)}
-                    aria-hidden
-                  />
-                  <div className="absolute left-1/2 top-full z-30 mt-2 max-h-64 w-56 max-w-[80vw] -translate-x-1/2 overflow-y-auto border-2 border-ink bg-paper shadow-[4px_4px_0_var(--color-ink)]">
-                    {order
-                      .map((s, i) => ({ s, i }))
-                      .reverse()
-                      .map(({ s, i }) => (
-                        <button
-                          key={s}
-                          type="button"
-                          onClick={() => {
-                            setIdx(i);
-                            setPicking(false);
-                          }}
-                          className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left font-mono text-xs transition-colors hover:bg-ink hover:text-paper ${
-                            i === idx ? "bg-butter" : ""
-                          }`}
-                        >
-                          <span className="truncate">{rollNames[i] || s}</span>
-                          <span className="shrink-0 text-[10px] tracking-widest opacity-60">
-                            s{i + 1}
-                          </span>
-                        </button>
-                      ))}
-                  </div>
-                </>
-              )}
-            </div>
+          {/* the jump menu — a scrollable list, so 2 or 20 seasons all
+              reach in one tap */}
+          {picking && (
+            <>
+              <div
+                className="fixed inset-0 z-20"
+                onClick={() => setPicking(false)}
+                aria-hidden
+              />
+              <div className="absolute left-1/2 top-full z-30 mt-2 max-h-64 w-56 max-w-[80vw] -translate-x-1/2 overflow-y-auto border-2 border-ink bg-paper shadow-[4px_4px_0_var(--color-ink)]">
+                {order
+                  .map((s, i) => ({ s, i }))
+                  .reverse()
+                  .map(({ s, i }) => (
+                    <button
+                      key={s}
+                      type="button"
+                      onClick={() => {
+                        go(i);
+                        setPicking(false);
+                      }}
+                      className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left font-mono text-xs transition-colors hover:bg-ink hover:text-paper ${
+                        i === idx ? "bg-butter" : ""
+                      }`}
+                    >
+                      <span className="truncate">{rollNames[i] || s}</span>
+                      <span className="shrink-0 text-[10px] tracking-widest opacity-60">
+                        s{i + 1}
+                      </span>
+                    </button>
+                  ))}
+              </div>
+            </>
           )}
         </div>
-        <button
-          type="button"
-          disabled={idx >= total - 1}
-          onClick={() => setIdx((i) => Math.min(total - 1, i + 1))}
-          aria-label="newer season"
-          className="flex h-8 w-8 shrink-0 items-center justify-center border-2 border-ink font-mono text-sm transition-colors hover:bg-ink hover:text-paper disabled:opacity-25 disabled:hover:bg-transparent disabled:hover:text-ink"
-        >
-          →
-        </button>
-      </div>
+      )}
 
       {/* the doors — this season's numbers, links to the full lists */}
       <nav className="grid grid-cols-3 gap-2">
@@ -213,8 +246,36 @@ export default function SeasonRecord({
       </nav>
 
       <section>
-        <SectionLabel>the passport</SectionLabel>
-        <Passport stamps={seasonStamps} />
+        <SectionLabel note={total > 1 ? "swipe to turn the page" : undefined}>
+          the passport
+        </SectionLabel>
+        {reduced ? (
+          <Passport stamps={seasonStamps} season={season} />
+        ) : (
+          <div className="relative overflow-hidden">
+            <AnimatePresence mode="wait" custom={dir} initial={false}>
+              <motion.div
+                key={season}
+                custom={dir}
+                variants={pageVariants}
+                initial="enter"
+                animate="center"
+                exit="exit"
+                transition={SPRING}
+                drag={total > 1 ? "x" : false}
+                dragConstraints={{ left: 0, right: 0 }}
+                dragElastic={0.18}
+                onDragEnd={(_e, info) => {
+                  if (info.offset.x < -60) go(idx + 1);
+                  else if (info.offset.x > 60) go(idx - 1);
+                }}
+                className="touch-pan-y"
+              >
+                <Passport stamps={seasonStamps} season={season} />
+              </motion.div>
+            </AnimatePresence>
+          </div>
+        )}
       </section>
 
       <section>

@@ -6,10 +6,10 @@ import {
   getEventBySlug,
   hasEventAccess,
   inviteUsable,
-  listInvites,
   redeemInvite,
 } from "@/lib/services";
 import { getUserId } from "@/lib/session";
+import { mediaUrl } from "@/lib/storage";
 import { paletteFor, parseDesignSpec } from "@/lib/design-spec";
 import PosterPanel from "@/components/PosterPanel";
 import EventTint from "@/components/EventTint";
@@ -18,6 +18,7 @@ import EventLive from "@/components/EventLive";
 import InviteManager from "@/components/InviteManager";
 import PrivateGate from "@/components/PrivateGate";
 import SectionLabel from "@/components/SectionLabel";
+import VoiceNote from "@/components/VoiceNote";
 
 export const dynamic = "force-dynamic";
 
@@ -102,17 +103,6 @@ export default async function EventPage({ params, searchParams }: Props) {
   }
 
   const isHost = viewerId === event.hostId;
-  const invites =
-    isHost && event.visibility === "private"
-      ? (await listInvites(viewerId!, slug)).map((inv) => ({
-          id: inv.id,
-          token: inv.token,
-          label: inv.label,
-          maxUses: inv.maxUses,
-          revoked: !!inv.revokedAt,
-          redeemedBy: inv.redemptions.map((r) => r.user.name),
-        }))
-      : null;
   // private nights travel WITH their key — every share link carries it
   const inviteKey = event.visibility === "private" ? event.inviteKey : null;
   const inCount = event.rsvps.filter(
@@ -137,6 +127,7 @@ export default async function EventPage({ params, searchParams }: Props) {
           slug={slug}
           isHost={isHost}
           customPoster={!!event.customPosterRef}
+          collagePhotos={(JSON.parse(event.collagePhotos ?? "[]") as string[]).map(mediaUrl)}
           addressOnPoster={event.addressOnPoster}
           inviteKey={inviteKey}
           editSlot={
@@ -175,8 +166,20 @@ export default async function EventPage({ params, searchParams }: Props) {
             textEffect: spec?.textEffect,
             paperTint: spec?.paperTint,
             flair: spec?.flair,
+            posterMode: spec?.posterMode,
+            bgImage: event.posterBgRef ? mediaUrl(event.posterBgRef) : undefined,
           }}
         />
+
+        {/* the host's voice, right under the poster — guests tap to hear it */}
+        <div className="mt-4">
+          <VoiceNote
+            slug={slug}
+            isHost={isHost}
+            hasVoice={!!event.voiceNoteRef}
+            hostName={event.host.name}
+          />
+        </div>
 
           </div>
           </div>
@@ -222,7 +225,9 @@ export default async function EventPage({ params, searchParams }: Props) {
           </section>
         )}
 
-        {invites && <InviteManager slug={slug} invites={invites} />}
+        {isHost && event.visibility === "private" && (
+          <InviteManager slug={slug} inviteKey={inviteKey} />
+        )}
 
         <EventLive slug={slug} joined={!!viewerId} inviteKey={inviteKey} />
           </div>

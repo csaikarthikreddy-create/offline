@@ -979,6 +979,78 @@ const STICKERS: Record<string, (p: StickerProps) => JSX.Element> = {
       </path>
     </g>
   ),
+  discoball: ({ accent, ink, delay }) => (
+    <g>
+      <circle r="17" fill="#C9CDD6" stroke={ink} strokeWidth="1.5" />
+      {[-11, -3.5, 3.5, 11].map((y) =>
+        [-13, -6.5, 0, 6.5, 13].map((x) => (
+          <rect
+            key={`${x}-${y}`}
+            x={x - 2.6}
+            y={y - 2.2}
+            width="5.2"
+            height="4.4"
+            fill={(Math.round(x) + Math.round(y)) % 2 ? accent : "#8B93A3"}
+            opacity="0.9"
+          />
+        )),
+      )}
+      <circle r="17" fill="none" stroke={ink} strokeWidth="1.5" />
+      <line x1="0" y1="-17" x2="0" y2="-24" stroke={ink} strokeWidth="1.5" />
+      <animateTransform
+        attributeName="transform"
+        type="rotate"
+        dur="6s"
+        repeatCount="indefinite"
+        begin={delayAttr(delay)}
+        values="-6;6;-6"
+      />
+    </g>
+  ),
+  cassette: ({ accent, accentB, ink, delay }) => (
+    <g>
+      <rect x="-22" y="-14" width="44" height="28" rx="3" fill={accent} stroke={ink} strokeWidth="1.6" />
+      <rect x="-16" y="-10" width="32" height="12" rx="1.5" fill="#FAFAFA" stroke={ink} strokeWidth="1" />
+      <circle cx="-8" cy="-4" r="3.4" fill={ink} />
+      <circle cx="8" cy="-4" r="3.4" fill={ink} />
+      <rect x="-13" y="6" width="26" height="4" fill={accentB} />
+      <g>
+        <animateTransform attributeName="transform" type="rotate" dur="1.6s" repeatCount="indefinite" begin={delayAttr(delay)} from="0 -8 -4" to="360 -8 -4" />
+      </g>
+    </g>
+  ),
+  eightball: ({ ink, delay }) => (
+    <g>
+      <circle r="16" fill="#141414" stroke={ink} strokeWidth="1.5" />
+      <circle cx="-4" cy="-5" r="4" fill="#FAFAFA" opacity="0.35" />
+      <circle cx="2" cy="3" r="8" fill="#FAFAFA" />
+      <text x="2" y="7.5" textAnchor="middle" fontSize="11" fontWeight="800" fontFamily="'Orbitron',sans-serif" fill="#141414">8</text>
+      <animateTransform attributeName="transform" type="translate" dur="3s" repeatCount="indefinite" begin={delayAttr(delay)} values="0,0; 0,-4; 0,0" />
+    </g>
+  ),
+  lollipop: ({ accent, accentB, ink, delay }) => (
+    <g>
+      <line x1="0" y1="4" x2="0" y2="20" stroke={ink} strokeWidth="2.5" strokeLinecap="round" />
+      <circle r="12" fill={accent} stroke={ink} strokeWidth="1.5" />
+      <path d="M 0 0 m 0 -9 a 9 9 0 0 1 0 18 a 6 6 0 0 0 0 -12 a 3 3 0 0 1 0 6" fill={accentB} opacity="0.85" />
+      <animateTransform attributeName="transform" type="rotate" dur="7s" repeatCount="indefinite" begin={delayAttr(delay)} from="0" to="360" />
+    </g>
+  ),
+  filmstrip: ({ ink, accent, delay }) => (
+    <g>
+      <rect x="-10" y="-20" width="20" height="40" rx="1.5" fill="#1a1a1a" stroke={ink} strokeWidth="1.2" />
+      {[-15, -7.5, 0, 7.5, 15].map((y) => (
+        <g key={y}>
+          <rect x="-8.5" y={y - 1.4} width="2.4" height="2.8" fill="#FAFAFA" />
+          <rect x="6.1" y={y - 1.4} width="2.4" height="2.8" fill="#FAFAFA" />
+        </g>
+      ))}
+      {[-11, -1, 9].map((y) => (
+        <rect key={y} x="-4.5" y={y} width="9" height="8" fill={accent} opacity="0.85" />
+      ))}
+      <animateTransform attributeName="transform" type="translate" dur="4s" repeatCount="indefinite" begin={delayAttr(delay)} values="0,-3; 0,3; 0,-3" />
+    </g>
+  ),
 };
 
 const STICKER_IDS = Object.keys(STICKERS);
@@ -988,7 +1060,8 @@ const STICKER_IDS = Object.keys(STICKERS);
 const STICKER_SLOTS = [
   { x: 66, y: 104, scale: 0.85, opacity: 0.45 },
   { x: 654, y: 92, scale: 0.8, opacity: 0.45 },
-  { x: 360, y: 70, scale: 0.7, opacity: 0.4 },
+  // (removed the dead-center title-band slot — it sat right under the
+  //  headline and fought the text for contrast)
   { x: 50, y: 340, scale: 1, opacity: 0.85 },
   { x: 670, y: 350, scale: 0.95, opacity: 0.85 },
   { x: 104, y: 482, scale: 1.1, opacity: 0.9 },
@@ -996,22 +1069,37 @@ const STICKER_SLOTS = [
   { x: 360, y: 496, scale: 0.75, opacity: 0.8 },
 ];
 
+/** collage mode packs the edges — extra slots on top of the base scatter */
+const COLLAGE_EXTRA_SLOTS = [
+  { x: 150, y: 170, scale: 0.9, opacity: 0.95 },
+  { x: 566, y: 178, scale: 0.85, opacity: 0.95 },
+  { x: 40, y: 250, scale: 0.8, opacity: 0.9 },
+  { x: 682, y: 258, scale: 0.85, opacity: 0.9 },
+  { x: 240, y: 470, scale: 0.9, opacity: 0.95 },
+  { x: 486, y: 466, scale: 0.85, opacity: 0.95 },
+];
+
 export function StickerScatter({
   seed,
   accent,
   accentB,
   ink,
+  dense = false,
 }: {
   seed: string;
   accent: string;
   accentB: string;
   ink: string;
+  /** collage mode — no slot sits out and the extra edge slots fill in */
+  dense?: boolean;
 }) {
-  // one slot sits out each time so the scatter never reads as a grid
-  const skip = Math.floor(motifPhase(seed, 20) * STICKER_SLOTS.length);
+  // one slot sits out each time so the scatter never reads as a grid —
+  // except in collage, where "too much" is the whole point
+  const skip = dense ? -1 : Math.floor(motifPhase(seed, 20) * STICKER_SLOTS.length);
+  const slots = dense ? [...STICKER_SLOTS, ...COLLAGE_EXTRA_SLOTS] : STICKER_SLOTS;
   return (
     <g aria-hidden>
-      {STICKER_SLOTS.map((slot, i) => {
+      {slots.map((slot, i) => {
         if (i === skip) return null;
         const pick = Math.floor(motifPhase(seed, 30 + i) * STICKER_IDS.length);
         // walk the sticker list from a seeded start so neighbors differ
@@ -1154,6 +1242,354 @@ export function FlairLayer({
   return (
     <g aria-hidden opacity="0.3">
       {dots}
+    </g>
+  );
+}
+
+/* ---------- phrase scraps — the meme cut-outs the refs live on ---------- */
+
+/** the quip library — seeded per event, so every poster gets two. crisp
+ *  because WE print them (ai text comes out garbled). swap freely as the
+ *  internet moves. */
+const QUIPS = [
+  "a little bit dramatic",
+  "no thoughts just vibes",
+  "be there or whatever",
+  "it's giving main event",
+  "extremely limited seats",
+  "you had to be there",
+  "phones down, delusion up",
+  "this is the sign",
+  "gatekept until now",
+  "not a networking event",
+];
+
+export function PhraseScraps({
+  seed,
+  accent,
+  ink,
+}: {
+  seed: string;
+  accent: string;
+  ink: string;
+}) {
+  const spots = [
+    { x: 128, y: 322, rot: -7 },
+    { x: 578, y: 305, rot: 6 },
+  ];
+  return (
+    <g aria-hidden>
+      {spots.map((sp, i) => {
+        const quip = QUIPS[Math.floor(motifPhase(seed, 60 + i * 3) * QUIPS.length)];
+        const w = quip.length * 8.2 + 26;
+        const dark = i % 2 === 0;
+        return (
+          <g key={i} transform={`translate(${sp.x} ${sp.y}) rotate(${sp.rot})`}>
+            <rect x={-w / 2 + 3} y={-11} width={w} height={30} fill={ink} opacity="0.2" />
+            <rect
+              x={-w / 2}
+              y={-15}
+              width={w}
+              height={30}
+              fill={dark ? ink : "#FFFFFF"}
+              stroke={dark ? undefined : ink}
+              strokeWidth={dark ? 0 : 1.5}
+            />
+            <text
+              y={6}
+              textAnchor="middle"
+              fontSize="14"
+              fontWeight="800"
+              fontFamily="'Bungee', sans-serif"
+              fill={dark ? "#FFFFFF" : accent}
+              style={{ textTransform: "uppercase" }}
+            >
+              {quip}
+            </text>
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
+/* ---------- collage — torn-paper scraps + washi tape, handmade scrapbook ---------- */
+
+/** a ragged rectangle: straight sides, hand-torn top + bottom. deterministic
+ *  jitter (motifPhase) so server and client render the identical edge. */
+function tornPath(w: number, h: number, seed: string, base: number): string {
+  const steps = 6;
+  const dx = w / steps;
+  const top: string[] = [];
+  const bot: string[] = [];
+  for (let i = 0; i <= steps; i++) {
+    const x = -w / 2 + i * dx;
+    const jt = (motifPhase(seed, base + i) - 0.5) * 9;
+    const jb = (motifPhase(seed, base + 20 + i) - 0.5) * 9;
+    top.push(`${x.toFixed(1)} ${(-h / 2 + jt).toFixed(1)}`);
+    bot.unshift(`${x.toFixed(1)} ${(h / 2 + jb).toFixed(1)}`);
+  }
+  return `M ${top.join(" L ")} L ${bot.join(" L ")} Z`;
+}
+
+/** one paper cut-out — drop shadow, torn body, a lighter deckle highlight.
+ *  children render CLIPPED to the torn shape, so scraps can carry patterns
+ *  and big graphics without spilling over their ripped edges. */
+function Scrap({
+  w,
+  h,
+  fill,
+  ink,
+  seed,
+  base,
+  children,
+}: {
+  w: number;
+  h: number;
+  fill: string;
+  ink: string;
+  seed: string;
+  base: number;
+  children?: React.ReactNode;
+}) {
+  const d = tornPath(w, h, seed, base);
+  const clipId = `scrap-${base}-${w}-${h}`;
+  return (
+    <g>
+      <clipPath id={clipId}>
+        <path d={d} />
+      </clipPath>
+      <path d={d} fill={ink} opacity="0.16" transform="translate(5 6)" />
+      <path d={d} fill={fill} stroke={ink} strokeWidth="1" strokeOpacity="0.12" />
+      {children && <g clipPath={`url(#${clipId})`}>{children}</g>}
+    </g>
+  );
+}
+
+export type ScrapPattern = "dots" | "polka" | "stripes" | "gingham" | "leopard";
+
+/** printed-paper textures — the trend wallpaper that makes scraps read as
+ *  cut from real material: halftone, big polka dots, stripes, gingham,
+ *  leopard. all drawn, all free. */
+function PatternFill({ kind, color, w, h }: { kind: ScrapPattern; color: string; w: number; h: number }) {
+  if (kind === "dots") {
+    const dots: JSX.Element[] = [];
+    for (let y = -h / 2 + 10; y < h / 2; y += 18)
+      for (let x = -w / 2 + 10; x < w / 2; x += 18)
+        dots.push(<circle key={`${x}${y}`} cx={x} cy={y} r={3.2} fill={color} opacity="0.55" />);
+    return <g>{dots}</g>;
+  }
+  if (kind === "polka") {
+    // BIG offset polka dots — the trending one
+    const dots: JSX.Element[] = [];
+    let row = 0;
+    for (let y = -h / 2 + 12; y < h / 2 + 12; y += 26, row++)
+      for (let x = -w / 2 + (row % 2 ? 26 : 12); x < w / 2 + 12; x += 30)
+        dots.push(<circle key={`${x}${y}`} cx={x} cy={y} r={8} fill={color} opacity="0.9" />);
+    return <g>{dots}</g>;
+  }
+  if (kind === "gingham") {
+    const bands: JSX.Element[] = [];
+    for (let x = -w / 2; x < w / 2; x += 22)
+      bands.push(<rect key={`v${x}`} x={x} y={-h / 2} width={11} height={h} fill={color} opacity="0.35" />);
+    for (let y = -h / 2; y < h / 2; y += 22)
+      bands.push(<rect key={`h${y}`} x={-w / 2} y={y} width={w} height={11} fill={color} opacity="0.35" />);
+    return <g>{bands}</g>;
+  }
+  if (kind === "leopard") {
+    const spots: JSX.Element[] = [];
+    let n = 0;
+    for (let y = -h / 2 + 14; y < h / 2; y += 26)
+      for (let x = -w / 2 + 14 + (n % 2) * 12; x < w / 2; x += 32, n++) {
+        const r = 7 + (n % 3) * 2;
+        spots.push(
+          <g key={`${x}${y}`} transform={`translate(${x} ${y}) rotate(${(n * 47) % 360})`}>
+            <ellipse rx={r} ry={r * 0.75} fill="#C99753" />
+            <path
+              d={`M ${-r} 0 A ${r} ${r * 0.75} 0 0 1 ${r * 0.3} ${-r * 0.7}`}
+              fill="none"
+              stroke="#211D17"
+              strokeWidth="3"
+              strokeLinecap="round"
+            />
+            <path
+              d={`M ${r * 0.8} ${r * 0.3} A ${r} ${r * 0.75} 0 0 1 ${-r * 0.4} ${r * 0.72}`}
+              fill="none"
+              stroke="#211D17"
+              strokeWidth="3"
+              strokeLinecap="round"
+            />
+          </g>,
+        );
+      }
+    return <g>{spots}</g>;
+  }
+  const lines: JSX.Element[] = [];
+  for (let i = -w; i < w; i += 16)
+    lines.push(
+      <line key={i} x1={i} y1={-h / 2 - 8} x2={i + h} y2={h / 2 + 8} stroke={color} strokeWidth="6" opacity="0.5" />,
+    );
+  return <g>{lines}</g>;
+}
+
+/** a strip of washi tape across a corner — translucent, torn ends */
+function Tape({
+  len,
+  color,
+  ink,
+}: {
+  len: number;
+  color: string;
+  ink: string;
+}) {
+  const h = 26;
+  // torn ends: little triangular notches so it reads as ripped, not cut
+  const d = `M ${-len / 2} ${-h / 2} l 6 4 l -6 4 l 6 5 l -6 4 l ${len} 0 l -6 -4 l 6 -5 l -6 -4 l 6 -4 Z`;
+  return (
+    <g opacity="0.62">
+      <path d={d} fill={color} />
+      <rect x={-len / 2} y={-h / 2} width={len} height={h} fill={ink} opacity="0.06" />
+      {/* two darker seams down the tape for that shiny-plastic read */}
+      <line x1={-len / 2} y1={-h / 4} x2={len / 2} y2={-h / 4} stroke={ink} strokeWidth="0.75" opacity="0.12" />
+      <line x1={-len / 2} y1={h / 4} x2={len / 2} y2={h / 4} stroke="#FFFFFF" strokeWidth="0.75" opacity="0.35" />
+    </g>
+  );
+}
+
+/** The collage bed: torn scraps behind the type + tape holding it all down.
+ *  Sits between the sheet and the stickers; the title/logistics render over it. */
+export function CollageLayer({
+  accent,
+  accentB,
+  ink,
+  seed,
+}: {
+  accent: string;
+  accentB: string;
+  ink: string;
+  seed: string;
+}) {
+  const P = "#FFFFFF";
+  // pack the whole page like a real scrapbook — and every scrap CARRIES
+  // something: a hero graphic or a printed pattern. blank paper reads empty
+  // no matter how many pieces are on the page.
+  const scraps: {
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+    rot: number;
+    fill: string;
+    /** what's printed on this scrap */
+    art?: string; // sticker id, drawn big
+    pattern?: ScrapPattern;
+  }[] = [
+    // editorial palette, like the refs: mostly white/cream + one black scrap;
+    // the accents appear as pops — not a rainbow of construction paper
+    { x: 120, y: 150, w: 168, h: 128, rot: -9, fill: P, art: "discoball" },
+    { x: 596, y: 150, w: 150, h: 128, rot: 9, fill: P, pattern: "polka" },
+    { x: 80, y: 350, w: 138, h: 170, rot: 6, fill: P, art: "cherries" },
+    { x: 648, y: 356, w: 140, h: 176, rot: -8, fill: "#EFE3C8", pattern: "leopard" },
+    { x: 300, y: 372, w: 210, h: 150, rot: 2, fill: P, art: "cassette" },
+    { x: 470, y: 470, w: 150, h: 128, rot: -5, fill: ink, art: "star5" },
+    { x: 180, y: 500, w: 150, h: 118, rot: 7, fill: "#FFF9EC", pattern: "gingham" },
+  ];
+  // "polaroid" cut-outs — white frame, and a little graphic IN the window
+  const polas: { x: number; y: number; s: number; rot: number; tint: string; art: string }[] = [
+    { x: 250, y: 300, s: 96, rot: -7, tint: accentB, art: "heart" },
+    { x: 560, y: 430, s: 92, rot: 8, tint: accent, art: "daisy" },
+  ];
+  const tapes: { x: number; y: number; len: number; rot: number; color: string }[] = [
+    { x: 118, y: 96, len: 92, rot: -32, color: accent },
+    { x: 604, y: 102, len: 92, rot: 30, color: accentB },
+    { x: 84, y: 322, len: 84, rot: 44, color: accentB },
+    { x: 664, y: 330, len: 84, rot: -42, color: accent },
+    { x: 300, y: 320, len: 96, rot: -4, color: P },
+    { x: 470, y: 418, len: 80, rot: 6, color: accentB },
+  ];
+  // crayon margin scribbles — hearts, stars, arrows drawn twice with a
+  // slight offset so they read hand-scrawled, not vector clipart
+  const scribble = (d: string, color: string, sw = 3) => (
+    <>
+      <path d={d} fill="none" stroke={color} strokeWidth={sw} strokeLinecap="round" opacity="0.85" />
+      <path d={d} fill="none" stroke={color} strokeWidth={sw * 0.6} strokeLinecap="round" opacity="0.5" transform="translate(2 1.5) rotate(1)" />
+    </>
+  );
+  const HEART = "M 0 8 C -12 -4 -8 -14 -1 -8 L 0 -6 L 1 -8 C 8 -14 12 -4 0 8";
+  const STAR = "M 0 -10 L 2.5 -3 L 10 -3 L 4 2 L 6 9 L 0 5 L -6 9 L -4 2 L -10 -3 L -2.5 -3 Z";
+  const scribbles: { x: number; y: number; d: string; color: string; s: number; rot: number }[] = [
+    { x: 46, y: 240, d: HEART, color: accent, s: 1.4, rot: -14 },
+    { x: 690, y: 250, d: STAR, color: ink, s: 1.5, rot: 12 },
+    { x: 40, y: 470, d: STAR, color: ink, s: 1.2, rot: -8 },
+    { x: 694, y: 486, d: HEART, color: accent, s: 1.3, rot: 18 },
+    { x: 400, y: 300, d: HEART, color: accentB, s: 1.1, rot: 8 },
+    { x: 240, y: 240, d: STAR, color: accent, s: 1, rot: 20 },
+    { x: 560, y: 320, d: HEART, color: ink, s: 0.9, rot: -20 },
+  ];
+
+  // print a hero graphic on a scrap, sized to it, in contrast inks
+  const heroOn = (fillHex: string, art: string, w: number, h: number, i: number) => {
+    const Sticker = STICKERS[art];
+    if (!Sticker) return null;
+    const onColored = fillHex !== P;
+    const k = Math.min(w, h) / 46; // stickers draw in a ~44px box
+    return (
+      <g transform={`scale(${(k * 0.82).toFixed(2)})`}>
+        <Sticker
+          accent={onColored ? P : accent}
+          accentB={onColored ? "#FBE39C" : accentB}
+          ink={ink}
+          delay={motifPhase(seed, 70 + i) * 2}
+        />
+      </g>
+    );
+  };
+
+  return (
+    <g aria-hidden>
+      {scraps.map((s, i) => (
+        <g key={`s${i}`} transform={`translate(${s.x} ${s.y}) rotate(${s.rot})`}>
+          <Scrap w={s.w} h={s.h} fill={s.fill} ink={ink} seed={seed} base={100 + i * 40}>
+            {s.pattern && (
+              <PatternFill
+                kind={s.pattern}
+                color={s.fill === P ? accentB : accent}
+                w={s.w}
+                h={s.h}
+              />
+            )}
+            {s.art && heroOn(s.fill, s.art, s.w, s.h, i)}
+          </Scrap>
+        </g>
+      ))}
+      {polas.map((p, i) => {
+        const Sticker = STICKERS[p.art];
+        return (
+          <g key={`p${i}`} transform={`translate(${p.x} ${p.y}) rotate(${p.rot})`}>
+            <rect x={-p.s / 2} y={-p.s / 2} width={p.s} height={p.s + 20} fill={P} stroke={ink} strokeWidth="1.5" />
+            <rect x={-p.s / 2 + 6} y={-p.s / 2 + 6} width={p.s - 12} height={p.s - 12} fill={p.tint} opacity="0.35" />
+            {Sticker && (
+              <g transform={`scale(${(p.s / 58).toFixed(2)})`}>
+                <Sticker accent={p.tint} accentB={ink} ink={ink} delay={motifPhase(seed, 80 + i) * 2} />
+              </g>
+            )}
+            <rect x={-p.s / 2 + 6} y={-p.s / 2 + 6} width={p.s - 12} height={p.s - 12} fill="none" stroke={ink} strokeWidth="0.75" opacity="0.4" />
+          </g>
+        );
+      })}
+      {tapes.map((t, i) => (
+        <g key={`t${i}`} transform={`translate(${t.x} ${t.y}) rotate(${t.rot})`}>
+          <Tape len={t.len} color={t.color} ink={ink} />
+        </g>
+      ))}
+      {scribbles.map((s, i) => (
+        <g
+          key={`sc${i}`}
+          transform={`translate(${s.x} ${s.y}) rotate(${s.rot}) scale(${s.s})`}
+        >
+          {scribble(s.d, s.color)}
+        </g>
+      ))}
     </g>
   );
 }

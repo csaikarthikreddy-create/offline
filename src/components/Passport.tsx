@@ -1,26 +1,57 @@
 import type { Stamp } from "@/lib/stamps";
 import StampDie, { stampHash } from "./StampDie";
 
-/** The passport — stamps the way a border officer leaves them: crooked,
- *  scattered, overlapping, different shapes and ink colors, uneven ink.
- *  Every position, tilt, shape, and fade is seeded from the stamp id, so
- *  your pages always look the same — it's YOUR passport, not a shuffle.
- *  Pages still snap horizontally: a thumb-flick per spread. */
+/** The passport — ONE book page per season (the season switcher turns the
+ *  pages). Stamps land the way a border officer leaves them: crooked,
+ *  scattered, different shapes and inks. Every position, tilt, and fade is
+ *  seeded from the stamp id, so YOUR page always looks the same.
+ *
+ *  Fill, don't paginate: a season's stamps spread to fill the whole page,
+ *  spacing out when there are few (whitespace is fine) and tightening —
+ *  overlapping, like a busy country's page — only once the page fills up. */
 
-const PER_PAGE = 8;
+function layoutFor(count: number) {
+  // columns chosen to fill a landscape page; more stamps → more columns,
+  // smaller dies, and the seeded jitter starts to overlap them
+  const aspect = 1.5; // page is wider than tall
+  const cols = Math.min(6, Math.max(2, Math.round(Math.sqrt(count * aspect))));
+  const rows = Math.max(1, Math.ceil(count / cols));
+  // size shrinks as the page gets busy, but never below a legible floor
+  const size = Math.max(46, Math.min(96, Math.round(150 / Math.sqrt(count + 0.5)) + 26));
+  return { cols, rows, size };
+}
 
-function StampMark({ s, n, slot }: { s: Stamp; n: number; slot: number }) {
+function StampMark({
+  s,
+  n,
+  slot,
+  cols,
+  rows,
+  size,
+}: {
+  s: Stamp;
+  n: number;
+  slot: number;
+  cols: number;
+  rows: number;
+  size: number;
+}) {
   const h = stampHash(s.id);
-
-  // loose 4×2 cells with jitter — scattered, but never piled in one corner
-  const col = slot % 4;
-  const row = Math.floor(slot / 4) % 2;
-  const left = col * 24 + 3 + (h % 9); // %
-  const top = row * 46 + 5 + ((h >> 3) % 14); // %
-  const size = 54 + ((h >> 7) % 18); // 54–72px — actual-stamp small
+  const col = slot % cols;
+  const row = Math.floor(slot / cols);
+  // cell center, in %, with a seeded wobble so the grid never shows
+  const cellW = 100 / cols;
+  const cellH = 100 / rows;
+  const jitterX = ((h % 100) / 100 - 0.5) * cellW * 0.5;
+  const jitterY = (((h >> 5) % 100) / 100 - 0.5) * cellH * 0.5;
+  const left = cellW * (col + 0.5) + jitterX;
+  const top = cellH * (row + 0.5) + jitterY;
 
   return (
-    <div className="absolute" style={{ left: `${left}%`, top: `${top}%` }}>
+    <div
+      className="absolute -translate-x-1/2 -translate-y-1/2"
+      style={{ left: `${left}%`, top: `${top}%` }}
+    >
       <StampDie
         id={s.id}
         glyph={s.glyph}
@@ -41,81 +72,72 @@ function StampMark({ s, n, slot }: { s: Stamp; n: number; slot: number }) {
   );
 }
 
-export default function Passport({ stamps }: { stamps: Stamp[] }) {
-  if (stamps.length === 0)
-    return (
-      <p className="font-quote italic text-smoke">
-        blank passport ✶ walk into a hang and the stamps start landing.
-      </p>
-    );
-
-  // one season, one page. episode stamps are the diary — every night
-  // prints its own die; rare circumstance stamps aggregate within their
-  // season (×n) instead of wallpapering it. a heavy season overflows onto
-  // a second spread, like a real passport does for a busy country.
-  const seasons: { season: string; dies: Map<string, { s: Stamp; n: number }> }[] =
-    [];
+export default function Passport({
+  stamps,
+  season,
+}: {
+  stamps: Stamp[];
+  /** the season this page belongs to — printed small, like a country header */
+  season?: string;
+}) {
+  // episode stamps are the diary — every night prints its own die; rare
+  // circumstance stamps aggregate (×n) instead of wallpapering the page
+  const dies = new Map<string, { s: Stamp; n: number }>();
   for (const s of stamps) {
-    const sn = s.season ?? seasons[seasons.length - 1]?.season ?? "";
-    let g = seasons[seasons.length - 1];
-    if (!g || g.season !== sn) {
-      g = { season: sn, dies: new Map() };
-      seasons.push(g);
-    }
     const key = s.ep ? s.id : s.label;
-    const d = g.dies.get(key);
+    const d = dies.get(key);
     if (d) d.n += 1;
-    else g.dies.set(key, { s, n: 1 });
+    else dies.set(key, { s, n: 1 });
   }
-
-  const pages: {
-    season: string;
-    part: number;
-    parts: number;
-    items: { s: Stamp; n: number }[];
-  }[] = [];
-  for (const g of seasons) {
-    const items = [...g.dies.values()];
-    const parts = Math.ceil(items.length / PER_PAGE);
-    for (let i = 0; i < items.length; i += PER_PAGE)
-      pages.push({
-        season: g.season,
-        part: i / PER_PAGE + 1,
-        parts,
-        items: items.slice(i, i + PER_PAGE),
-      });
-  }
-  const total = pages.reduce((n, p) => n + p.items.length, 0);
+  const items = [...dies.values()];
+  const { cols, rows, size } = layoutFor(Math.max(1, items.length));
 
   return (
     <div>
-      {/* the switcher moves between seasons now — the passport just stacks
-          this season's page(s) vertically. no sideways scroll. */}
-      <div className="flex flex-col border-2 border-ink">
-        {pages.map((page, p) => (
-          <div
-            key={p}
-            className="passport-page relative h-48 w-full overflow-hidden"
-            style={{
-              borderTop: p > 0 ? "2px dashed var(--color-hairline)" : undefined,
-            }}
-          >
-            {page.items.map(({ s, n }, i) => (
-              <StampMark key={s.id} s={s} n={n} slot={i} />
-            ))}
-            {page.parts > 1 && (
-              <span className="absolute bottom-1.5 right-3 font-mono text-[9px] tracking-widest text-smoke">
-                {page.part}/{page.parts}
+      {/* the book: a dark spine down the left, a paper page to its right */}
+      <div className="passport-book relative flex overflow-hidden border-2 border-ink bg-paper shadow-[5px_5px_0_var(--color-ink)]">
+        {/* spine */}
+        <div className="relative w-4 shrink-0 border-r-2 border-ink bg-ink sm:w-5">
+          <span className="absolute inset-y-2 left-1/2 w-px translate-x-[-3px] border-l border-dashed border-paper/40" />
+          <span className="absolute inset-y-2 left-1/2 w-px translate-x-[2px] border-l border-dashed border-paper/40" />
+        </div>
+
+        {/* the page */}
+        <div className="relative min-h-52 flex-1 sm:min-h-60">
+          {/* faint margin rule near the spine, like a real passport page */}
+          <span className="pointer-events-none absolute inset-y-3 left-3 w-px bg-ink/10" />
+
+          {items.length === 0 ? (
+            <p className="flex h-full min-h-52 items-center justify-center px-6 text-center font-quote italic text-smoke">
+              blank page ✶ walk into a hang and the stamps start landing.
+            </p>
+          ) : (
+            <div className="absolute inset-4">
+              {items.map(({ s, n }, i) => (
+                <StampMark
+                  key={s.id}
+                  s={s}
+                  n={n}
+                  slot={i}
+                  cols={cols}
+                  rows={rows}
+                  size={size}
+                />
+              ))}
+            </div>
+          )}
+
+          {/* page footer — season + stamp count, like a page number */}
+          <div className="pointer-events-none absolute bottom-1.5 right-3 flex items-center gap-2 font-mono text-[9px] tracking-widest text-smoke">
+            {season && <span className="uppercase">{season}</span>}
+            {items.length > 0 && (
+              <span className="tnum">
+                {stamps.length} {stamps.length === 1 ? "stamp" : "stamps"}
               </span>
             )}
           </div>
-        ))}
+        </div>
       </div>
-      {total > PER_PAGE && (
-        <p className="mt-1.5 text-center font-mono text-[10px] tracking-widest text-smoke">
-          {total} stamps this season
-        </p>
-      )}
     </div>
   );
 }
