@@ -49,6 +49,13 @@ import {
   CakeSketchPoster,
   PizzaSketchPoster,
 } from "./SketchPosters";
+import {
+  VarsityPoster,
+  GroovyPoster,
+  MagazinePoster,
+  CoquettePoster,
+  PaintedPoster,
+} from "./FunTemplates";
 
 /** Host-facing invite poster — square flyer, event info only.
  *  Structure: art SVG underneath, real HTML text layers scaled on top,
@@ -402,6 +409,11 @@ export default function Poster(p: PosterProps) {
   if (mode === "picnic") return <PicnicPoster {...p} />;
   if (mode === "cakeSketch") return <CakeSketchPoster {...p} />;
   if (mode === "pizzaSketch") return <PizzaSketchPoster {...p} />;
+  if (mode === "varsity") return <VarsityPoster {...p} />;
+  if (mode === "groovy") return <GroovyPoster {...p} />;
+  if (mode === "magazine") return <MagazinePoster {...p} />;
+  if (mode === "coquette") return <CoquettePoster {...p} />;
+  if (mode === "painted") return <PaintedPoster {...p} />;
 
   /* ---- big-type mode: no art, one enormous headline. the quiet flex ---- */
   if (isType) {

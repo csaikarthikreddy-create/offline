@@ -171,6 +171,11 @@ export const POSTER_MODES = {
   cakeSketch: { label: "cake sketch" },
   pizzaSketch: { label: "pizza sketch" },
   picnic: { label: "picnic" },
+  varsity: { label: "varsity" },
+  groovy: { label: "groovy" },
+  magazine: { label: "magazine" },
+  coquette: { label: "coquette" },
+  painted: { label: "painted" },
 } as const;
 export type PosterMode = keyof typeof POSTER_MODES;
 export const POSTER_MODE_IDS = Object.keys(POSTER_MODES) as PosterMode[];

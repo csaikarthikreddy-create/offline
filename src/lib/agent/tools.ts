@@ -128,7 +128,7 @@ export const TOOLS = [
       text_effect: z.enum(["pop", "glow", "outline", "riso3d", "marker"]).optional(),
       flair: z.enum(["auto", "rays", "checker", "halftone", "scallop", "grid", "none"]).optional(),
       poster_mode: z
-        .enum(["classic", "collage", "type", "gradient", "ticket", "starburst", "doodle", "editorial", "win95", "viewfinder", "silhouette", "handwritten", "receipt", "discoRed", "club", "brunchBlue", "newspaperCocktail", "discoCup", "playingCard", "hotline", "cakeSketch", "pizzaSketch", "picnic"])
+        .enum(["classic", "collage", "type", "gradient", "ticket", "starburst", "doodle", "editorial", "win95", "viewfinder", "silhouette", "handwritten", "receipt", "discoRed", "club", "brunchBlue", "newspaperCocktail", "discoCup", "playingCard", "hotline", "cakeSketch", "pizzaSketch", "picnic", "varsity", "groovy", "magazine", "coquette", "painted"])
         .optional()
         .describe(
           "whole-sheet composition. classic = drawn flyer (default). collage = chaotic torn-paper scrapbook (pick for 'messy', 'chaotic', 'crafty', 'kickback', 'house party'). type = one giant headline, no art (pick for 'minimal', 'clean', 'just text', 'confident').",
